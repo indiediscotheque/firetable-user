@@ -1821,6 +1821,10 @@ try {
     out.laptop = document.getElementById("tt-laptopEdit").open;
     document.querySelector('#tt-laptopEdit [data-add="heart"]').click();
     out.food = ["e2615", "e1f32f"].every((id) => document.querySelector('#tt-laptopEdit [data-add="' + id + '"]'));
+    // the firetable wordmark, from its own cell of the sticker sheet (one cell in each 100%/(n-1) along it)
+    const ftPick = document.querySelector('#tt-laptopEdit [data-add="firetable"] span');
+    const ftAt = firetable.ttLaptop.STICKERS.indexOf("firetable") * 100 / (firetable.ttLaptop.STICKERS.length - 1);
+    out.firetableSticker = !!ftPick && parseFloat(ftPick.style.backgroundPositionX) === +ftAt.toFixed(3);
     // the turntable.fm logo, turned a quarter by dragging its corner round its middle (no turn buttons)
     document.querySelector('#tt-laptopEdit [data-add="ttfm"]').click();
     const handle = document.getElementById("tt-lapTurn"), picked = document.querySelector("#tt-lapLid .tt-sticker.on");
@@ -1917,6 +1921,7 @@ try {
   check(tt.faces, "chat shows Turntable faces in the theme (" + tt.faceInfo + ")");
   check(tt.awesome && tt.storm && tt.never && !tt.join, "Awesome is Fire, Storm takes it back, and nothing counts below none");
   check(tt.food, "the sticker builder has coffee and a burrito");
+  check(tt.firetableSticker, "the firetable logo is a laptop sticker, shown from its own place in the sticker sheet");
   check(tt.bleed && tt.bleedBack && /;ttfm,9\d\d,/.test(tt.stickers), "a sticker can hang off the lid's edge, some of it kept on, and saves that way (" + tt.bleedInfo + ")");
   check(tt.turn && /;ttfm,/.test(tt.stickers), "the turntable.fm logo is a sticker, and a sticker turns by dragging its corner (" + tt.turnInfo + ")");
   check(tt.menu && tt.laptop && /^teal;heart,/.test(tt.stickers), "the account menu has Turntable avatar and Laptop stickers, and stickers save (" + tt.stickers + ")");

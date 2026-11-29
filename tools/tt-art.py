@@ -32,6 +32,7 @@ STICKERS = [
     ("eight", os.path.join(ROOT, "img", "8.png")),
     ("cake", os.path.join(ROOT, "img", "cake.png")),
     ("rohn", os.path.join(ROOT, "img", "rohn.png")),
+    ("firetable", os.path.join(ROOT, "img", "firetablelogo.png")),  # the firetable wordmark, in gold
     ("heart", "gold_heart.png"), ("happy", "gold_happy.png"), ("wink", "gold_wink.png"),
     ("laughing", "gold_laughing.png"), ("sad", "gold_sad.png"), ("smh", "gold_smh.png"),
     ("poop", "gold_poop.png"), ("glowstick", "gold_glowstick.png"),
