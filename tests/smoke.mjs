@@ -1459,10 +1459,10 @@ try {
     link.dispatchEvent(new Event("input"));
     document.getElementById("im-spFind").click();
     const second = await wait(async () => { const j = await jobs(); const ids = Object.keys(j); return ids.length === 1 && ids[0]; });
-    await ftapi.db().ref("importJobs/smoke/" + second).update({ status: "failed", note: "Spotify won't share that playlist: it's private, or one of Spotify's own mixes." });
+    await ftapi.db().ref("importJobs/smoke/" + second).update({ status: "failed", note: "Spotify won't share that playlist: it's private, or it's gone." });
     out.failed = await wait(() => /won't share that playlist/.test(document.getElementById("im-status").textContent) && document.getElementById("im-status").className);
     document.getElementById("importPromptBox").close();
-    // the bot's keys stop working: Spotify is no longer offered
+    // the bot can't read Spotify any more: Spotify is no longer offered
     await ftapi.db().ref("discover/caps/spotify").remove();
     out.hiddenAfter = await wait(() => tab.hidden);
     document.getElementById("ytimportchoice").click();
