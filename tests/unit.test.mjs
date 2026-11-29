@@ -703,6 +703,34 @@ test("trading cards fill the art behind the DJ without stretching it: centred, c
   assert.ok(lg > lr, "the left edge shows the middle of the art, not its red end (" + r.left + ")");
   assert.ok(rg > rb, "and so does the right edge, not its blue end (" + r.right + ")");
 });
+test("a YouTube art track's cover fills the art behind the DJ, without the dark bars beside it, even when it loads after the avatar", async () => {
+  // A 1280×720 thumbnail: the 720×720 cover in its middle
+  const png = await run(() => { const c = document.createElement("canvas"); c.width = 1280; c.height = 720; return c.toDataURL().split(",")[1]; });
+  // The art arrives late, after an avatar that's already to hand (as on the turntable theme)
+  await page.route("https://i.ytimg.com/**", (route) => setTimeout(() => route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(png, "base64") }), 600));
+  const r = await run(async () => {
+    const avatarURL = firetable.utilities.avatarURL;
+    firetable.utilities.avatarURL = () => "img/arnold.png";
+    const drawn = [];
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (a.length === 9 && a[7] === 193) drawn.push(a.slice(1)); return draw.apply(this, a); };
+    const c = document.createElement("canvas");
+    c.id = "cardMakeryt"; c.width = 225; c.height = 300;
+    document.body.appendChild(c);
+    firetable.actions.displayCard({ special: "v2", avs: "dicebear:notionists", djid: "dj1", djname: "Deejay", title: "T", artist: "A", image: "https://i.ytimg.com/vi/abc/maxresdefault.jpg", colors: { color: "#888888", txt: "#fff" }, cardnum: 1, num: "1", temp: 120, date: 0 }, "yt");
+    await new Promise((ok) => setTimeout(ok, 1500));
+    CanvasRenderingContext2D.prototype.drawImage = draw;
+    firetable.utilities.avatarURL = avatarURL;
+    c.remove();
+    return drawn[0];
+  });
+  await page.unroute("https://i.ytimg.com/**");
+  assert.ok(r, "the background was drawn");
+  const [sx, sy, sw, sh, , , dw, dh] = r;
+  assert.ok(sx >= 280 && sx + sw <= 1000, "taken from inside the cover (" + r + ")");
+  assert.ok(sy >= 0 && sy + sh <= 720);
+  assert.ok(Math.abs(sw / sh - dw / dh) < 0.01, "in the slot's shape, so nothing is stretched (" + r + ")");
+});
 const AVATAR_BASE_URL_FOR_TEST = "https://indiediscotheque.com/robots/";
 
 test("dates and times", async () => {

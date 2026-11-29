@@ -559,19 +559,19 @@ firetable.actions.displayCard = function (data, chatid, opts) {
    * biggest centred piece of that shape, so the art is zoomed in or out to
    * fill the slot and runs off its edges rather than being stretched. A
    * YouTube thumbnail is a 16:9 frame (with black bars above and below on
-   * the 4:3 sizes), so the piece comes from the frame inside the bars; on
-   * art tracks the cover sits square in its middle, and a square slot then
-   * shows it edge to edge.
+   * the 4:3 sizes), and on art tracks the cover sits square in its middle
+   * with dark bars either side, so the piece comes from that centre square:
+   * the cover fills the slot edge to edge, with no bars at its sides.
    */
   function albumCrop(image, ratio) {
-    var w = image.naturalWidth || image.width;
-    var h = image.naturalHeight || image.height;
-    var r = ratio || 1, frameY = 0, frameH = h;
-    if (/ytimg\.com/i.test(image.src) && w / h < 16 / 9 - 0.05) {
+    var w = image.naturalWidth || image.width, h = image.naturalHeight || image.height;
+    var r = ratio || 1, frameY = 0, frameH = h, frameW = w, yt = /ytimg\.com/i.test(image.src);
+    if (yt && w / h < 16 / 9 - 0.05) {
       frameH = w * 9 / 16; // the video frame inside the letterbox bars
       frameY = (h - frameH) / 2;
     }
-    var cropW = Math.min(w, frameH * r), cropH = cropW / r;
+    if (yt) frameW = Math.min(w, frameH); // the cover, centred in the frame
+    var cropW = Math.min(frameW, frameH * r), cropH = cropW / r;
     return { x: (w - cropW) / 2, y: frameY + (frameH - cropH) / 2, w: cropW, h: cropH };
   }
 
@@ -1070,20 +1070,16 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   var doImages = function () {
     var avatarImg = null;
     var albumImg = null;
-    var heroDrawn = false;
-    var albumBadgeDrawn = false;
-    var avatarReady = false;
+    var waiting = 2; // the avatar and the album art
 
-    function finishIfDone() {
-      if (heroDrawn && albumBadgeDrawn) {
-        ctx = null; // release context
-        finishCardRender();
-      }
-    }
-
-    function tryDrawHero() {
-      if (!avatarReady || heroDrawn) return;
-      heroDrawn = true;
+    /**
+     * Draw the hero once both pictures have loaded (or failed), never before:
+     * the album art is its background, and an avatar that's already cached
+     * (the turntable theme shows it on stage) would otherwise win the race
+     * and leave the background out.
+     */
+    function settled() {
+      if (--waiting) return;
       drawHeroImage(avatarImg, albumImg, function () {
         fillRoundedRect(160, 157, 40, 40, 22, "rgba(23,23,23,0.85)");
         ctx.textAlign = "center";
@@ -1096,25 +1092,18 @@ firetable.actions.displayCard = function (data, chatid, opts) {
         ctx.textAlign = "right";
         ctx.fillText("#" + data.cardnum, 198, 34);
         drawSpecialOverlay();
-        finishIfDone();
+        ctx = null; // release context
+        finishCardRender();
       });
     }
 
-    function finalizeAlbumBadge() {
-      if (albumBadgeDrawn) return;
-      albumBadgeDrawn = true;
-      finishIfDone();
-    }
     loadAvatar(175, function (img) {
       avatarImg = img; // null: draw the card without it
-      avatarReady = true;
-      tryDrawHero();
+      settled();
     });
-
-    drawAlbumImage(function (loadedAlbumImg) {
-      if (loadedAlbumImg) albumImg = loadedAlbumImg;
-      tryDrawHero();
-      finalizeAlbumBadge();
+    drawAlbumImage(function (img) {
+      albumImg = img; // null: draw the card without it
+      settled();
     });
   };
 
