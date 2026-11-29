@@ -678,6 +678,31 @@ test("trading cards print the avatar the room had: robots, cats, DiceBear, the D
   assert.match(avatarOf(r.boulet), /^blob:/, "the DJ's Bouletmaton, drawn");
   assert.match(avatarOf(r.unstamped), /set=set1$/, "no Bouletmaton stamped: a robot, never a made-up one");
 });
+test("trading cards fill the art behind the DJ without stretching it: centred, cropped off the edges", async () => {
+  const r = await run(async () => {
+    // Wide art (6:1) in thirds: red, green, blue. Covering the 193×150 hero
+    // shows only the green middle; stretched, red and blue would reach its edges.
+    const art = document.createElement("canvas");
+    art.width = 600; art.height = 100;
+    const a = art.getContext("2d");
+    ["#f00", "#0f0", "#00f"].forEach((c, i) => { a.fillStyle = c; a.fillRect(i * 200, 0, 200, 100); });
+    const c = document.createElement("canvas");
+    c.id = "cardMakercover"; c.width = 225; c.height = 300;
+    document.body.appendChild(c);
+    const avatarURL = firetable.utilities.avatarURL;
+    firetable.utilities.avatarURL = () => "img/arnold.png"; // same-origin, so the pixels can be read
+    firetable.actions.displayCard({ special: "v2", avs: "dicebear:notionists", djid: "dj1", djname: "Deejay", title: "T", artist: "A", image: art.toDataURL(), colors: { color: "#888888", txt: "#fff" }, cardnum: 1, num: "1", temp: 120, date: 0 }, "cover");
+    await new Promise((ok) => setTimeout(ok, 1500));
+    firetable.utilities.avatarURL = avatarURL;
+    const px = (x, y) => Array.from(c.getContext("2d").getImageData(x, y, 1, 1).data.slice(0, 3));
+    const out = { left: px(19, 120), right: px(206, 120) };
+    c.remove();
+    return out;
+  });
+  const [lr, lg] = r.left, [, rg, rb] = r.right;
+  assert.ok(lg > lr, "the left edge shows the middle of the art, not its red end (" + r.left + ")");
+  assert.ok(rg > rb, "and so does the right edge, not its blue end (" + r.right + ")");
+});
 const AVATAR_BASE_URL_FOR_TEST = "https://indiediscotheque.com/robots/";
 
 test("dates and times", async () => {

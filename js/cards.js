@@ -554,29 +554,31 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   var heroH = 150;
 
   /**
-   * The part of the artwork to show in a square album slot. A YouTube
-   * thumbnail is a 16:9 frame (with black bars above and below on the 4:3
-   * sizes), and on art tracks the cover sits square in its middle, so take
-   * that centre square: the cover then fills the slot edge to edge. Other
-   * artwork is centre-cropped to a square.
+   * The part of the artwork to show in a slot of the given shape (width ÷
+   * height; square when left out), like CSS's object-fit: cover: the
+   * biggest centred piece of that shape, so the art is zoomed in or out to
+   * fill the slot and runs off its edges rather than being stretched. A
+   * YouTube thumbnail is a 16:9 frame (with black bars above and below on
+   * the 4:3 sizes), so the piece comes from the frame inside the bars; on
+   * art tracks the cover sits square in its middle, and a square slot then
+   * shows it edge to edge.
    */
-  function albumCrop(image) {
+  function albumCrop(image, ratio) {
     var w = image.naturalWidth || image.width;
     var h = image.naturalHeight || image.height;
-    var frameY = 0;
-    var frameH = h;
+    var r = ratio || 1, frameY = 0, frameH = h;
     if (/ytimg\.com/i.test(image.src) && w / h < 16 / 9 - 0.05) {
       frameH = w * 9 / 16; // the video frame inside the letterbox bars
       frameY = (h - frameH) / 2;
     }
-    var side = Math.min(w, frameH);
-    return { x: (w - side) / 2, y: frameY + (frameH - side) / 2, size: side };
+    var cropW = Math.min(w, frameH * r), cropH = cropW / r;
+    return { x: (w - cropW) / 2, y: frameY + (frameH - cropH) / 2, w: cropW, h: cropH };
   }
 
-  /** Draw the artwork into the classic card's 50×50 slot, cropped square. */
-  function drawClassicAlbum(c, image) {
-    var crop = albumCrop(image);
-    c.drawImage(image, crop.x, crop.y, crop.size, crop.size, 10, 230, 50, 50);
+  /** Draw the artwork into a slot, cropped to its shape (never stretched). */
+  function drawArt(c, image, x, y, w, h) {
+    var crop = albumCrop(image, w / h);
+    c.drawImage(image, crop.x, crop.y, crop.w, crop.h, x, y, w, h);
   }
 
   // ── Classic card theme (default, id8, id9) ─────────────────────────────
@@ -644,7 +646,7 @@ firetable.actions.displayCard = function (data, chatid, opts) {
           var legAlbum = new Image();
           legAlbum.onload = function () {
             if (!ctx) return;
-            drawClassicAlbum(ctx, this);
+            drawArt(ctx, this, 10, 230, 50, 50); // the classic 50×50 album slot
             ctx = null;
             finishCardRender();
           };
@@ -717,7 +719,7 @@ firetable.actions.displayCard = function (data, chatid, opts) {
             legAlbum2.onload = function () {
               var c4 = canvas.getContext('2d');
               if (!c4) return;
-              drawClassicAlbum(c4, this);
+              drawArt(c4, this, 10, 230, 50, 50);
               ctx = null;
               finishCardRender();
             };
@@ -879,7 +881,7 @@ firetable.actions.displayCard = function (data, chatid, opts) {
       if (backgroundImage) {
         ctx.save();
         ctx.globalAlpha = 0.95;
-        ctx.drawImage(backgroundImage, heroX, heroY, heroW, heroH);
+        drawArt(ctx, backgroundImage, heroX, heroY, heroW, heroH); // cover, not stretched
 
         var bgShade = ctx.createLinearGradient(heroX, heroY, heroX, heroY + heroH);
         bgShade.addColorStop(0, "rgba(6,10,14,0.2)");
@@ -950,7 +952,6 @@ firetable.actions.displayCard = function (data, chatid, opts) {
     var albumX = 152;
     var albumY = 198;
     var albumW = 50;
-    var crop = albumCrop(image);
 
     ctx.save();
     ctx.translate(albumX + 25, albumY + 25);
@@ -960,7 +961,7 @@ firetable.actions.displayCard = function (data, chatid, opts) {
     fillRoundedRect(albumX, albumY, albumW, 50, 10, "rgba(255,255,255,0.08)");
     strokeRoundedRect(albumX, albumY, albumW, 50, 10, "rgba(255,255,255,0.22)", 1);
     withRoundedClip(albumX, albumY, albumW, 50, 10, function () {
-      ctx.drawImage(image, crop.x, crop.y, crop.size, crop.size, albumX, albumY, albumW, 50);
+      drawArt(ctx, image, albumX, albumY, albumW, 50);
       var stickerShade = ctx.createLinearGradient(albumX, albumY, albumX, albumY + 50);
       stickerShade.addColorStop(0, "rgba(255,255,255,0.12)");
       stickerShade.addColorStop(1, "rgba(0,0,0,0.22)");
