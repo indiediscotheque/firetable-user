@@ -1,7 +1,7 @@
 {
   "//": "Files over 500 lines of code, and functions over 80: today's sizes, which may only go down (node tools/line-limits.mjs; --write after making one smaller)",
   "js/cards.js": {
-    "lines": 883,
+    "lines": 881,
     "longFunctions": 1
   },
   "js/chat.js": {
