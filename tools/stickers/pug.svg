@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- A pug's face, as a laptop sticker (tools/tt-art.py renders it into img/tt/stickers.webp) -->
+  <defs>
+    <radialGradient id="fur" cx="50%" cy="38%" r="62%">
+      <stop offset="0" stop-color="#efcf9e"/>
+      <stop offset=".7" stop-color="#dcb27a"/>
+      <stop offset="1" stop-color="#c3955d"/>
+    </radialGradient>
+    <radialGradient id="mask" cx="50%" cy="30%" r="70%">
+      <stop offset="0" stop-color="#4a3b35"/>
+      <stop offset="1" stop-color="#1f1715"/>
+    </radialGradient>
+  </defs>
+  <!-- the sticker's white die-cut edge -->
+  <g fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round">
+    <ellipse cx="100" cy="110" rx="78" ry="70"/>
+    <path d="M46 56 C24 40 6 64 12 90 C16 106 34 100 46 84 Z"/>
+    <path d="M154 56 C176 40 194 64 188 90 C184 106 166 100 154 84 Z"/>
+  </g>
+  <!-- ears, folded over -->
+  <path d="M46 56 C24 40 6 64 12 90 C16 106 34 100 46 84 C54 72 54 62 46 56 Z" fill="#2b221f"/>
+  <path d="M154 56 C176 40 194 64 188 90 C184 106 166 100 154 84 C146 72 146 62 154 56 Z" fill="#2b221f"/>
+  <!-- head -->
+  <ellipse cx="100" cy="110" rx="78" ry="70" fill="url(#fur)"/>
+  <!-- forehead wrinkles -->
+  <g fill="none" stroke="#9a7246" stroke-width="4" stroke-linecap="round">
+    <path d="M80 60 Q100 52 120 60"/>
+    <path d="M72 72 Q100 61 128 72"/>
+    <path d="M100 80 Q95 90 99 98"/>
+  </g>
+  <!-- the black muzzle -->
+  <path d="M100 92 C68 92 54 116 58 142 C62 168 84 178 100 178 C116 178 138 168 142 142 C146 116 132 92 100 92 Z" fill="url(#mask)"/>
+  <path d="M76 112 Q100 98 124 112" fill="none" stroke="#6a5850" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- eyes -->
+  <g>
+    <circle cx="64" cy="104" r="19" fill="#1a110c"/>
+    <circle cx="64" cy="105" r="15" fill="#4b2a17"/>
+    <circle cx="64" cy="106" r="9" fill="#0a0605"/>
+    <circle cx="58" cy="99" r="5.5" fill="#fff"/>
+    <circle cx="69" cy="111" r="2.2" fill="#fff" opacity=".8"/>
+    <circle cx="136" cy="104" r="19" fill="#1a110c"/>
+    <circle cx="136" cy="105" r="15" fill="#4b2a17"/>
+    <circle cx="136" cy="106" r="9" fill="#0a0605"/>
+    <circle cx="130" cy="99" r="5.5" fill="#fff"/>
+    <circle cx="141" cy="111" r="2.2" fill="#fff" opacity=".8"/>
+  </g>
+  <!-- nose -->
+  <path d="M84 120 Q100 110 116 120 Q118 131 100 135 Q82 131 84 120 Z" fill="#0d0908"/>
+  <ellipse cx="94" cy="118" rx="6" ry="2.6" fill="#fff" opacity=".35"/>
+  <!-- tongue and mouth -->
+  <path d="M91 150 Q91 170 100 170 Q109 170 109 150 Z" fill="#ec7890"/>
+  <path d="M100 152 L100 162" stroke="#c9566f" stroke-width="2" stroke-linecap="round"/>
+  <g fill="none" stroke="#0d0908" stroke-width="3.5" stroke-linecap="round">
+    <path d="M100 135 L100 148"/>
+    <path d="M100 148 Q89 158 77 149"/>
+    <path d="M100 148 Q111 158 123 149"/>
+  </g>
+</svg>

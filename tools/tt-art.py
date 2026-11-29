@@ -9,6 +9,9 @@ and this site's own images. Never deployed (tools/).
     python3 tools/tt-art.py /tmp/tt-image-assets
     python3 tools/tt-art.py /tmp/tt-image-assets --stickers   # only the stickers
 
+A sticker drawn as SVG (tools/stickers/) is rendered to a PNG in img/ first,
+320 pixels across and cropped to the picture (Chromium, as Playwright runs it).
+
 Writes img/tt/<name>.webp for the stage, and img/tt/stickers.webp: every
 laptop sticker that isn't an emoji in one picture (STICKERS below; the order
 is the sticker's place in it, and js/ttskin.js lists the same names).
@@ -37,6 +40,9 @@ STICKERS = [
     ("laughing", "gold_laughing.png"), ("sad", "gold_sad.png"), ("smh", "gold_smh.png"),
     ("poop", "gold_poop.png"), ("glowstick", "gold_glowstick.png"),
     ("ttfm", "turntable.png"),  # the turntable.fm logo, as a sticker (its own white edge)
+    # drawn as SVG in tools/stickers/, rendered to PNG at 320px, cropped to the picture
+    ("pug", os.path.join(ROOT, "img", "pug.png")),  # a pug's face (our own drawing)
+    ("nasa", os.path.join(ROOT, "img", "nasa.png")),  # NASA's meatball (public domain, from Wikimedia Commons)
 ]
 CELL = 160
 
