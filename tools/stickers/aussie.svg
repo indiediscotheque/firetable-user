@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 260 210">
-  <!-- An Australian Shepherd from the side, bobtailed: mostly black, with white front legs, neck ring and chest,
+  <!-- An Australian Shepherd from the side, bobtailed: mostly black (its face and snout too), with white under its mouth,
+       white front legs, neck ring and chest,
        copper on its rear legs and white rear paws.
        A laptop sticker (tools/tt-art.py renders it into img/tt/stickers.webp). -->
   <defs>
@@ -64,15 +65,14 @@
       <path d="M184 40 C186 32 189 25 193 20 C196 17 200 18 202 21 L210 32 C204 33 199 35 194 40 Z" fill="#3a3841"/>
       <path d="M202 21 L210 32 L201 29 Z" fill="#1f1d24"/>
       <path d="M189 34 C191 28 194 24 197 22" fill="none" stroke="#55535e" stroke-width="1.4" stroke-linecap="round"/>
-      <!-- white blaze and muzzle -->
-      <g fill="#f7f5f1">
-        <path d="M201 34 C206 38 210 44 212 49 L207 51 C205 46 202 41 198 37 Z"/>
-        <path d="M208 46 C218 49 228 52 233 57 C237 63 236 71 230 74 C222 77 213 77 206 76 C202 68 203 56 208 46 Z"/>
-      </g>
+      <!-- the snout, black like the rest of the face; white only under the mouth -->
+      <path d="M208 46 C218 49 228 52 233 57 C237 63 236 71 230 74 C222 77 213 77 206 76 C202 68 203 56 208 46 Z" fill="url(#coat)"/>
+      <path d="M213 50 C221 52 228 55 231 59" fill="none" stroke="#4a4852" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+      <path d="M204 72 C212 74 221 74.5 228 70 C232 72 232 77 227 79 C219 83 208 86 196 86 C194 80 198 74 204 72 Z" fill="#f7f5f1"/>
       <!-- nose, mouth and eye -->
-      <ellipse cx="232" cy="61" rx="5" ry="4.2" fill="#111"/>
-      <ellipse cx="231" cy="59.6" rx="2" ry="1" fill="#fff" opacity=".35"/>
-      <path d="M215 72 Q222 74 228 70" fill="none" stroke="#3a3a3a" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="232" cy="61" rx="5" ry="4.2" fill="#050505" stroke="#5a5862" stroke-width=".8"/>
+      <ellipse cx="231" cy="59.6" rx="2" ry="1" fill="#fff" opacity=".5"/>
+      <path d="M212 73 Q221 74.5 228 70" fill="none" stroke="#0b0b0d" stroke-width="1.8" stroke-linecap="round"/>
       <circle cx="202" cy="46" r="4.4" fill="#0b0b0d"/>
       <circle cx="202" cy="46" r="3.2" fill="#7a4a24"/>
       <circle cx="202.4" cy="46.4" r="1.6" fill="#0b0b0d"/>
