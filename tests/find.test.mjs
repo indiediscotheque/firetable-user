@@ -94,6 +94,7 @@ test("songSearch: reads the database only when the songs changed; the files keep
 let browser, page, server;
 const built = build(ROWS, "0123456789abcdef");
 const served = [];
+const answerOnce = new Map(); // file name -> the HTTP status it gets next time, once
 
 before(async () => {
   const site = await serveSite({ csp: policy(), configJs: config("demo-find") });
@@ -104,6 +105,7 @@ before(async () => {
   await page.route(/\/music\/find\//, (route) => {
     const name = new URL(route.request().url()).pathname.split("/").pop();
     served.push(name);
+    if (answerOnce.has(name)) { const status = answerOnce.get(name); answerOnce.delete(name); return route.fulfill({ status, body: "" }); }
     const body = name === "index.json" ? built.index : built.files[name.replace(/^w-|\.json$/g, "")];
     return body ? route.fulfill({ contentType: "application/json", body: JSON.stringify(body) }) : route.fulfill({ status: 404, body: "" });
   });
@@ -215,4 +217,52 @@ test("your playlists: read once, then only the keys and what's new; the open lis
   assert.deepEqual(r.thirdReads, ["playlists/u1/p1/list/k5"], "later: only the track added since");
   assert.deepEqual(r.shallows.sort(), ["playlists/u1/p1/list", "queues/u1"]);
   assert.ok(r.mine.includes("dp2:Friday set") && !r.mine.some((m) => m.startsWith("sg1")), "added and removed tracks: " + r.mine.join(", "));
+});
+
+test("the library's index failing to arrive says so (never \"nothing found\"); a 404 is just a site without one", async () => {
+  await setup();
+  answerOnce.set("index.json", 503);
+  const failed = await settled("daft");
+  assert.ok(failed.failed, "marked failed, so Discover doesn't add \"Nothing in the room's library\"");
+  assert.match(failed.html, /d-failed/);
+  assert.match(failed.html, /Couldn&#39;t load the room&#39;s library of songs/);
+  await setup();
+  answerOnce.set("index.json", 404);
+  const none = await settled("daft");
+  assert.ok(!none.failed, "no index here: nothing to apologise for");
+  assert.doesNotMatch(none.html, /d-failed/);
+});
+
+test("YouTube failing says what went wrong, with Try again; trying again asks again", async () => {
+  const r = await page.evaluate(async () => {
+    const was = window.ytAPI;
+    const answers = [
+      { items: [], error: "YouTube searches are used up for today. Paste a YouTube link instead, or try again tomorrow." },
+      { items: [{ id: { videoId: "yt1" }, snippet: { title: "Daft Punk - One More Time", channelTitle: "Daft Punk", description: "" } }] }
+    ];
+    let asked = 0;
+    window.ytAPI = (resource, params, cb) => { const a = answers[asked++]; setTimeout(() => cb(a), 0); };
+    const db = ftapi.db;
+    ftapi.db = () => ({ ref: () => ({ once: () => Promise.resolve({ val: () => null }) }) }); // the room's plays of each: none
+    try {
+      const finder = firetable.discoverFind({
+        esc: firetable.utilities.htmlEscape, ms: (n) => n, head: (t) => "<h3>" + t + "</h3>", emptyNote: (t) => "<p>" + t + "</p>", loading: () => "",
+        row: (t, list) => "[" + list + ":" + t.cid + "]", djShown: () => null, setList: () => {},
+        signedIn: () => true, loaded: () => [], changed: () => {}
+      });
+      const wait = () => new Promise((ok) => setTimeout(ok, 30));
+      finder.youtube("daft");
+      await wait();
+      const failed = finder.sections("daft").html;
+      finder.youtube("daft"); // Try again (its button, or Enter)
+      await wait(); await wait();
+      return { failed, again: finder.sections("daft").html, asked };
+    } finally { window.ytAPI = was; ftapi.db = db; }
+  });
+  assert.match(r.failed, /On YouTube/);
+  assert.match(r.failed, /used up for today/);
+  assert.match(r.failed, /class="butt graybutt d-ytsearch">refresh<span>Try again/);
+  assert.doesNotMatch(r.failed, /Nothing on YouTube/, "a failure is never shown as no results");
+  assert.equal(r.asked, 2, "asked again after the failure");
+  assert.match(r.again, /\[search-yt:yt1\]/);
 });

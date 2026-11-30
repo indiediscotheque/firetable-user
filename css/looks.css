@@ -4858,7 +4858,7 @@ body.d-queue-here .cr-djtag > span {
     background: transparent;
     border: 0;
     border-radius: 0;
-    outline: none; /* the field around it shows focus */
+    outline: none; /* ui-tells-ok: focus-removed: the field around it shows focus */
     /* Auto-grow */
     resize: none;
     min-height: var(--composer-h);
@@ -8536,7 +8536,7 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
 }
 #nav-skip:focus-within { transform: none; }
 #nav-skip [hidden] { display: none; }
-#nav-skip:focus { outline: none; }
+#nav-skip:focus { outline: none; } /* ui-tells-ok: focus-removed: only its buttons take focus, and they keep the ring */
 @media (prefers-reduced-motion: no-preference) {
     #nav-skip { transition: transform var(--dur-fast) var(--ease-out); }
 }

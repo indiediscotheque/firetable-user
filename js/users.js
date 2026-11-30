@@ -28,12 +28,14 @@ firetable.ui = firetable.ui || {};
 /**
  * Turn a Firebase Auth error (or a plain message string) into friendly text.
  * Sign-in failures share one message so the form never reveals whether an
- * email address has an account.
+ * email address has an account. An error it doesn't know still says what
+ * failed (`doing`: "log in", "send the reset link"...) and Firebase's code.
  * @param {Object|string} error
+ * @param {string} [doing] - what was being done, after "Couldn't"
  * @returns {string}
  */
-firetable.ui.authErrorMessage = function (error) {
-  if (!error) return "Something went wrong. Please try again.";
+firetable.ui.authErrorMessage = function (error, doing) {
+  if (!error) return "Couldn't " + (doing || "finish that") + ". Check your connection and try again.";
   if (typeof error === "string") return error;
   switch (error.code) {
     case 'auth/invalid-credential':
@@ -72,7 +74,7 @@ firetable.ui.authErrorMessage = function (error) {
     case 'auth/no-current-user':
       return "You're not signed in any more. Log in and try again.";
   }
-  return "Something went wrong (" + (error.code || error.message || "unknown error") + "). Please try again.";
+  return "Couldn't " + (doing || "finish that") + " (" + (error.code || error.message || "no reason given") + "). Check your connection and try again.";
 };
 
 firetable.actions.logIn = function (email, password) {
@@ -82,7 +84,7 @@ firetable.actions.logIn = function (email, password) {
   ftapi.actions.logIn(email, password, function (error) {
     if (firetable.ui.authIdle) firetable.ui.authIdle();
     $("#loginpass").val("");
-    firetable.ui.formMessage('#loginFormShell', firetable.ui.authErrorMessage(error));
+    firetable.ui.formMessage('#loginFormShell', firetable.ui.authErrorMessage(error, "log in"));
     firetable.debug && console.log("log in error:", error);
   });
 };
@@ -107,13 +109,13 @@ firetable.ui.setupProviderSignIn = function () {
     $msg.text("");
     firetable.ui._authIntent = "provider";
     ftapi.actions.logInWithProvider(name, function (error) {
-      $msg.text(firetable.ui.authErrorMessage(error));
+      $msg.text(firetable.ui.authErrorMessage(error, "sign in with Google"));
       firetable.debug && console.log("provider sign-in error:", error);
     });
   });
   if (providers.length) {
     ftapi.actions.redirectSignInError().then(function (error) {
-      if (error) $("#oauthBox .formMessage").text(firetable.ui.authErrorMessage(error));
+      if (error) $("#oauthBox .formMessage").text(firetable.ui.authErrorMessage(error, "sign in with Google"));
     });
   }
 };
@@ -206,7 +208,7 @@ firetable.actions.signUp = function (email, password, username) {
   firetable.ui.formMessage('#createAccountFormShell', '');
   ftapi.actions.signUp(email, password, username, function (error) {
     if (firetable.ui.authIdle) firetable.ui.authIdle();
-    var text = firetable.ui.authErrorMessage(error);
+    var text = firetable.ui.authErrorMessage(error, "create your account");
     if (/username is not available/i.test(text)) {
       firetable.ui.fieldNote("#newusername", username + " is taken. Try another.", "bad");
       $("#newusername").trigger("focus");
@@ -653,7 +655,7 @@ firetable.ui.loginEventsInit = function () {
     firetable.ui.formMessage("#resetPasswordFormShell", "If " + email + " has an account, a reset link is on its way. Check your inbox.", "success");
     ftapi.actions.resetPassword(email, function (error) {
       if (error && error.code === "auth/user-not-found") return;
-      firetable.ui.formMessage("#resetPasswordFormShell", firetable.ui.authErrorMessage(error));
+      firetable.ui.formMessage("#resetPasswordFormShell", firetable.ui.authErrorMessage(error, "send the reset link"));
       firetable.debug && console.log("send pass reset error:", error);
     });
   });
@@ -709,7 +711,7 @@ firetable.ui.closeAuth = function () {
 firetable.ui.titleAuth = function (which) {
   var dlg = document.getElementById("joinBox");
   if (!dlg) return;
-  $("#joinTitle").text(which === "create" ? "Join " + roomTitle() : which === "reset" ? "Reset your password" : "Welcome back");
+  $("#joinTitle").text(which === "create" ? "Join " + roomTitle() : which === "reset" ? "Reset your password" : "Log in to " + roomTitle());
   $("#au-note").text(authNote || (which === "create"
     ? "Members chat, save playlists, grab trading cards and take a turn on the decks."
     : which === "login" ? "Log in to chat, play your playlists and take a turn on the decks." : ""));
@@ -854,9 +856,9 @@ firetable.ui.setupAccount = function () {
     $(this).text(show ? "visibility_off" : "visibility").attr({ "aria-pressed": String(show), "aria-label": show ? "Hide password" : "Show password" });
   });
   var busy = function ($b, label) { $b.prop("disabled", !!label).text(label || $b.attr("data-label")); };
-  var wrongPass = function (error) {
+  var wrongPass = function (error, doing) {
     return error && /invalid-credential|invalid-login-credentials|wrong-password/.test(error.code || "")
-      ? "That password isn't right." : firetable.ui.authErrorMessage(error);
+      ? "That password isn't right." : firetable.ui.authErrorMessage(error, doing);
   };
 
   $("#ac-newPass").on("input", function () { firetable.ui.fieldNote(this); });
@@ -877,7 +879,7 @@ firetable.ui.setupAccount = function () {
     }, function (error) {
       busy($b);
       $("#ac-curPass").val("");
-      firetable.ui.formMessage("#ac-passForm", wrongPass(error));
+      firetable.ui.formMessage("#ac-passForm", wrongPass(error, "change your password"));
     });
   });
   $("#ac-sendReset").on("click", function () {
@@ -885,7 +887,7 @@ firetable.ui.setupAccount = function () {
     if (!info || !info.email) return;
     firetable.ui.formMessage("#ac-passForm", "A reset link is on its way to " + info.email + ".", "success");
     ftapi.actions.resetPassword(info.email, function (error) {
-      firetable.ui.formMessage("#ac-passForm", firetable.ui.authErrorMessage(error));
+      firetable.ui.formMessage("#ac-passForm", firetable.ui.authErrorMessage(error, "send the reset link"));
     });
   });
 
@@ -906,7 +908,7 @@ firetable.ui.setupAccount = function () {
     }, function (error) {
       busy($b);
       $("#ac-emailPass").val("");
-      firetable.ui.formMessage("#ac-emailForm", wrongPass(error));
+      firetable.ui.formMessage("#ac-emailForm", wrongPass(error, "change your email"));
     });
   });
 

@@ -346,6 +346,8 @@ firetable.discover = (function () {
   }
 
   function emptyNote(text) { return '<p class="d-empty">' + esc(text) + "</p>"; }
+  /** Something that couldn't be read: never shown as if there were nothing (its button draws the page again, asking again). */
+  function failNote(text) { return '<p class="d-empty d-failed">' + esc(text) + ' <button type="button" class="butt graybutt d-retry">' + ms("refresh") + "<span>Try again</span></button></p>"; }
   /** The site's skeleton shimmer, in the shape of the rows that will come. */
   function loading() {
     var rowSkel = '<div class="ft-skeleton d-skelrow" aria-hidden="true"><span class="skel d-skelart"></span><span class="d-skeltext"><span class="skel"></span><span class="skel"></span></span></div>';
@@ -1219,8 +1221,8 @@ firetable.discover = (function () {
       }
       var m = D.importMeta;
       return h + '<section class="d-importOffer">' + (m === undefined ? emptyNote("That's a playlist. Looking it up…")
-        : m ? '<p class="d-empty">' + esc("That's a playlist: " + firetable.importer.describe(m) + ".") + ' <button type="button" class="butt d-import">' + ms("playlist_add") + "<span>Import it</span></button></p>"
-        : emptyNote("That's a playlist link, but it isn't public or it's gone.")) + "</section>";
+        : m && !m.failed ? '<p class="d-empty">' + esc("That's a playlist: " + firetable.importer.describe(m) + ".") + ' <button type="button" class="butt d-import">' + ms("playlist_add") + "<span>Import it</span></button></p>"
+        : m ? failNote(m.failed) : emptyNote("That's a playlist link, but it isn't public or it's gone.")) + "</section>";
     }
     var found = 0;
     var section = function (title, body, n) { found += n; return n ? "<section>" + head(title) + body + "</section>" : ""; };
@@ -1247,7 +1249,7 @@ firetable.discover = (function () {
     var songs = finder ? finder.sections(query) : { html: loading(), found: 0, pending: true };
     h += songs.html;
     found += songs.found;
-    if (!found && !songs.pending && !D.signedIn) h += emptyNote("Nothing in the room's library for that yet.");
+    if (!found && !songs.pending && !songs.failed && !D.signedIn) h += emptyNote("Nothing in the room's library for that yet.");
     return h;
   }
 
@@ -1454,14 +1456,16 @@ firetable.discover = (function () {
     if (got === undefined) {
       builtPages[sub] = false; // asked
       var url = pathOf({ mode: "discover", view: "page", sub: sub });
-      fetch(url, { credentials: "same-origin" }).then(function (res) { return res.ok ? res.text() : null; }).then(function (text) {
+      fetch(url, { credentials: "same-origin" }).then(function (res) { if (!res.ok && res.status !== 404) throw res; return res.ok ? res.text() : null; }).then(function (text) {
         var doc = text ? new DOMParser().parseFromString(text, "text/html") : null;
         var el = doc && doc.querySelector("#dBrowse[data-prerendered]");
         builtPages[sub] = el && doc.querySelector('meta[name="ft-route"][content="discover/page/' + sub + '"]') ? { html: el.innerHTML, title: doc.title } : null;
-      }, function () { builtPages[sub] = null; }).then(function () { if (D.view === "page" && D.sub === sub) renderBrowse(); });
+      }, function () { builtPages[sub] = { failed: true }; }).then(function () { if (D.view === "page" && D.sub === sub) renderBrowse(); });
     }
-    if (got) return got.html;
-    if (got === null) return '<div class="d-headrow"><h2>The library</h2></div>' + emptyNote("This page of the library isn't built yet. It's made with the weekly play history update.");
+    if (got && !got.failed) return got.html;
+    if (got && got.failed) delete builtPages[sub]; // the next drawing (Try again, or coming back) asks again
+    if (got === null || got) return '<div class="d-headrow"><h2>The library</h2></div>' + (got ? failNote("Couldn't load this page of the library. Check your connection and try again.")
+      : emptyNote("This page of the library isn't built yet. It's made with the weekly play history update."));
     return loading();
   }
 
@@ -2474,59 +2478,13 @@ firetable.discover = (function () {
   // SoundCloud's art allow it, as the chart image already relies on): the
   // most vivid colour family in it, made light enough to read on the dark
   // bar. Grey or unreadable art keeps the room's accent.
-  var tones = {}; // "type_cid" -> "#rrggbb" or null
+  var tones = {}; // "type_cid" -> its colour, or null (read by js/cover-tone.js, loaded the first time one's wanted)
   function toneOf(t) {
     var k = t.type + "_" + t.cid;
     if (k in tones) return Promise.resolve(tones[k]);
-    return new Promise(function (ok) {
-      var img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = function () {
-        var tone = null;
-        try {
-          var c = document.createElement("canvas");
-          c.width = c.height = 24;
-          var g = c.getContext("2d", { willReadFrequently: true });
-          g.drawImage(img, 0, 0, 24, 24);
-          tone = pickTone(g.getImageData(0, 0, 24, 24).data);
-        } catch (e) { tone = null; } // art that can't be read: the accent
-        tones[k] = tone;
-        ok(tone);
-      };
-      img.onerror = function () { tones[k] = null; ok(null); };
-      img.src = artOf(t);
-    });
-  }
-  /** The cover's most vivid hue family, averaged, lifted to read on the bar. */
-  function pickTone(px) {
-    var bins = [];
-    var total = 0;
-    for (var i = 0; i < px.length; i += 4) {
-      if (px[i + 3] < 200) continue;
-      var r = px[i] / 255, gr = px[i + 1] / 255, b = px[i + 2] / 255;
-      var max = Math.max(r, gr, b), min = Math.min(r, gr, b), l = (max + min) / 2, d = max - min;
-      if (l < 0.12 || l > 0.92 || d < 0.08) continue; // black, white and grey say nothing
-      var s = d / (1 - Math.abs(2 * l - 1));
-      var h = max === r ? ((gr - b) / d + 6) % 6 : max === gr ? (b - r) / d + 2 : (r - gr) / d + 4;
-      var w = s * (1 - Math.abs(l - 0.5));
-      var bin = bins[Math.floor(h * 2) % 12] || (bins[Math.floor(h * 2) % 12] = { w: 0, r: 0, g: 0, b: 0 });
-      bin.w += w; bin.r += px[i] * w; bin.g += px[i + 1] * w; bin.b += px[i + 2] * w;
-      total += w;
-    }
-    var best = null;
-    bins.forEach(function (x) { if (x && (!best || x.w > best.w)) best = x; });
-    if (!best || total < 6) return null;
-    var hsl = toHsl(best.r / best.w, best.g / best.w, best.b / best.w);
-    return "hsl(" + Math.round(hsl[0]) + " " + Math.round(Math.min(85, Math.max(40, hsl[1]))) + "% " + Math.round(Math.min(70, Math.max(58, hsl[2]))) + "%)";
-  }
-  function toHsl(r, g, b) {
-    r /= 255; g /= 255; b /= 255;
-    var max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min, h = 0, s = 0;
-    if (d) {
-      s = d / (1 - Math.abs(2 * l - 1));
-      h = 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
-    }
-    return [h, s * 100, l * 100];
+    return ftLazy.own("tone-js", "js/cover-tone.js").then(function () {
+      return firetable.coverTone.read(artOf(t)).then(function (tone) { tones[k] = tone; return tone; });
+    }, function () { return null; }); // the script didn't arrive: the accent, and it's asked again next time
   }
   /** The stage's colour for the room's song (the bot's, set by colorsChanged), or null. */
   function stageColor() {
@@ -3578,6 +3536,7 @@ firetable.discover = (function () {
     if ((b = t.closest(".d-homemore"))) { var k = b.getAttribute("data-more"); D.homeMore[k] = !D.homeMore[k]; return renderBrowse(); }
     if ((b = t.closest("#dSearchOpen"))) return openSearch();
     if (t.closest(".d-import")) return D.importMeta && firetable.importer.open(D.importMeta);
+    if (t.closest(".d-retry")) { D.importFor = null; return renderBrowse(); } // failNote: ask again
     if ((b = t.closest(".d-sheetlink"))) { e.preventDefault(); return openSheet(songFrom(b)); }
     if ((b = t.closest("#thehistory .pv-dj-avatar"))) {
       var key = djKey(b.getAttribute("data-avatar-uid"), b.getAttribute("aria-label"));
@@ -3621,7 +3580,7 @@ firetable.discover = (function () {
       return renderSide();
     }
     if ((b = t.closest(".d-google"))) {
-      return ftapi.actions.logInWithProvider("google", function (error) { firetable.ui.toast(firetable.ui.authErrorMessage(error), "error"); });
+      return ftapi.actions.logInWithProvider("google", function (error) { firetable.ui.toast(firetable.ui.authErrorMessage(error, "sign in with Google"), "error"); });
     }
     if ((b = t.closest(".d-createaccount, .d-login"))) return showSignIn(b.classList.contains("d-login") ? "login" : "create");
     if ((b = t.closest(".d-mini-open"))) return openFull(b);

@@ -12,28 +12,42 @@
 // ─── YouTube API Helper ──────────────────────────────────────────────────────
 
 /**
- * Call the YouTube Data API v3 directly via AJAX.
- * Avoids gapi client entirely — no discovery loading, no Promise conflicts.
+ * Call the YouTube Data API v3 directly (no gapi client: no discovery
+ * loading, no Promise conflicts).
+ * A request that fails still calls back, with no items and `error`: what
+ * went wrong in words for the page to show (ytErrorText), so a failure is
+ * never shown as "nothing found".
  * @param {string}   resource - API resource path (e.g. 'search', 'videos', 'playlistItems')
  * @param {Object}   params   - Query parameters (key is added automatically)
- * @param {Function} callback - Called with the raw API response object
+ * @param {Function} callback - Called with the API's response ({items: [], error} when it failed)
  */
 function ytAPI(resource, params, callback) {
   params.key = ftconfigs.youtubeKey;
-  $.ajax({
-    url: 'https://www.googleapis.com/youtube/v3/' + resource,
-    data: params,
-    type: 'GET',
-    dataType: 'json',
-    success: callback,
-    error: function (xhr) {
-      var msg = (xhr.responseJSON && xhr.responseJSON.error)
-        ? xhr.responseJSON.error.code + ' ' + xhr.responseJSON.error.message
-        : xhr.status + ' ' + xhr.statusText;
-      console.error('YouTube API error:', msg, xhr.responseJSON || xhr.responseText);
-      callback({ items: [] });
-    }
+  var url = 'https://www.googleapis.com/youtube/v3/' + resource + '?' + new URLSearchParams(params);
+  fetch(url).then(function (res) {
+    return res.json().catch(function () { return null; }).then(function (body) {
+      if (!res.ok || !body) throw { status: res.status, body: body };
+      return body;
+    });
+  }).then(callback, function (err) {
+    var e = (err && err.body && err.body.error) || {};
+    console.error('YouTube API error:', e.code || (err && err.status) || err, e.message || '');
+    callback({ items: [], error: ytErrorText(err) });
   });
+}
+
+/**
+ * What a failed YouTube request means for the person waiting on it.
+ * @param {Object|Error} err - {status, body} for an answer YouTube refused; an Error when it never arrived
+ * @returns {string}
+ */
+function ytErrorText(err) {
+  var status = err && err.status;
+  if (!status) return "Couldn't reach YouTube. Check your connection and try again.";
+  var errors = (err.body && err.body.error && err.body.error.errors) || [];
+  var quota = errors.some(function (x) { return x && /quotaExceeded|dailyLimitExceeded|rateLimitExceeded/.test(x.reason || ""); });
+  if (quota) return "YouTube searches are used up for today. Paste a YouTube link instead, or try again tomorrow.";
+  return "YouTube didn't answer (error " + status + "). Try again in a moment.";
 }
 
 /**
@@ -164,6 +178,7 @@ firetable.ui.setupSearchEvents = function () {
         firetable.debug && console.log('queue search:', response);
         $('#searchResults').html("");
         firetable.utilities.cancelSearchPreview();
+        if (response.error) return showStatus('#searchResults', response.error);
 
         // the artists' official videos first (audio tracks first for a list
         // kept to YouTube Music), each marked with what it is
@@ -324,7 +339,7 @@ firetable.ui.setupSearchEvents = function () {
       showStatus('#importResults', 'Looking it up…');
       firetable.importer.peek(link).then(function (meta) {
         $("#importResults").html("");
-        if (!meta) return showStatus('#importResults', link.type === MEDIA_SOUNDCLOUD ? "That link isn't a public SoundCloud playlist." : "That playlist isn't public, or it's gone.");
+        if (!meta || meta.failed) return showStatus('#importResults', meta ? meta.failed : link.type === MEDIA_SOUNDCLOUD ? "That link isn't a public SoundCloud playlist." : "That playlist isn't public, or it's gone.");
         appendImportResult(meta);
         firetable.importer.show(meta);
       });
@@ -337,6 +352,7 @@ firetable.ui.setupSearchEvents = function () {
       ytAPI('search', { q: val, type: 'playlist', part: 'snippet', maxResults: SEARCH_MAX_RESULTS }, function (response) {
         $("#importResults").html("");
         var items = response.items || [];
+        if (response.error) return showStatus('#importResults', response.error);
         if (!items.length) return showStatus('#importResults', 'No YouTube playlists found.');
         var rows = {};
         $.each(items, function (index, item) {
@@ -386,8 +402,8 @@ firetable.ui.offerImport = function (sel, link) {
   var $box = $(sel).empty().append($('<p class="searchStatus"></p>').text("That's a playlist. Looking it up…"));
   firetable.importer.peek(link).then(function (meta) {
     $box.empty();
-    if (!meta) {
-      $box.append($('<p class="searchStatus"></p>').text("That's a playlist link, but it isn't public or it's gone."));
+    if (!meta || meta.failed) {
+      $box.append($('<p class="searchStatus"></p>').text(meta ? meta.failed : "That's a playlist link, but it isn't public or it's gone."));
       return;
     }
     var $p = $('<p class="searchStatus im-offer"></p>').text("That's a playlist: " + firetable.importer.describe(meta) + ". ");

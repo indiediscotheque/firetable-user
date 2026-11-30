@@ -1391,7 +1391,7 @@ body.ft-discover #dSide #actualChat {
 /* the room's song can't be moved through: a click there is a click on the bar */
 #pv-seek:disabled, #pv-fseek:disabled { cursor: default; pointer-events: none; }
 .pb-track:has(:is(#pv-seek, #pv-fseek):focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
-.pb-mid .pb-track:has(#pv-seek:focus-visible) { outline: 0; }
+.pb-mid .pb-track:has(#pv-seek:focus-visible) { outline: 0; } /* ui-tells-ok: focus-removed: the bar itself lights up instead (next rule) */
 .pb-mid .pb-track:has(#pv-seek:focus-visible) .d-bar { height: 5px; box-shadow: 0 0 0 2px var(--color-accent); }
 @media (hover: hover) {
     .pb-track:has(:is(#pv-seek, #pv-fseek):not(:disabled)):hover .d-bar { height: 6px; }
@@ -2844,7 +2844,7 @@ body.pv-full-closing #mainGrid #stage { opacity: 0; transition: opacity 0.25s ea
     outline-offset: 2px;
     border-radius: var(--radius-md);
 }
-#dBrowse .pvbar[data-list] .d-play:focus-visible { outline: none; opacity: 1; }
+#dBrowse .pvbar[data-list] .d-play:focus-visible { outline: none; opacity: 1; } /* ui-tells-ok: focus-removed: the ring goes round the whole song (rule above) */
 
 /* ============================================
    Light mode (js/head.js; the palette is in looks.css)
