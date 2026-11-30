@@ -12,8 +12,14 @@
     "avatars": "node avatars.mjs"
   },
   "devDependencies": {
-    "axe-core": "4.14.0",
-    "firebase-tools": "^15.34.2",
-    "playwright": "1.63.0"
+    "axe-core": "4.14.1",
+    "firebase-tools": "^15.37.0",
+    "playwright": "1.65.1"
+  },
+  "overrides": {
+    "glob": "^15.0.0",
+    "minimatch@>=7.0.0 <11.0.1": "^11.0.10",
+    "uuid@<11.1.1": "^11.1.1",
+    "@opentelemetry/core@<2.8.0": "^2.8.0"
   }
 }
