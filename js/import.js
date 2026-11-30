@@ -63,7 +63,8 @@ firetable.importer = (function () {
   var peeked = {};
   /**
    * What a playlist link points to: {type, id, name, by, count, href}, or null
-   * when it isn't a public playlist. Cached for the visit.
+   * when it isn't a public playlist, or {failed: why} when YouTube couldn't
+   * be asked (asked again next time). Cached for the visit.
    * @param {string|Object} link - text, or parseLink's result
    * @returns {Promise<Object|null>}
    */
@@ -77,7 +78,7 @@ firetable.importer = (function () {
       out = new Promise(function (resolve) {
         ytAPI("playlists", { id: p.id, part: "snippet,contentDetails" }, function (res) {
           var item = res && res.items && res.items[0];
-          if (!item) return resolve(null);
+          if (!item) return resolve(res && res.error ? { failed: res.error } : null);
           resolve({
             type: MEDIA_YOUTUBE, id: p.id,
             name: firetable.ui.strip(item.snippet.title || "YouTube playlist"),
@@ -93,7 +94,7 @@ firetable.importer = (function () {
       }, function () { return null; });
     }
     peeked[key] = out;
-    out.then(function (m) { if (!m) delete peeked[key]; });
+    out.then(function (m) { if (!m || m.failed) delete peeked[key]; });
     return out;
   };
 
@@ -143,7 +144,7 @@ firetable.importer = (function () {
         });
       });
     }
-    return new Promise(function (resolve) {
+    return new Promise(function (resolve, reject) {
       var songs = [];
       var page = function (token) {
         var params = { playlistId: meta.id, maxResults: IMPORT_PAGE_SIZE, part: "snippet,status" };
@@ -163,9 +164,9 @@ firetable.importer = (function () {
             if (why) song.why = why;
             songs.push(song);
           });
-          var total = res.pageInfo && res.pageInfo.totalResults;
-          if (onProgress) onProgress(songs.length, total || null);
+          if (onProgress) onProgress(songs.length, (res.pageInfo && res.pageInfo.totalResults) || null);
           if (res.nextPageToken && songs.length < 5000) page(res.nextPageToken);
+          else if (res.error) reject(new Error(res.error)); // never part of a playlist passed off as all of it
           else resolve(songs);
         });
       };

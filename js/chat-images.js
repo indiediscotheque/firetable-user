@@ -74,6 +74,7 @@ firetable.chatImages = (function () {
     return '<a class="inlineImgLink" href="' + safeHref + '" target="_blank" rel="noopener noreferrer" tabindex="-1">' +
       '<img src="' + esc(img) + '" class="inlineImage" alt="' + esc(alt(href)) + '"' +
       ' loading="lazy" decoding="async" referrerpolicy="no-referrer">' +
+      // ui-tells-ok: role-button-focus: out of the Tab order with its picture (the link's tabindex is -1); Settings → Show images turns them all off
       '<span role="button" class="hideImage" aria-label="Hide image">&times;</span></a>';
   }
 

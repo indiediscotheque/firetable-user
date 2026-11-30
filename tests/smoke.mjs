@@ -4206,7 +4206,7 @@ try {
     await wait(200);
     return out;
   });
-  check(header.label === "Join" && header.discover.shown && header.discover.open && header.discover.form === "createscreen" && /^Join /.test(header.discover.title) && header.discover.retitled === "Welcome back",
+  check(header.label === "Join" && header.discover.shown && header.discover.open && header.discover.form === "createscreen" && /^Join /.test(header.discover.title) && /^Log in to /.test(header.discover.retitled),
     "on Discover, the header's Join opens the sign-in dialog; its title follows the tabs (" + JSON.stringify(header) + ")");
   check(header.live.shown && header.live.open && header.live.inside && header.live.focused === "newemail" && header.live.welcome && header.live.welcomeOpens && header.live.welcomeWords === "Join",
     "in Live the header and the welcome's Join open the same dialog; Live has no form of its own (" + JSON.stringify(header.live) + ")");

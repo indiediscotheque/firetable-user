@@ -29,6 +29,7 @@ firetable.discoverFind = (function () {
   var DEPTH_MAX = 6;       // and splits at most this deep
   var SHOW = 40;           // songs shown from each source
   var CHECK_EVERY = 30 * 60 * 1000;      // your playlists: ask again after this long
+  var RETRY_MS = 60 * 1000;              // the library's files, after one failed to arrive: ask again after this long
   var REREAD_EVERY = 24 * 3600 * 1000;   // and read each list in full again after this long
   var FEW_NEW = 25;        // more new tracks than this in a list: read the list in full
   var CACHE_KEY = "ft-find-lists-";
@@ -163,6 +164,10 @@ firetable.discoverFind = (function () {
     var plays = function (t) { return t.plays ? '<span class="d-num">' + esc(firetable.utilities.pluralize(t.plays, "play", "plays")) + "</span>" : ""; };
     var songs = lib.find(toks);
     if (songs === undefined) out.pending = true;
+    if (lib.failed()) {
+      out.failed = true;
+      out.html += '<p class="d-empty d-failed">' + esc("Couldn't load the room's library of songs. Check your connection; search tries again in a minute.") + "</p>";
+    }
     list("search", "Search", "Songs", withLoaded(deps, songs || [], toks), plays);
     if (deps.signedIn()) {
       var have = mine.find(toks);
@@ -192,27 +197,32 @@ firetable.discoverFind = (function () {
   // ─── The library (static files, no database) ────────────────────────────
 
   function libraryFinder(deps) {
-    var idx;            // undefined: not asked; null: none (this site has no index); else the index
+    var idx;            // undefined: not asked; null: none (this site has no index), or it failed; else the index
     var asking = null;
     var files = {};     // key -> rows, or null when it couldn't be read
     var want = {};
+    var broken = 0;     // when the index or a file last failed to arrive (a 404 isn't failing: there's none)
     var get = function (path) {
       return fetch(new URL(BASE + path, document.baseURI).href, { cache: path === "index.json" ? "no-cache" : "default" })
-        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+        .then(function (r) { if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status }); return r.json(); });
     };
+    /** Note a failure (not a 404), so search says so instead of "nothing found", and asks again after a while. */
+    var fail = function (e) { if (!(e && e.status === 404)) broken = Date.now(); };
+    var stale = function () { return broken && Date.now() - broken > RETRY_MS; };
     var index = function () {
+      if (stale() && !asking) { if (idx === null) idx = undefined; broken = 0; files = {}; }
       if (idx !== undefined || asking) return idx;
       asking = get("index.json").then(function (x) {
         idx = x && x.v === 1 && Array.isArray(x.split) ? x : null;
         if (idx) { var s = {}; idx.split.forEach(function (k) { s[k] = true; }); idx.splitSet = s; }
-      }, function () { idx = null; }).then(function () { asking = null; deps.changed(); });
+      }, function (e) { idx = null; fail(e); }).then(function () { asking = null; deps.changed(); });
       return idx;
     };
     var file = function (key) {
       if (key in files || want[key]) return files[key];
       want[key] = true;
       get("w-" + key + ".json?v=" + encodeURIComponent(idx.hash)).then(function (rows) { files[key] = Array.isArray(rows) ? rows : []; },
-        function (e) { firetable.debug && console.log("[find] no file for " + key, e && e.message); files[key] = null; })
+        function (e) { firetable.debug && console.log("[find] no file for " + key, e && e.message); files[key] = null; fail(e); })
         .then(function () { delete want[key]; deps.changed(); });
       return undefined;
     };
@@ -228,7 +238,7 @@ firetable.discoverFind = (function () {
       return ranked(got, toks, function (r) { return r[0]; }, function (r) { return r[1]; }).slice(0, SHOW)
         .map(function (r) { return { a: r[0], t: r[1], type: Number(r[2]) || 1, cid: String(r[3]), plays: r[4] || 0 }; });
     };
-    return { index: index, find: find };
+    return { index: index, find: find, failed: function () { return broken > 0; } };
   }
 
   // ─── Your playlists (read once, then only what changed) ─────────────────
@@ -374,10 +384,14 @@ firetable.discoverFind = (function () {
     var esc = deps.esc;
     /** YouTube's results for a search, with the room's plays for each. */
     var search = function (query) {
-      if (typeof ytAPI !== "function" || !query || yt.q === query) return;
+      if (typeof ytAPI !== "function" || !query || (yt.q === query && !yt.error)) return;
       yt = { q: query, rows: null };
       deps.changed();
       ytAPI("search", { q: query, type: "video", part: "snippet", maxResults: SEARCH_MAX_RESULTS }, function (res) {
+        if (res && res.error) {
+          if (yt.q === query) { yt = { q: query, rows: [], error: res.error }; deps.changed(); }
+          return;
+        }
         var rows = ((res && res.items) || []).map(function (item) {
           var cid = item.id && (item.id.videoId || item.id);
           var p = firetable.utilities.parseArtistTitle(firetable.ui.strip(firetable.utilities.youtubeTrackName(item.snippet.title, item.snippet.channelTitle, item.snippet.description)));
@@ -397,6 +411,10 @@ firetable.discoverFind = (function () {
       });
     };
     var html = function (query) {
+      if (yt.q === query && yt.error) {
+        return "<section>" + deps.head("On YouTube") + '<p class="d-empty d-failed">' + esc(yt.error) + ' <button type="button" class="butt graybutt d-ytsearch">' +
+          deps.ms("refresh") + "<span>Try again</span></button></p></section>";
+      }
       if (yt.q !== query || !yt.rows) {
         return '<section><button type="button" class="butt graybutt d-ytsearch">' + deps.ms("travel_explore") + "<span>" +
           (yt.q === query ? "Searching YouTube…" : "Search YouTube for “" + esc(query) + "”") + "</span></button></section>";

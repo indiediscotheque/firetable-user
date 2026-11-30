@@ -1267,6 +1267,54 @@ test("between songs, with the screen down: the video running out as its song end
   assert.equal(r.css, true, "its stylesheet came with it");
 });
 
+test("ytErrorText: a failed YouTube request in words (never \"nothing found\"): no connection, the day's quota, anything else", async () => {
+  const r = await run(() => [
+    ytErrorText(new TypeError("Failed to fetch")),
+    ytErrorText({ status: 403, body: { error: { code: 403, errors: [{ reason: "quotaExceeded" }] } } }),
+    ytErrorText({ status: 500, body: null })
+  ]);
+  assert.match(r[0], /^Couldn't reach YouTube\. Check your connection/);
+  assert.match(r[1], /used up for today\. Paste a YouTube link instead/);
+  assert.equal(r[2], "YouTube didn't answer (error 500). Try again in a moment.");
+});
+
+test("ytAPI: a refused request still calls back, with no items and the reason", async () => {
+  const r = await run(async () => {
+    const was = window.fetch;
+    window.fetch = () => Promise.resolve(new Response(JSON.stringify({ error: { code: 403, errors: [{ reason: "dailyLimitExceeded" }] } }), { status: 403 }));
+    try { return await new Promise((ok) => ytAPI("search", { q: "x" }, ok)); } finally { window.fetch = was; }
+  });
+  assert.deepEqual(r.items, []);
+  assert.match(r.error, /used up for today/);
+});
+
+test("authErrorMessage: one it doesn't know still says what failed, and Firebase's code", async () => {
+  const r = await run(() => [
+    firetable.ui.authErrorMessage({ code: "auth/internal-error" }, "log in"),
+    firetable.ui.authErrorMessage(null, "send the reset link"),
+    firetable.ui.authErrorMessage({ code: "auth/odd" }),
+    firetable.ui.authErrorMessage({ code: "auth/wrong-password" }, "log in")
+  ]);
+  assert.equal(r[0], "Couldn't log in (auth/internal-error). Check your connection and try again.");
+  assert.equal(r[1], "Couldn't send the reset link. Check your connection and try again.");
+  assert.equal(r[2], "Couldn't finish that (auth/odd). Check your connection and try again.");
+  assert.match(r[3], /^That email and password don't match/, "the ones it knows are unchanged");
+  for (const text of r) assert.doesNotMatch(text, /something went wrong/i);
+});
+
+test("coverTone.pick: the most vivid colour family, lifted to read on the bar; grey or tiny art keeps the accent", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("tone-js", "js/cover-tone.js");
+    const field = (rgb, n = 24 * 24) => { const px = []; for (let i = 0; i < n; i++) px.push(rgb[0], rgb[1], rgb[2], 255); return px; };
+    const mixed = field([200, 30, 30], 400).concat(field([30, 30, 200], 176));
+    return { red: firetable.coverTone.pick(field([200, 30, 30])), grey: firetable.coverTone.pick(field([128, 128, 128])), mixed: firetable.coverTone.pick(mixed), few: firetable.coverTone.pick(field([200, 30, 30], 4)) };
+  });
+  assert.equal(r.red, "hsl(0 74% 58%)");
+  assert.equal(r.grey, null, "grey says nothing");
+  assert.match(r.mixed, /^hsl\(0 /, "the bigger family wins");
+  assert.equal(r.few, null, "too little colour to go on");
+});
+
 test("no page errors while the site loaded and ran these", () => {
   assert.deepEqual(errors, []);
 });
