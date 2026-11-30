@@ -6,11 +6,11 @@
     "lint": "eslint js embed sw.js"
   },
   "devDependencies": {
-    "esbuild": "0.25.12",
-    "eslint": "9.39.1",
-    "globals": "16.5.0",
-    "postcss": "8.5.33",
-    "postcss-nesting": "13.0.2",
-    "sharp": "0.35.5"
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "postcss": "8.5.34",
+    "postcss-nesting": "14.0.3",
+    "sharp": "0.35.6"
   }
 }
