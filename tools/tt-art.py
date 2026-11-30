@@ -43,6 +43,7 @@ STICKERS = [
     # drawn as SVG in tools/stickers/, rendered to PNG at 320px, cropped to the picture
     ("pug", os.path.join(ROOT, "img", "pug.png")),  # a pug's face (our own drawing)
     ("nasa", os.path.join(ROOT, "img", "nasa.png")),  # NASA's meatball (public domain, from Wikimedia Commons)
+    ("aussie", os.path.join(ROOT, "img", "aussie.png")),  # a black Australian Shepherd from the side (our own drawing)
 ]
 CELL = 160
 
