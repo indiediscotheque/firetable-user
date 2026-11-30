@@ -20,7 +20,7 @@ const sizeRules = Object.entries(LIMITS).filter(([file]) => file !== "//").map((
 // Globals one app file defines and others use
 const appGlobals = {
   ftconfigs: "readonly", firetable: "writable", ftapi: "writable", EventEmitter: "readonly",
-  player: "writable", chatScroll: "readonly", chatPinned: "writable", $playlistItemTemplate: "writable",
+  player: "writable", chatScroll: "readonly", chatPinned: "writable",
   // constants.js
   MEDIA_YOUTUBE: "readonly", MEDIA_SOUNDCLOUD: "readonly", DEFAULT_VOLUME: "readonly",
   IDLE_TIMEOUT: "readonly", PREVIEW_DURATION: "readonly", PREVIEW_FROM: "readonly", ASPECT_RATIO: "readonly",

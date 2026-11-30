@@ -1227,7 +1227,12 @@ try {
   await page.click('#mainqueue .pvbar[data-key="' + a1 + '"] .q-check');
   await page.click("#cr-bulkCopy");
   await page.waitForFunction(() => $("#stealContain").is(":visible"));
-  await page.evaluate(() => { $("#stealpicker").append(new Option("Copy dest", "copyDest")).val("copyDest").trigger("change"); });
+  await page.evaluate(() => {
+    const sel = document.getElementById("stealpicker");
+    sel.append(new Option("Copy dest", "copyDest"));
+    sel.value = "copyDest";
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   sel.copied = await page.evaluate(async () => {
     for (let i = 0; i < 40; i++) {
       const v = (await ftapi.lookup.listRef("copyDest").once("value")).val();
@@ -1279,7 +1284,9 @@ try {
     out.toNew = document.getElementById("im-go").textContent + "|" + document.getElementById("im-newName").value;
     document.querySelector('input[name="im-dest"][value="have"]').checked = true;
     $("#im-destList").val("0");
-    $("#im-pos").val("top").trigger("change");
+    const pos = document.getElementById("im-pos");
+    pos.value = "top";
+    pos.dispatchEvent(new Event("change", { bubbles: true }));
     out.toHave = await wait(() => /Import 2 songs/.test(document.getElementById("im-go").textContent) && document.getElementById("im-go").textContent + "|" + document.getElementById("im-status").textContent + "|" +
       [...document.querySelectorAll("#im-songs .im-tag")].map((t) => t.textContent).join(","));
     document.getElementById("im-go").click();
@@ -1360,11 +1367,13 @@ try {
     // a destination kept to SoundCloud asks the bot again, for SoundCloud
     firetable.plPrefs.format = Object.assign({}, firetable.plPrefs.format, { "0": "sc" });
     document.querySelector('input[name="im-dest"][value="have"]').checked = true;
-    $("#im-destList").val("0").trigger("change");
+    const destList = document.getElementById("im-destList");
+    destList.value = "0";
+    destList.dispatchEvent(new Event("change", { bubbles: true }));
     const again = await wait(async () => { const j = await jobs(); const ids = Object.keys(j); return ids.length === 1 && ids[0] !== asked.id && j[ids[0]]; });
     out.again = again && again.format + "|" + document.querySelectorAll("#im-songs .im-tag.is-looking").length;
     delete firetable.plPrefs.format["0"];
-    $("#im-destList").trigger("change");
+    destList.dispatchEvent(new Event("change", { bubbles: true }));
     const third = await wait(async () => { const j = await jobs(); const ids = Object.keys(j); return ids.length === 1 && j[ids[0]].format === "ytm" && Object.assign({ id: ids[0] }, j[ids[0]]); });
     await ftapi.db().ref("importJobs/smoke/" + third.id).update({ status: "done", n: 4, results: {
       0: { s: "room", picks: [pick("khaudio0001", { artist: "Khruangbin", title: "María También", src: "room" })] },
@@ -1444,7 +1453,7 @@ try {
     await ref.update({ status: "done", n: 2, results: { 0: { s: "room", picks: [{ type: 1, cid: "khaudio0001", artist: "Khruangbin", title: "María También", src: "room", kind: "a" }] }, 1: { s: "none" } } });
     // into a new playlist, named for the Spotify one
     document.querySelector('input[name="im-dest"][value="new"]').checked = true;
-    $('input[name="im-dest"][value="new"]').trigger("change");
+    document.querySelector('input[name="im-dest"][value="new"]').dispatchEvent(new Event("change", { bubbles: true }));
     out.found = await wait(() => /Import 1 song/.test(document.getElementById("im-go").textContent) &&
       [...document.querySelectorAll("#im-songs li")].map((li) => li.querySelector(".im-title").textContent + "(" + (li.querySelector("select") ? li.querySelector("select").options[0].textContent : li.querySelector(".im-tag").textContent) + ")").join("|"));
     document.getElementById("im-go").click();
@@ -1514,8 +1523,10 @@ try {
     document.getElementById("grab").click();
     await until(() => $("#stealContain").is(":visible"));
     out.firstOpens = $("#stealContain").is(":visible");
-    if (!$("#stealpicker option[value='0']").length) $("#stealpicker").append(new Option("Default Playlist", "0"));
-    $("#stealpicker").val("0").trigger("change");
+    const pick = document.getElementById("stealpicker");
+    if (!pick.querySelector("option[value='0']")) pick.append(new Option("Default Playlist", "0"));
+    pick.value = "0";
+    pick.dispatchEvent(new Event("change", { bubbles: true }));
     await wait(300);
     out.remembered = localStorage.getItem("ft-lastGrabList");
     const once = await count();
@@ -2396,8 +2407,10 @@ try {
     await new Promise((r) => setTimeout(r, 200));
     const before = { have: state("inlist01"), want: state("newsave01"), haveLook: look("inlist01"), wantLook: look("newsave01") };
     btn("newsave01").click();
-    await wait(() => $("#stealContain").is(":visible") && $("#stealpicker option[value='0']").length);
-    $("#stealpicker").val("0").trigger("change");
+    await wait(() => firetable.stealPicker.isOpen() && document.querySelector("#stealpicker option[value='0']"));
+    const pick = document.getElementById("stealpicker");
+    pick.value = "0";
+    pick.dispatchEvent(new Event("change", { bubbles: true }));
     await wait(() => document.querySelector("#ft-toast .ft-toast-action"));
     const toast = document.getElementById("ft-toast").textContent;
     await new Promise((r) => setTimeout(r, 4000)); // longer than the old 3-second check

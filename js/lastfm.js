@@ -35,19 +35,22 @@ firetable.lastfm = {
    * Render the Settings link: "Set up" when disconnected, "Disconnect" when connected.
    */
   renderToggle: function () {
-    $("#scrobtoggle").off('click.lastfm').on('click.lastfm', '.lastfmDisconnect', function (e) {
-      e.preventDefault();
-      firetable.lastfm.killSession();
-    });
+    var box = document.getElementById("scrobtoggle");
+    if (!box) return;
+    var link = document.createElement("a");
     if (firetable.lastfm.sk) {
-      $("#scrobtoggle").html(
-        '<a href="#" class="lastfmDisconnect">Disconnect Last.fm scrobbling</a>'
-      );
+      link.href = "#";
+      link.className = "lastfmDisconnect";
+      link.textContent = "Disconnect Last.fm scrobbling";
+      link.addEventListener("click", function (e) {
+        e.preventDefault();
+        firetable.lastfm.killSession();
+      });
     } else {
-      $("#scrobtoggle").empty().append(
-        $('<a>').attr('href', firetable.lastfm.connectURL()).text('Set up Last.fm scrobbling')
-      );
+      link.setAttribute("href", firetable.lastfm.connectURL());
+      link.textContent = "Set up Last.fm scrobbling";
     }
+    box.replaceChildren(link);
   },
 
   /**
@@ -249,7 +252,8 @@ firetable.lastfm = {
   call: function (method, fields, what) {
     if (firetable.lastfm.unavailable) return Promise.resolve(null);
     var body = new URLSearchParams({ method: method });
-    $.each(fields, function (k, v) {
+    Object.keys(fields || {}).forEach(function (k) {
+      var v = fields[k];
       if (v !== undefined && v !== null && v !== '') body.append(k, String(v));
     });
     return fetch(LASTFM_PROXY_URL, { method: 'POST', body: body, credentials: 'omit', cache: 'no-store' })

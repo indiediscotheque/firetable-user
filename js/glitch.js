@@ -62,19 +62,21 @@ function setup(useThis) {
   loadImage(useThis, function (img) {
     glitch = new Glitch(img);
     isLoaded = true;
-    var $can = $('#scScreen canvas');
-    var canrat = $can.width() / $can.height();
-    $can.data('ratio', canrat);
     syncGlitchLoop(); // a full-screen view draws the plain cover once
   });
 }
 
-/** The screen's size now: the canvas fills it. */
+/**
+ * The screen's size now: the canvas fills it. Layout sizes (offsetWidth),
+ * so a scaled stage doesn't shrink the canvas; 0 while the screen is hidden
+ * (fitCanvas waits for a real size).
+ */
 function screenSize() {
-  var $screenFrame = $('#screenFrame');
+  var frame = document.getElementById('screenFrame');
+  var stage = document.getElementById('djStage');
   return {
-    w: Math.round($screenFrame.outerWidth() || $('#djStage').outerWidth() || 0),
-    h: Math.round($screenFrame.outerHeight() || $('#djStage').outerHeight() || 0)
+    w: Math.round((frame && frame.offsetWidth) || (stage && stage.offsetWidth) || 0),
+    h: Math.round((frame && frame.offsetHeight) || (stage && stage.offsetHeight) || 0)
   };
 }
 

@@ -8,7 +8,7 @@
  * AirPlay, Android's Google Home app, or Bluetooth. The way that fits this
  * device and browser comes first and opens; the others stay one tap away.
  *
- * Depends on: state.js (firetable), install.js (platform), jQuery
+ * Depends on: state.js (firetable), install.js (platform)
  */
 
 firetable.cast = {
@@ -49,7 +49,8 @@ firetable.cast = {
   },
 
   init: function () {
-    $(document).on("click", "#st-cast", function (e) {
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest("#st-cast")) return;
       e.preventDefault();
       firetable.cast.open();
     });

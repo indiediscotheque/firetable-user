@@ -14,9 +14,9 @@ firetable.emojis = {
    */
   h: function () {
     firetable.emojis.lastSearch = "";
-    var $root = $(firetable.emojis.results());
-    $root.find(".pickerResult").show();
-    $root.find("h3").show();
+    var root = firetable.emojis.results();
+    if (!root) return;
+    root.querySelectorAll(".pickerResult, h3").forEach(function (el) { el.style.display = ""; });
   },
 
   /** The picker's results (#pickerResults), also while the app shell is detached (the login screen). */
@@ -25,45 +25,34 @@ firetable.emojis = {
   },
 
   /**
-   * Test whether a picker emoji element matches a search query.
-   * Checks both the visible text (the emoji itself) and the data-alternative-name attribute.
-   * @param {jQuery} $el - The emoji span element
-   * @param {string} query - Lowercase search term
-   * @returns {boolean}
-   */
-  n: function ($el, query) {
-    var altName = $el.attr("data-alternative-name");
-    return ($el.text().toLowerCase().indexOf(query) >= 0) ||
-           (altName != null && altName.toLowerCase().indexOf(query) >= 0);
-  },
-
-  /**
    * Toggle an emoji category section in the picker.
    * Clicking the same section twice resets to showing all sections.
    * @param {string} sec - The section button's element ID (e.g. "bpickersmileys_emotion")
    */
   sec: function (sec) {
-    var selectedSec = $("#pickerNav > .on");
-    var contentId = sec.substr(1); // strip the "b" prefix to get the content div ID
+    var selected = document.querySelector("#pickerNav > .on");
+    var btn = document.getElementById(sec);
+    var content = document.getElementById(sec.substr(1)); // strip the "b" prefix to get the content div ID
+    var show = function (el, on) { if (el) el.style.display = on ? "" : "none"; };
+    var sections = function (on) {
+      document.querySelectorAll("#pickerContents div").forEach(function (d) { show(d, on); });
+    };
 
-    if (selectedSec.length) {
-      if (selectedSec[0].id === sec) {
+    if (selected) {
+      selected.classList.remove("on");
+      if (selected.id === sec) {
         // Toggle off — back to full list
-        $("#" + selectedSec[0].id).removeClass("on");
-        $("#pickerContents div").show();
-      } else {
-        // Switch to new section
-        $("#" + selectedSec[0].id).removeClass("on");
-        $("#" + selectedSec[0].id.substr(1)).hide();
-        $("#" + sec).addClass("on");
-        $("#" + contentId).show();
+        sections(true);
+        return;
       }
+      // Switch to new section
+      show(document.getElementById(selected.id.substr(1)), false);
     } else {
       // First selection
-      $("#" + sec).addClass("on");
-      $("#pickerContents div").hide();
-      $("#" + contentId).show();
+      sections(false);
     }
+    if (btn) btn.classList.add("on");
+    show(content, true);
   },
 
   /**
@@ -82,10 +71,10 @@ firetable.emojis = {
     var root = firetable.emojis.results();
     if (!root) return;
     // Hide headers during filtered search
-    $(root).find("h3").hide();
+    root.querySelectorAll("h3").forEach(function (h) { h.style.display = "none"; });
     // ~1,900 emoji: decide every one first, then show and hide them in one
-    // pass (jQuery's show() reads each one's style, a recalculation apiece
-    // between the hides), matching against each one's words worked out once
+    // pass (reading a style between the writes would recalculate it each
+    // time), matching against each one's words worked out once
     var els = root.querySelectorAll(".pickerResult");
     var show = [];
     for (var i = 0; i < els.length; i++) {
@@ -165,8 +154,16 @@ firetable.emojis.buildPicker = function () {
       groups.forEach(function (group) {
         var list = group.emojis || [];
         if (!list.length) return;
-        $('<span></span>').attr({ id: "bpicker" + group.slug, title: group.name }).text(list[0][0]).appendTo(nav);
-        var $section = $('<div></div>').attr("id", "picker" + group.slug).append($('<h3></h3>').text(group.name));
+        var tab = document.createElement("span");
+        tab.id = "bpicker" + group.slug;
+        tab.title = group.name;
+        tab.textContent = list[0][0];
+        nav.appendChild(tab);
+        var section = document.createElement("div");
+        section.id = "picker" + group.slug;
+        var heading = document.createElement("h3");
+        heading.textContent = group.name;
+        section.appendChild(heading);
         var frag = document.createDocumentFragment();
         list.forEach(function (item) {
           var el = document.createElement("span");
@@ -177,8 +174,8 @@ firetable.emojis.buildPicker = function () {
           el.textContent = item[0];
           frag.appendChild(el);
         });
-        $section[0].appendChild(frag);
-        $section.appendTo(contents);
+        section.appendChild(frag);
+        contents.appendChild(section);
       });
       twemoji.parse(nav);
       return true;

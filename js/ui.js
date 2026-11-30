@@ -5,10 +5,10 @@
  * - firetable.ui.hidePlayerControls / showPlayerControls
  * - firetable.ui.LinkGrabber (drag-and-drop link detection)
  * - firetable.ui.toast / formMessage (in-app feedback instead of alert())
- * - firetable.actions.openStealPicker (shared "add to playlist" picker)
  * - firetable.ui.loginEventsInit / loginEventsDestroy / showAuth (users.js)
  * - firetable.ui.initSettings(): restore settings from localStorage
- * - firetable.ui.setupMiscEvents(): modals, sortable, volume, grab, settings toggles, etc.
+ * - firetable.ui.setupMiscEvents(): modals, sortable, volume, settings toggles, etc.
+ *   (Grab and the add-to-playlist picker are js/steal-picker.js.)
  * - firetable.ui.init(): orchestrator that calls all setup*Events functions
  *
  * Depends on: constants.js, state.js, helpers.js, player.js
@@ -261,43 +261,8 @@ firetable.ui.formMessage = function (formSel, msg, type) {
   $m.text(msg || '').toggleClass('is-success', type === 'success');
 };
 
-// ─── Add-to-playlist picker (shared by stage, playlist, recent, fresh, search) ─
-
-/** Fill the "Where to?" picker with the user's playlists. */
-firetable.ui.fillStealPicker = function (allPlaylists) {
-  var $picker = $("#stealpicker");
-  firetable.ui.fillPlaylistSelect($picker, allPlaylists, [{ value: "-1", text: "Where to?" }]);
-  $picker.val("-1");
-};
-
-/**
- * Open the playlist picker next to a row button. Clicking the same button
- * again closes it.
- * @param {jQuery} $btn - Button the picker points at
- * @param {{cid:string, type:number|string, title:string, img:string}} target - Track to add
- * @param {string} [placement="left"]
- */
-firetable.actions.openStealPicker = function ($btn, target, placement) {
-  if (firetable.stealSourceBtn && firetable.stealSourceBtn.is($btn) && !$("#stealContain").is(':hidden')) {
-    $btn.removeClass('on');
-    firetable.stealSourceBtn = null;
-    firetable.stealTarget = null;
-    $("#stealContain").hide();
-    return;
-  }
-  ftapi.lookup.listNames(function (allPlaylists) {
-    firetable.ui.fillStealPicker(allPlaylists);
-    if (firetable.stealSourceBtn) firetable.stealSourceBtn.removeClass('on');
-    $("#grab").removeClass('on');
-    firetable.stealSourceBtn = $btn;
-    firetable.stealTarget = target;
-    $btn.addClass('on');
-    var stealContainEl = document.getElementById('stealContain');
-    stealContainEl.style.visibility = 'hidden';
-    $("#stealContain").show();
-    firetable.ui.positionPopover($btn[0], stealContainEl, document.getElementById('stealArrow'), placement || 'left');
-  });
-};
+// (The add-to-playlist picker, shared by the stage, playlists, Recent, Fresh,
+// search and Discover, is js/steal-picker.js.)
 
 // ─── Saved songs (round five: one save icon with two states) ──────────────────
 // The + on a song becomes a filled check in a disc, in the room's accent
@@ -1837,7 +1802,7 @@ firetable.ui.setupMiscEvents = function () {
   $("#djlistOpen").on("click", function () {
     var listID = $("#djlistpicker").val() || "0";
     if (firetable.nav.view !== "playlists" || firetable.nav.mobileSection !== "view") firetable.nav.setView("playlists");
-    if ($("#listpicker").val() !== listID) $("#listpicker").val(listID).trigger("change");
+    if (firetable.ui.shownList() !== listID) firetable.ui.pickList(listID);
     else firetable.ui.showQueuePanel();
   });
 
@@ -1845,45 +1810,8 @@ firetable.ui.setupMiscEvents = function () {
   ftapi.events.on('loggedIn', firetable.actions.watchGrabs);
   ftapi.events.on('loggedOut', firetable.actions.unwatchGrabs);
 
-  // ── Grab (steal to another playlist) ──
-  // Grab (1.6): one tap adds the room's song to the playlist you grabbed to
-  // last, with Undo and Change; the first grab, or the ▾ beside it
-  // (#st-grabPick), opens the picker.
-  // The picker closes, and what opened it (Grab, or a row's Add or ⋮) loses
-  // its mark: a playlist row keeps its actions up while one is marked (looks.css)
-  var closeStealPicker = function () {
-    if (firetable.stealSourceBtn) firetable.stealSourceBtn.removeClass('on');
-    firetable.stealSourceBtn = firetable.stealTarget = null;
-    document.getElementById('grab').classList.remove('on');
-    document.getElementById('stealContain').style.display = 'none';
-  };
-  // Grab toggles the picker; the ▾ and Change only ever open it (keepOpen)
-  var openGrabPicker = function (keepOpen) {
-    if (!$("#stealContain").is(":hidden")) {
-      if (keepOpen !== true) closeStealPicker();
-      return;
-    }
-    ftapi.lookup.listNames(function (allPlaylists) {
-      firetable.ui.fillStealPicker(allPlaylists);
-      if (firetable.stealSourceBtn) firetable.stealSourceBtn.removeClass('on');
-      firetable.stealSourceBtn = null;
-      firetable.stealTarget = null;
-      $('#grab').addClass('on');
-      var stealContainEl = document.getElementById('stealContain');
-      stealContainEl.style.visibility = 'hidden';
-      $("#stealContain").show();
-      // above Grab: it sits in the player along the bottom, so beside it the
-      // picker would cover the song (and on a phone, the tap that opens the player)
-      firetable.ui.positionPopover(document.getElementById('grab'), stealContainEl, document.getElementById('stealArrow'), 'top');
-    });
-  };
-  firetable.actions.openGrabPicker = openGrabPicker;
-  $("#grab").on("click", function () {
-    var last = firetable.actions.lastGrabList();
-    if ($("#stealContain").is(":hidden") && last != null && firetable.actions.grabTo(last)) return;
-    openGrabPicker();
-  });
-  $("#st-grabPick").on("click", function () { openGrabPicker(true); });
+  // ── Grab and the add-to-playlist picker (js/steal-picker.js) ──
+  firetable.stealPicker.init();
 
   // Keys (1.18): H Fire ("h0t tracks"), G Grab, M mute, T the selected songs
   // to the top, ? the list of keys and commands (#helpBox). Never while
@@ -1940,93 +1868,6 @@ firetable.ui.setupMiscEvents = function () {
       ftapi.actions.sendBotCommand('!skip');
       if (skipPopoverEl && skipPopoverEl.matches(':popover-open')) skipPopoverEl.hidePopover();
     });
-
-  /** Stealpicker — add song to selected playlist (from #grab or histeal) */
-  $("#stealpicker").change(function () {
-    var dest = $("#stealpicker").val();
-    if (dest == "-1") return;
-    var src = firetable.stealTarget || (firetable.song && firetable.song.cid != 0 && {
-      cid: firetable.song.cid,
-      type: firetable.song.type,
-      title: firetable.utilities.decodeEntities(firetable.song.artist + " - " + firetable.song.title),
-      img: (firetable.imgCache && firetable.imgCache[firetable.song.cid]) || '',
-      url: firetable.song.url || ''
-    });
-    // Several songs at once (Select several's Copy to…): to the top, in their order
-    if (src && src.many) {
-      var fits = src.many.filter(function (t) { return !firetable.utilities.formatRefusal(dest, t.type); });
-      var skipped = src.many.length - fits.length;
-      if (firetable.stealSourceBtn) firetable.stealSourceBtn.removeClass('on');
-      firetable.stealSourceBtn = null;
-      firetable.stealTarget = null;
-      $("#stealContain").hide();
-      $("#stealpicker").val("-1");
-      if (!fits.length) {
-        firetable.ui.toast(firetable.utilities.formatRefusal(dest, src.many[0].type), "error");
-        return;
-      }
-      var manyName = firetable.utilities.listName(dest);
-      ftapi.actions.addTracksToTop(ftapi.lookup.listRef(dest), fits.map(function (t) {
-        return { type: t.type, name: t.title, cid: t.cid, img: t.img, url: firetable.utilities.soundCloudPageUrl(t.url) };
-      }), null, null, function (err) {
-        if (err) return;
-        firetable.ui.toast("Copied " + fits.length + (fits.length === 1 ? " song" : " songs") + " to " + manyName + "." +
-          (skipped ? " " + skipped + " left out: that playlist takes only one kind." : ""), "success");
-      });
-      return;
-    }
-    // a list kept to one source takes only that source's tracks
-    var refusal = src ? firetable.utilities.formatRefusal(dest, src.type) : "";
-    if (refusal) {
-      firetable.ui.toast(refusal, "error");
-      $("#stealpicker").val("-1");
-      return;
-    }
-    if (src) {
-      var $sourceBtn = firetable.stealSourceBtn;
-      if ($sourceBtn) {
-        $sourceBtn.removeClass('on');
-        firetable.stealSourceBtn = null;
-      } else {
-        $("#grab").removeClass('on');
-        firetable.actions.rememberGrabList(dest); // the next Grab goes straight there
-      }
-      var isNowPlaying = !!(firetable.song && firetable.song.cid != 0 &&
-        String(src.cid) === String(firetable.song.cid) &&
-        String(src.type) === String(firetable.song.type));
-      firetable.stealTarget = null;
-      // Credit the DJ who played it (privately; see recordGrab)
-      firetable.actions.recordGrab(src.djid || (isNowPlaying && firetable.song.djid), src.type, src.cid);
-      // Now-playing track goes to the bottom; any other source (history,
-      // discover, search) goes to the top, added and moved in one step.
-      var destRef = ftapi.lookup.listRef(dest);
-      var destName = firetable.utilities.listName(dest);
-      if (isNowPlaying) {
-        var addedKey = ftapi.actions.addToList(src.type, src.title, src.cid, dest, null, src.img, firetable.utilities.soundCloudPageUrl(src.url));
-        firetable.ui.savedToast(destRef, addedKey, src, destName);
-      } else {
-        ftapi.actions.addTrackToTop(destRef,
-          { type: src.type, name: src.title, cid: src.cid, img: src.img, url: firetable.utilities.soundCloudPageUrl(src.url), from: src.from },
-          firetable.preview, function (changePV) { if (changePV) firetable.preview = changePV; },
-          function (err, key) { if (!err) firetable.ui.savedToast(destRef, key, src, destName); });
-      }
-      $("#stealContain").hide();
-      // Show "added" feedback if the source button was inside a search result row
-      if ($sourceBtn) {
-        var $fb = $sourceBtn.closest('.pvbar').find('.search-feedback');
-        if ($fb.length) {
-          $fb.text('added').addClass('visible');
-          setTimeout(function () { $fb.removeClass('visible'); }, 2000);
-        }
-      }
-    }
-  });
-
-  // ── Close steal popover when clicking outside it ──
-  $(document).on('click', function (e) {
-    if ($("#stealContain").is(':hidden')) return;
-    if (!$(e.target).closest('#stealContain, .histeal, .queuetrack, #grab, #st-grabPick').length) closeStealPicker();
-  });
 
   $(window).on('popstate', function () {
     firetable.nav.restore();

@@ -248,7 +248,7 @@ if (chatScroll) {
       if (wrap.clientHeight === 0 || !ready()) return;
       if (firetable.utilities.chatDistanceFromBottom() <= 25) {
         chatPinned = true;
-        $('#morechats').removeClass('show');
+        firetable.utilities.showMoreChats(false);
       } else if (userIsScrolling()) {
         chatPinned = false;
       } else {
@@ -278,8 +278,6 @@ if (chatScroll) {
 // ─── Global Player Reference ────────────────────────────────────────────────
 /** @type {YT.Player}  YouTube IFrame Player instance (set in onYouTubeIframeAPIReady) */
 var player;
-/** @type {jQuery}  Cloned template element for playlist queue items */
-var $playlistItemTemplate;
 
 // ─── Idle Detection ─────────────────────────────────────────────────────────
 /**

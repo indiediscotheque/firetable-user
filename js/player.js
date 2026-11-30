@@ -20,9 +20,10 @@
 function onYouTubeIframeAPIReady() {
   if (firetable._ytPlayerCreated) return; // called by YouTube and by the check below
   firetable._ytPlayerCreated = true;
-  var $screenFrame = $('#screenFrame');
-  var frameH = $screenFrame.outerHeight() || $('#djStage').outerHeight();
-  var frameW = $screenFrame.outerWidth() || (frameH * ASPECT_RATIO);
+  var frame = document.getElementById('screenFrame');
+  var stage = document.getElementById('djStage');
+  var frameH = (frame && frame.offsetHeight) || (stage && stage.offsetHeight);
+  var frameW = (frame && frame.offsetWidth) || (frameH * ASPECT_RATIO);
   player = new YT.Player('playerArea', {
     width: frameW,
     height: frameH,
@@ -42,9 +43,7 @@ function onYouTubeIframeAPIReady() {
         // Only clear the reload spinner once the video actually starts playing,
         // not on intermediate states like UNSTARTED(-1) or BUFFERING(3) which
         // fire almost instantly and would kill the animation before it renders.
-        if (event.data === YT.PlayerState.PLAYING) {
-          $('#reloadtrack').removeClass('on working');
-        }
+        if (event.data === YT.PlayerState.PLAYING) firetable.ui.reloadSpinner(false);
         firetable.media.onYouTubeState(event.data);
       },
       onError: function () {
@@ -129,9 +128,16 @@ firetable.ui.renderMuteButton = function () {
   var muted = localStorage[STORAGE.mute];
   var isMuted = !!(muted && muted !== "false");
   var label = isMuted ? "Unmute" : "Mute";
-  $("#volstatus").toggleClass("on", isMuted).attr({ "aria-label": label, "aria-pressed": String(isMuted) });
-  $("#volstatus i").html(isMuted ? "&#xE04E;" : "&#xE050;");
-  $("#tip-volstatus").text(label);
+  var btn = document.getElementById("volstatus");
+  if (btn) {
+    btn.classList.toggle("on", isMuted);
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("aria-pressed", String(isMuted));
+    var icon = btn.querySelector("i");
+    if (icon) icon.textContent = isMuted ? "\uE04E" : "\uE050"; // volume_off, volume_up
+  }
+  var tip = document.getElementById("tip-volstatus");
+  if (tip) tip.textContent = label;
 };
 
 /**
@@ -231,6 +237,18 @@ firetable.ui.previewIcon = function (el, playing) {
 };
 
 /**
+ * Take the preview look off a queue or search row ("pvbar" + its id): the
+ * progress bar and the highlight. Nothing happens when the row is gone.
+ * @param {string|false} id - the previewing id (firetable.preview)
+ */
+firetable.ui.unmarkPreviewRow = function (id) {
+  var row = id ? document.getElementById("pvbar" + id) : null;
+  if (!row) return;
+  row.style.backgroundImage = "none";
+  row.classList.remove("previewing");
+};
+
+/**
  * Preview a song for 30 seconds. If the same song is already being previewed,
  * stop the preview and resume the current room song.
  *
@@ -248,7 +266,7 @@ firetable.actions.pview = function (id, fromSearch, type, fromHist) {
     clearTimeout(firetable.ptimeout);
     firetable.ptimeout = null;
     firetable.ui.previewIcon("pv" + firetable.preview, false);
-    $("#pvbar" + firetable.preview).css("background-image", "none").removeClass("previewing");
+    firetable.ui.unmarkPreviewRow(firetable.preview);
     clearInterval(firetable.movePvBar);
     firetable.movePvBar = null;
     firetable.preview = false;
@@ -260,7 +278,7 @@ firetable.actions.pview = function (id, fromSearch, type, fromHist) {
     // ── Stop any existing preview ──
     if (firetable.preview) {
       firetable.ui.previewIcon("pv" + firetable.preview, false);
-      $("#pvbar" + firetable.preview).css("background-image", "none").removeClass("previewing");
+      firetable.ui.unmarkPreviewRow(firetable.preview);
     }
 
     firetable.preview = id;
@@ -282,7 +300,7 @@ firetable.actions.pview = function (id, fromSearch, type, fromHist) {
     firetable.ptimeout = setTimeout(function () {
       firetable.ptimeout = null;
       firetable.ui.previewIcon("pv" + firetable.preview, false);
-      $("#pvbar" + firetable.preview).css("background-image", "none").removeClass("previewing");
+      firetable.ui.unmarkPreviewRow(firetable.preview);
       clearInterval(firetable.movePvBar);
       firetable.movePvBar = null;
       firetable.pvCount = 0;
@@ -294,7 +312,8 @@ firetable.actions.pview = function (id, fromSearch, type, fromHist) {
     }, PREVIEW_DURATION);
 
     // ── Show pause icon + animate progress bar ──
-    $("#pvbar" + id).addClass("previewing");
+    var startRow = document.getElementById("pvbar" + id);
+    if (startRow) startRow.classList.add("previewing");
     firetable.ui.previewIcon("pv" + id, true);
     firetable.movePvBar = setInterval(function () {
       var pcnt = (firetable.pvCount / 29) * 100; // 29 = PREVIEW_DURATION/1000 - 1
@@ -302,15 +321,19 @@ firetable.actions.pview = function (id, fromSearch, type, fromHist) {
       // The playlist may have been redrawn (or the track moved to another
       // row) since the preview started: keep the bar, pause icon and hover
       // style on the row that's playing, and off every other row (#62)
-      var $row = $("#pvbar" + firetable.preview);
-      $("#mainqueue .pvbar.previewing").not($row).removeClass("previewing")
-        .css("background-image", "none").find(".previewicon").each(function () { firetable.ui.previewIcon(this, false); });
-      $row.addClass("previewing").find(".previewicon").each(function () { firetable.ui.previewIcon(this, true); });
+      var row = document.getElementById("pvbar" + firetable.preview);
+      document.querySelectorAll("#mainqueue .pvbar.previewing").forEach(function (other) {
+        if (other === row) return;
+        other.classList.remove("previewing");
+        other.style.backgroundImage = "none";
+        other.querySelectorAll(".previewicon").forEach(function (b) { firetable.ui.previewIcon(b, false); });
+      });
+      if (!row) return;
+      row.classList.add("previewing");
+      row.querySelectorAll(".previewicon").forEach(function (b) { firetable.ui.previewIcon(b, true); });
       // Same accent as the rest of the app (not a separate hardcoded orange)
-      $row.css(
-        "background-image",
-        "linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 27%, transparent) " + pcnt + "%, var(--color-bg-t1) " + pcnt + "%)"
-      );
+      row.style.backgroundImage =
+        "linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 27%, transparent) " + pcnt + "%, var(--color-bg-t1) " + pcnt + "%)";
     }, PREVIEW_BAR_INTERVAL);
 
     // ── Start playing the preview, a quarter of the way in once its length is known ──
@@ -333,12 +356,20 @@ firetable.actions.pview = function (id, fromSearch, type, fromHist) {
 
 // ─── Reload Track ────────────────────────────────────────────────────────────
 
+/** The reload button's spinner: on while the song loads again, off once it plays. */
+firetable.ui.reloadSpinner = function (on) {
+  var btn = document.getElementById('reloadtrack');
+  if (!btn) return;
+  btn.classList.toggle('on', on);
+  btn.classList.toggle('working', on);
+};
+
 /**
  * Reload the current song at the correct elapsed position.
  * Shows a loading spinner on the reload button.
  */
 firetable.actions.reloadtrack = function () {
-  $('#reloadtrack').addClass('on working');
+  firetable.ui.reloadSpinner(true);
   firetable.utilities.resumeCurrentSong();
 };
 
@@ -549,7 +580,7 @@ firetable.media = {
           firetable.media.syncSoundCloud();
         }
         // Clear reload spinner once SC audio actually starts playing
-        $('#reloadtrack').removeClass('on working');
+        firetable.ui.reloadSpinner(false);
         firetable.media.onSoundCloudPlay();
       });
       w.bind(SC.Widget.Events.ERROR, function () {

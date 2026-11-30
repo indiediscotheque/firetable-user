@@ -828,8 +828,8 @@ firetable.ui.setupChatEvents = function () {
       $chatthing.find(".chatName").text(namebo).attr({ role: "button", tabindex: "0", "aria-label": "Mention " + namebo });
 
       // Click-to-@ on avatar and name
-      firetable.utilities.chatAt($chatthing.find('.ft-avatar'));
-      firetable.utilities.chatAt($chatthing.find('.chatName'));
+      firetable.utilities.chatAt($chatthing[0].querySelector('.ft-avatar'));
+      firetable.utilities.chatAt($chatthing[0].querySelector('.chatName'));
       twemoji.parse($chatthing.find(".chatText")[0]);
       $chatthing.appendTo("#chats");
       if (!firetable._chatBooted) {
@@ -1044,13 +1044,9 @@ firetable.ui.setupChatEvents = function () {
         firetable.utilities.exitAtLand(); // double @@ cancels
       } else {
         firetable.utilities.initAtLand();
-        $('#atPicker').addClass('show');
-        for (var i = 0; i < firetable.atUsersFiltered.length; i++) {
-          var $item = $('<div class="atPickerThing"><button class="butt graybutt" role="option" aria-selected="false">@' +
-            firetable.utilities.htmlEscape(firetable.atUsersFiltered[i]) + '</button></div>');
-          if (i === 0) $item.find('.butt').attr('aria-selected', 'true');
-          $item.appendTo('#atPicker');
-        }
+        var atPicker = document.getElementById('atPicker');
+        if (atPicker) atPicker.classList.add('show');
+        firetable.utilities.drawAtPicker();
       }
 
     } else if (firetable.atLand) {
@@ -1069,98 +1065,8 @@ firetable.ui.setupChatEvents = function () {
     }
   });
 
-  // ── @-mention: dismiss picker when input loses focus ──
-  $("#newchat").on('blur', function () {
-    if (firetable.atLand) {
-      // Small delay so click on a picker button registers before we tear it down
-      setTimeout(function () {
-        if (!$('#atPicker').is(':focus-within') && !$('#atPicker .butt:focus').length) {
-          firetable.utilities.exitAtLand();
-        }
-      }, 150);
-    }
-  });
-
-  // ── @-mention: backspace/arrow navigation ──
-  $("#newchat").on("keyup", function (e) {
-    if (!firetable.atLand) return;
-    if (e.key === "Backspace") {
-      if (!firetable.atString) {
-        firetable.utilities.exitAtLand();
-      } else {
-        firetable.atString = firetable.atString.slice(0, -1);
-        firetable.utilities.updateAtLand();
-      }
-    } else if (e.key === "ArrowUp") {
-      $('#atPicker .butt:last').focus();
-    } else if (e.key === "ArrowDown") {
-      $('#atPicker .butt:first').focus();
-    }
-  });
-
-  // ── @-mention: Tab to auto-complete (selects the highlighted item) ──
-  $("#newchat").on("keydown", function (e) {
-    if (!firetable.atLand) return;
-    if (e.key === "Tab") {
-      e.preventDefault();
-      var $active = $('#atPicker .butt[aria-selected="true"]').first();
-      var name = $active.length
-        ? $active.text().replace('@', '')
-        : (firetable.atUsersFiltered[0] || null);
-      if (name) firetable.utilities.chooseAt(name);
-      else firetable.utilities.exitAtLand();
-    }
-  });
-
-  // ── @-mention: click on dropdown item ──
-  $(document).on('click', '#atPicker .butt', function (e) {
-    e.preventDefault();
-    firetable.utilities.chooseAt($(this).text().replace("@", ""));
-    setTimeout(function () {
-      var tempText = $("#newchat").val();
-      $('#newchat').focus().val('');
-      $('#newchat').val(tempText);
-    }, 250);
-  });
-
-  // ── @-mention: arrow keys move aria-selected highlight (focus stays on input) ──
-  $(document).on('keydown', '#atPicker .butt', function (e) {
-    if (e.key === "ArrowUp") {
-      var $prev = $(this).closest('.atPickerThing').prev('.atPickerThing');
-      var $target = $prev.length ? $prev.find('.butt') : $('#atPicker .butt').last();
-      $('#atPicker .butt').attr('aria-selected', 'false');
-      $target.attr('aria-selected', 'true').focus();
-    } else if (e.key === "ArrowDown") {
-      var $next = $(this).closest('.atPickerThing').next('.atPickerThing');
-      var $target2 = $next.length ? $next.find('.butt') : $('#atPicker .butt').first();
-      $('#atPicker .butt').attr('aria-selected', 'false');
-      $target2.attr('aria-selected', 'true').focus();
-    } else if (e.key === "Enter" || e.key === "Tab") {
-      e.preventDefault();
-      firetable.utilities.chooseAt($(this).text().replace('@', ''));
-      $('#newchat').focus();
-    } else if (e.key === "Escape") {
-      firetable.utilities.exitAtLand();
-      $('#newchat').focus();
-    }
-  });
-
-  // ── @-mention: arrow keys from input move selection into picker ──
-  $(document).on('keydown', '#newchat', function (e) {
-    if (!firetable.atLand) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      var $first = $('#atPicker .butt[aria-selected="true"]').first();
-      if (!$first.length) $first = $('#atPicker .butt').first();
-      $first.focus();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      var $last = $('#atPicker .butt').last();
-      if ($last.length) $last.focus();
-    } else if (e.key === "Escape") {
-      firetable.utilities.exitAtLand();
-    }
-  });
+  // ── @-mention picker: its keys, clicks and closing (js/at-picker.js) ──
+  firetable.atPicker.init();
 
   // ── :emoji suggestions while typing (CH-20) ──
   // Type a colon and two letters (":co") and the emoji whose names (or, once

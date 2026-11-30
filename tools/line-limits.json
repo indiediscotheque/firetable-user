@@ -5,7 +5,7 @@
     "longFunctions": 1
   },
   "js/chat.js": {
-    "lines": 1121,
+    "lines": 1038,
     "longFunctions": 3
   },
   "js/discover.js": {
@@ -20,11 +20,11 @@
     "longFunctions": 1
   },
   "js/helpers.js": {
-    "lines": 724,
+    "lines": 679,
     "longFunctions": 1
   },
   "js/import.js": {
-    "lines": 756
+    "lines": 688
   },
   "js/init.js": {
     "longFunctions": 1
@@ -34,7 +34,6 @@
     "longFunctions": 3
   },
   "js/playlists.js": {
-    "lines": 515,
     "longFunctions": 1
   },
   "js/room.js": {
@@ -49,7 +48,7 @@
     "longFunctions": 3
   },
   "js/ui.js": {
-    "lines": 1846,
+    "lines": 1714,
     "longFunctions": 4
   },
   "js/users.js": {

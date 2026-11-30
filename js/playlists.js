@@ -12,7 +12,8 @@
  *                  none for SoundCloud lists (firetable-hostbot lib/swaps.js);
  *                  a SoundCloud list takes SoundCloud tracks only, and the
  *                  others YouTube tracks only.
- * - firetable.ui.fillPlaylistSelect(): every playlist <select> is filled through here
+ * - firetable.utilities.sortedLists(): every list in your order (the pickers,
+ *   js/list-pickers.js, fill from it)
  * - The overview dialog (#plIndexBox): rename, reorder, set the default, choose
  *   the list you DJ from, choose what it's kept to, find a list by name, check
  *   for broken tracks (a row's ⋮ menu), and delete one or several at once.
@@ -68,7 +69,7 @@ firetable.utilities.LIST_FORMATS = {
 
 /** Does the list on screen take videos (its swaps are music videos, not audio tracks)? */
 firetable.utilities.viewingVideoList = function () {
-  return firetable.utilities.listFormat(firetable.viewListID || $("#listpicker").val() || "0") === "video";
+  return firetable.utilities.listFormat(firetable.viewListID || firetable.ui.shownList() || "0") === "video";
 };
 
 /** A list's format: "ytm", "video" or "sc", or "" when it takes any source. */
@@ -124,142 +125,7 @@ firetable.utilities.sortedLists = function (allPlaylists) {
   return lists;
 };
 
-/** Known track counts per list id: { n, broken }. Filled as lists load. */
-firetable.listCounts = firetable.listCounts || {};
-
-/**
- * Option text for a list: a star marks the default, and once it's known the
- * count follows the name in words, "★ Friday set · 8 songs, 1 broken" (it
- * was "(8, 1 ⚠)"). The list's name alone is the option's data-name.
- */
-firetable.utilities.listLabel = function (listID, name) {
-  var c = firetable.listCounts[String(listID)];
-  var count = c ? " · " + firetable.utilities.pluralize(c.n, "song", "songs") + (c.broken ? ", " + c.broken.toLocaleString("en-US") + " broken" : "") : "";
-  return (firetable.utilities.isDefaultList(listID) ? "★ " : "") + name + count;
-};
-
-/**
- * Store a list's track count and update its text in every picker.
- * @param {string} listID
- * @param {{n:number, broken:number}} stats
- */
-firetable.ui.setListCount = function (listID, stats) {
-  listID = String(listID);
-  var prev = firetable.listCounts[listID];
-  if (prev && prev.n === stats.n && prev.broken === stats.broken) return;
-  firetable.listCounts[listID] = { n: stats.n, broken: stats.broken };
-  firetable.ui.relabelList(listID);
-  firetable.actions.saveListCounts();
-};
-
-/** Remember the counts on this device so they show right away next visit. */
-firetable.actions.saveListCounts = function () {
-  clearTimeout(firetable.actions.saveListCounts.timer);
-  firetable.actions.saveListCounts.timer = setTimeout(function () {
-    if (!ftapi.uid) return;
-    try { localStorage.setItem(STORAGE.listCounts + ftapi.uid, JSON.stringify(firetable.listCounts)); } catch (e) { /* storage full or blocked */ }
-  }, 500);
-};
-
-/** Show the counts saved last visit until fresh ones arrive. */
-firetable.actions.restoreListCounts = function () {
-  firetable.listCounts = {};
-  if (!ftapi.uid) return;
-  try {
-    var saved = JSON.parse(localStorage.getItem(STORAGE.listCounts + ftapi.uid) || "{}");
-    Object.keys(saved || {}).forEach(function (id) {
-      var c = saved[id];
-      if (c && typeof c.n === "number") firetable.listCounts[id] = { n: c.n, broken: Number(c.broken) || 0 };
-    });
-  } catch (e) { /* unreadable: start empty */ }
-};
-
-/**
- * Count every list's tracks (and flagged ones) in the background and put the
- * numbers in the pickers. A few lists at a time; never downloads whole lists.
- * @param {Object} allPlaylists - {listID: {name}}
- * @param {{flaggedOnly: boolean}} [opts] - flaggedOnly: lists already counted
- *   get only their flagged counts again (just the flagged tracks download;
- *   counting a list's length downloads every track's key)
- */
-firetable.actions.loadListCounts = function (allPlaylists, opts) {
-  var flaggedOnly = !!(opts && opts.flaggedOnly);
-  var uid = ftapi.uid;
-  var ids = ["0"].concat(Object.keys(allPlaylists || {}));
-  // forget lists that are gone
-  Object.keys(firetable.listCounts).forEach(function (id) {
-    if (ids.indexOf(id) === -1) delete firetable.listCounts[id];
-  });
-  firetable.listCountsLoaded = Date.now();
-  var next = 0;
-  var worker = function () {
-    if (next >= ids.length || ftapi.uid !== uid) return Promise.resolve();
-    var id = ids[next++];
-    var known = firetable.listCounts[id];
-    var counted = flaggedOnly && known && typeof known.n === "number"
-      ? ftapi.lookup.listFlagged(id).then(function (f) { return { n: known.n, broken: f.broken, swaps: f.swaps }; })
-      : ftapi.lookup.listCount(id);
-    return counted.then(function (s) {
-      // the list you're viewing is counted live; don't overwrite it
-      if (ftapi.uid === uid && id !== firetable.liveCountID) firetable.ui.setListCount(id, s);
-    }, function (err) {
-      console.warn("[firetable] couldn't count the tracks in list " + id + ":", err && err.message);
-    }).then(worker);
-  };
-  var workers = [];
-  for (var i = 0; i < Math.min(4, ids.length); i++) workers.push(worker());
-  return Promise.all(workers).then(function () { firetable.actions.saveListCounts(); });
-};
-
-// Recount when you come back to the tab after a while: the bot flags tracks
-// while you're away. Playing from a list moves a track, it doesn't add or take
-// one away, so only the flagged counts are fetched again (lists new since the
-// last count are counted in full); the page's next load counts everything.
-document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState !== "visible" || !ftapi.uid || !firetable.listCountsLoaded) return;
-  if (Date.now() - firetable.listCountsLoaded < 15 * 60 * 1000) return;
-  firetable.listCountsLoaded = Date.now();
-  ftapi.lookup.listNames(function (all) { firetable.actions.loadListCounts(all, { flaggedOnly: true }); });
-});
-
-/**
- * Fill a playlist <select>.
- * @param {jQuery} $sel
- * @param {Object} allPlaylists
- * @param {Array<{value:string, text:string}>} [lead] - options to put first
- * @param {string} [idPrefix] - id for each option (id + listID)
- */
-firetable.ui.fillPlaylistSelect = function ($sel, allPlaylists, lead, idPrefix) {
-  var keep = $sel.val();
-  $sel.empty();
-  (lead || []).forEach(function (o) { $sel.append($("<option></option>").val(o.value).text(o.text)); });
-  firetable.utilities.sortedLists(allPlaylists).forEach(function (l) {
-    // counted from the tracks only when they were given (names alone leave the known count)
-    var given = allPlaylists && allPlaylists[l.id] && allPlaylists[l.id].list;
-    if (given && !l.builtIn) firetable.listCounts[String(l.id)] = firetable.utilities.listStats(given, l.id);
-    var $o = $("<option></option>").val(l.id).attr("data-name", l.name).text(firetable.utilities.listLabel(l.id, l.name));
-    if (idPrefix && l.id !== "0") $o.attr("id", idPrefix + l.id);
-    $sel.append($o);
-  });
-  if (keep != null && $sel.find("option").filter(function () { return this.value === keep; }).length) $sel.val(keep);
-};
-
-/** Fill the "view" and "DJ from" pickers. */
-firetable.ui.fillPlaylistPickers = function (allPlaylists) {
-  firetable.allPlaylists = allPlaylists || {};
-  firetable.ui.fillPlaylistSelect($("#listpicker"), allPlaylists, null, "pdopt");
-  firetable.ui.fillPlaylistSelect($("#djlistpicker"), allPlaylists);
-};
-
-/** Update a list's name (and star, and count) in every picker without reloading them. */
-firetable.ui.relabelList = function (listID, name) {
-  $("#listpicker, #djlistpicker, #stealpicker, #mergepicker, #mergepicker2").find("option").each(function () {
-    if (this.value !== String(listID)) return;
-    if (name != null) this.setAttribute("data-name", name);
-    var label = this.getAttribute("data-name");
-    if (label != null) this.textContent = firetable.utilities.listLabel(listID, label);
-  });
-};
+// (Track counts and the playlist pickers are js/list-pickers.js.)
 
 // ─── Overview dialog ─────────────────────────────────────────────────────────
 
@@ -305,7 +171,7 @@ firetable.ui.playlistIndexMeta = function ($meta, s, viewing) {
 firetable.ui.renderPlaylistIndex = function () {
   var lists = firetable.plIndex.lists = firetable.utilities.sortedLists(firetable.allPlaylists);
   var djList = String((ftapi.users[ftapi.uid] && ftapi.users[ftapi.uid].selectedList) || ftapi.selectedListThing || "0");
-  var viewing = String(firetable.viewListID || $("#listpicker").val() || "0");
+  var viewing = String(firetable.viewListID || firetable.ui.shownList() || "0");
   var $list = $("#plIndexList").empty();
   lists.forEach(function (l) {
     var tracks = l.builtIn ? firetable.plIndex.defaultTracks : l.list;
@@ -425,9 +291,9 @@ firetable.actions.deleteLists = function (ids) {
   });
   ftapi.db().ref("playlists/" + ftapi.uid).update(listUpdates).catch(ftapi.saveFailed("that change to your playlists"));
   ftapi.db().ref("playlistPrefs/" + ftapi.uid).update(orderUpdates).catch(function () { /* rules not deployed yet */ });
-  var viewing = $("#listpicker").val();
+  var viewing = firetable.ui.shownList();
   firetable.ui.fillPlaylistPickers(firetable.allPlaylists);
-  if (gone(viewing)) $("#listpicker").val(fallback).trigger("change");
+  if (gone(viewing)) firetable.ui.pickList(fallback);
 };
 
 firetable.ui.setupPlaylistIndex = function () {
@@ -491,7 +357,7 @@ firetable.ui.setupPlaylistIndex = function () {
       firetable.actions.savePlaylistPrefs(change);
       this.title = val ? firetable.utilities.LIST_FORMATS[val].help : "Any source. Broken tracks get YouTube Music audio tracks as swaps.";
       $(this).toggleClass("is-set", !!val);
-      var onScreen = String(id) === String(firetable.viewListID || $("#listpicker").val());
+      var onScreen = String(id) === String(firetable.viewListID || firetable.ui.shownList());
       if (onScreen) firetable.ui.matchSearchSource(id);
       // suggestions that don't fit the new format go (the bot finds ones that do)
       firetable.actions.clearMisfitSwaps(id).then(function () {
@@ -511,7 +377,7 @@ firetable.ui.setupPlaylistIndex = function () {
       var id = $(this).closest(".plx-row").attr("data-id");
       dlg.close();
       if (firetable.nav.view !== "playlists" || firetable.nav.mobileSection !== "view") firetable.nav.setView("playlists");
-      $("#listpicker").val(id).trigger("change");
+      firetable.ui.pickList(id);
     });
 
   $("#plIndexDelete").on("click", function () {

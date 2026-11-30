@@ -69,7 +69,7 @@ firetable.actions.queueTrack = function (cid, name, type, tobottom, extra) {
   var info = { type: type, name: name, cid: cid, img: extra.img, url: extra.url };
 
   // A list kept to one source takes only that source's tracks
-  var refusal = firetable.utilities.formatRefusal(firetable.viewListID || $("#listpicker").val() || "0", type);
+  var refusal = firetable.utilities.formatRefusal(firetable.viewListID || firetable.ui.shownList() || "0", type);
   if (refusal) { firetable.ui.toast(refusal, "error"); return; }
 
   // The song's + turns into a lasting check, and a toast offers Undo
@@ -948,7 +948,7 @@ firetable.ui.markDjList = function () {
 
 /** Track count (and flagged count) in the playlist picker, after the name (#210, #226). */
 firetable.ui.renderListCount = function (tracks, listID) {
-  if (listID == null) listID = firetable.viewListID || $("#listpicker").val() || "0";
+  if (listID == null) listID = firetable.viewListID || firetable.ui.shownList() || "0";
   var s = firetable.utilities.listStats(tracks, listID);
   firetable.liveCountID = String(listID);
   firetable.ui.setListCount(listID, s);
@@ -1044,7 +1044,7 @@ firetable.ui.setupPlaylistEvents = function () {
       document.getElementById('tagEditorPopover').hidePopover();
     })
     .on('click', '.histeal', function () {
-      firetable.actions.openStealPicker($(this), queueRowTarget($(this).closest('.pvbar')));
+      firetable.actions.openStealPicker(this, queueRowTarget($(this).closest('.pvbar')));
     })
     .on('click', '.swapsong', function () {
       var $p = $(this).closest('.pvbar');
@@ -1115,7 +1115,7 @@ firetable.ui.setupPlaylistEvents = function () {
       if (act === 'bottom') {
         $p.find('.bottomsongs').trigger('click');
       } else if (act === 'add') {
-        firetable.actions.openStealPicker($(btn), queueRowTarget($p));
+        firetable.actions.openStealPicker(btn, queueRowTarget($p));
       } else if (act === 'delete') {
         firetable.actions.deleteSongPrompt($p.attr('data-key'), $p.attr('data-tags') || $p.find('.listwords').text(), $p.attr('data-type'), btn);
       } else if (act === 'swap') {
@@ -1426,7 +1426,7 @@ firetable.ui.setupPlaylistEvents = function () {
       var t = list[k];
       return { cid: t.cid, type: t.type, title: firetable.utilities.decodeEntities(t.name || ""), img: t.img || "", url: t.url || "" };
     });
-    if (many.length) firetable.actions.openStealPicker($(this), { many: many }, "top");
+    if (many.length) firetable.actions.openStealPicker(this, { many: many }, "top");
   });
   $("#cr-bulkDelete").on("click", function () {
     var $b = $(this);
@@ -1506,7 +1506,7 @@ firetable.ui.setupPlaylistEvents = function () {
     if (val) {
       var listid = ftapi.actions.createList(val);
       firetable.utilities.addPlaylistToPickers(listid, val);
-      $("#listpicker").val(listid).change();
+      firetable.ui.pickList(listid);
       firetable.actions.djFrom(listid); // a new list is the one you DJ from, as it always was, and the toast says so now
       $(this).val('');
       exitCreateMode();
@@ -1663,11 +1663,11 @@ firetable.ui.setupPlaylistEvents = function () {
     var isHidden = $("#mergeContain").is(":hidden");
     if (isHidden) {
       ftapi.lookup.listNames(function (allPlaylists) {
-        firetable.ui.fillPlaylistSelect($("#mergepicker"), allPlaylists);
-        firetable.ui.fillPlaylistSelect($("#mergepicker2"), allPlaylists, [{ value: "-1", text: "Create New Copy" }]);
+        firetable.ui.fillPlaylistSelect(document.getElementById("mergepicker"), allPlaylists);
+        firetable.ui.fillPlaylistSelect(document.getElementById("mergepicker2"), allPlaylists, [{ value: "-1", text: "Create New Copy" }]);
         // Default the source to the playlist on screen, not the one the DJ plays from
         var $src = $("#mergepicker");
-        var viewing = String(firetable.viewListID || $("#listpicker").val() || "");
+        var viewing = String(firetable.viewListID || firetable.ui.shownList() || "");
         var djList = ftapi.users[ftapi.uid] && ftapi.users[ftapi.uid].selectedList;
         var source = [viewing, djList].filter(function (id) {
           return id != null && id !== "" && $src.find("option").filter(function () { return this.value === String(id); }).length;

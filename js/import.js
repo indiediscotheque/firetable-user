@@ -269,7 +269,7 @@ firetable.importer = (function () {
               return fresh.map(function (f) { return { key: f.key, track: f.track }; }).concat(items);
             }, function (err, moves) {
               if (err || !moves) return reject(err || new Error("The playlist changed. Try again."));
-              if (dest === String(ftapi.selectedListThing || "") || dest === $("#listpicker").val()) {
+              if (dest === String(ftapi.selectedListThing || "") || dest === firetable.ui.shownList()) {
                 ftapi.utilities.previewMover(firetable.preview, function (pv) { firetable.preview = pv; })(null, moves);
               }
               result.keys = fresh.map(function (f) { return moves[f.key]; });
@@ -310,107 +310,15 @@ firetable.importer = (function () {
 
   // SPOTIFY_MAX: the songs Spotify shares of a playlist (the bot's lib/spotify.js MAX_TRACKS), and what a list that long says
   var MAX_LIST = 500, SPOTIFY_MAX = 100, SPOTIFY_REST = "Spotify shares only the first 100; for the rest, export a CSV and use A list of songs";
-  var SEPARATORS = [" - ", " \u2013 ", " \u2014 ", " -- "];
-  var clip = function (v) { return String(v || "").trim().slice(0, 300); };
   var clock = function (secs) {
     secs = Math.round(Number(secs) || 0);
     return Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
   };
 
-  /**
-   * One pasted line as a song: {a, t, d?}, or null for a line that isn't one.
-   * "Artist - Title" (or – or —), "Artist<tab>Title", with numbering, bullets
-   * and a trailing length ("3:45" or "(3:45)") taken off.
-   * @param {string} line
-   * @returns {{a:string, t:string, d?:number}|null}
-   */
-  I.parseLine = function (line) {
-    var text = String(line || "").replace(/\s+$/, "");
-    if (!text.trim() || /^\s*(#|\/\/)/.test(text)) return null;
-    text = text.replace(/^\s*(?:\d{1,4}[.):\]]?\s+|[-*\u2022\u00b7]\s+)/, "");
-    var d = 0;
-    var len = text.match(/\s*[([]?(\d{1,2}):([0-5]\d)[)\]]?\s*$/);
-    if (len && len.index > 0) {
-      d = Number(len[1]) * 60 + Number(len[2]);
-      text = text.slice(0, len.index);
-    }
-    var a = "", t = text.trim();
-    if (t.indexOf("\t") !== -1) {
-      var cols = t.split("\t").map(function (c) { return c.trim(); }).filter(Boolean);
-      a = cols[0] || "";
-      t = cols.slice(1).join(" ") || "";
-    } else {
-      for (var i = 0; i < SEPARATORS.length; i++) {
-        var at = t.indexOf(SEPARATORS[i]);
-        if (at > 0) { a = t.slice(0, at); t = t.slice(at + SEPARATORS[i].length); break; }
-      }
-    }
-    a = clip(a);
-    t = clip(t);
-    if (!t) return null;
-    var song = { a: a, t: t };
-    if (d > 0) song.d = d;
-    return song;
-  };
-
-  /** CSV (or TSV) rows: [[field, ...], ...], quotes and all. */
-  var csvRows = function (text) {
-    var first = text.split(/\r?\n/, 1)[0];
-    var delim = first.indexOf("\t") !== -1 ? "\t" : (first.split(";").length > first.split(",").length ? ";" : ",");
-    var rows = [], row = [], field = "", quoted = false;
-    for (var i = 0; i < text.length; i++) {
-      var c = text[i];
-      if (quoted) {
-        if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
-        else if (c === '"') quoted = false;
-        else field += c;
-      } else if (c === '"' && field === "") quoted = true;
-      else if (c === delim) { row.push(field); field = ""; }
-      else if (c === "\n" || c === "\r") {
-        if (c === "\r" && text[i + 1] === "\n") i++;
-        row.push(field); rows.push(row); row = []; field = "";
-      } else field += c;
-    }
-    if (field || row.length) { row.push(field); rows.push(row); }
-    return rows.filter(function (r) { return r.some(function (f) { return String(f).trim(); }); });
-  };
-
-  /**
-   * A CSV export's songs, or null when the text isn't a CSV with artist and
-   * title columns. Column names other services use: Artist / Artist Name(s) /
-   * Artists, Title / Track / Track Name / Name / Song, Duration (ms) / Duration / Time.
-   * @param {string} text
-   * @returns {Array<{a, t, d?}>|null}
-   */
-  I.parseCsv = function (text) {
-    var rows = csvRows(String(text || ""));
-    if (rows.length < 2) return null;
-    var head = rows[0].map(function (h) { return String(h).trim().toLowerCase().replace(/[^a-z()]+/g, " ").trim(); });
-    var find = function (names) {
-      for (var i = 0; i < head.length; i++) if (names.indexOf(head[i]) !== -1) return i;
-      return -1;
-    };
-    var ai = find(["artist", "artists", "artist name", "artist name(s)", "artist names", "artist s", "artist name s", "album artist"]);
-    var ti = find(["title", "track", "track name", "track title", "name", "song", "song name", "song title"]);
-    if (ti === -1 || ai === -1) return null;
-    var ms = find(["duration (ms)", "duration ms", "track duration (ms)", "time (ms)"]);
-    var di = ms !== -1 ? ms : find(["duration", "time", "length"]);
-    return rows.slice(1).map(function (r) {
-      var t = clip(r[ti]);
-      if (!t) return null;
-      var song = { a: clip(String(r[ai] || "").replace(/\s*;\s*/g, ", ")), t: t };
-      var raw = di !== -1 ? String(r[di] || "").trim() : "";
-      var d = ms !== -1 ? Math.round(Number(raw) / 1000)
-        : /^\d{1,2}:\d{2}$/.test(raw) ? Number(raw.split(":")[0]) * 60 + Number(raw.split(":")[1]) : Number(raw);
-      if (d > 0 && d <= 86400) song.d = d;
-      return song;
-    }).filter(Boolean);
-  };
-
-  /** What someone pasted or picked: a CSV export, or one song per line. */
-  I.readSongs = function (text) {
-    return I.parseCsv(text) || String(text || "").split(/\r?\n/).map(I.parseLine).filter(Boolean);
-  };
+  // Reading pasted lines and CSV exports: js/import-songs.js
+  I.parseLine = firetable.songList.parseLine;
+  I.parseCsv = firetable.songList.parseCsv;
+  I.readSongs = firetable.songList.readSongs;
 
   // the bot's answer for the list on show: {id, ref, fn, format, status, n, timer}
   var L = { job: null };
@@ -601,6 +509,10 @@ firetable.importer = (function () {
   // ─── The dialog ───────────────────────────────────────────────────────────
 
   var el = function (id) { return document.getElementById(id); };
+  /** Listen for `type` on the elements with these ids (one id, or several), when they're there. */
+  var listen = function (ids, type, fn) {
+    [].concat(ids).forEach(function (id) { var e = el(id); if (e) e.addEventListener(type, fn); });
+  };
 
   /** Open the dialog: at step 1, or straight at a playlist's songs. */
   I.open = function (meta) {
@@ -674,7 +586,7 @@ firetable.importer = (function () {
       sel.appendChild(o);
     });
     if (keep && sel.querySelector('option[value="' + CSS.escape(keep) + '"]')) sel.value = keep;
-    else sel.value = $("#listpicker").val() || "0";
+    else sel.value = firetable.ui.shownList() || "0";
   };
 
   var setStatus = function (msg, kind) {
@@ -846,7 +758,7 @@ firetable.importer = (function () {
         } },
         { label: "Open", fn: function () {
           if (firetable.nav && firetable.nav.setView) firetable.nav.setView("playlists");
-          $("#listpicker").val(r.listID).trigger("change");
+          firetable.ui.pickList(r.listID);
         } }
       ] });
     }, function (err) {
@@ -858,28 +770,29 @@ firetable.importer = (function () {
   I.init = function () {
     if (!box()) return;
     // the source tabs: a playlist (YouTube, SoundCloud) or a list of songs
-    $("#importSources .tab").on("click", function () {
+    document.querySelectorAll("#importSources .tab").forEach(function (tab) { tab.addEventListener("click", function () {
       var list = this.id === "listimportchoice", sp = this.id === "spimportchoice";
       el("importContent").hidden = list || sp;
       el("im-listPane").hidden = !list;
       el("im-spPane").hidden = !sp;
       el("importTitle").textContent = list ? "Import a list of songs" : sp ? "Import a Spotify playlist" : "Import a playlist";
       if (list || sp) setTimeout(function () { el(list ? "im-listText" : "im-spLink").focus(); }, 0);
-    });
+    }); });
     // Spotify, while the room's bot can read it
     try {
       ftapi.db().ref("discover/caps/spotify").on("value", function (snap) {
         var on = snap.val() === true;
         el("spimportchoice").hidden = !on;
-        if (!on && !el("im-spPane").hidden) $("#ytimportchoice").trigger("click");
+        if (!on && !el("im-spPane").hidden) el("ytimportchoice").click();
       }, function () { /* rules without it: no Spotify */ });
     } catch (e) { /* no database yet: no Spotify */ }
-    $("#im-spLink").on("input", spInput).on("keydown", function (e) {
+    listen("im-spLink", "input", spInput);
+    listen("im-spLink", "keydown", function (e) {
       if (e.key === "Enter" && spInput()) { e.preventDefault(); I.showSpotify(spInput()); }
     });
-    $("#im-spFind").on("click", function () { var id = spInput(); if (id) I.showSpotify(id); });
-    $("#im-listText").on("input", listInput);
-    $("#im-listFile").on("change", function () {
+    listen("im-spFind", "click", function () { var id = spInput(); if (id) I.showSpotify(id); });
+    listen("im-listText", "input", listInput);
+    listen("im-listFile", "change", function () {
       var file = this.files && this.files[0];
       this.value = "";
       if (!file) return;
@@ -893,30 +806,32 @@ firetable.importer = (function () {
       };
       reader.readAsText(file);
     });
-    $("#im-listFind").on("click", function () {
+    listen("im-listFind", "click", function () {
       var songs = listInput();
       if (!songs.length) return;
       I.showList(songs, S.fileName || "Imported songs");
     });
-    $("#im-songs").on("change", ".im-pick", function () {
-      var s = S.songs && S.songs[Number(this.getAttribute("data-i"))];
+    listen("im-songs", "change", function (e) {
+      var pick = e.target.closest && e.target.closest(".im-pick");
+      var s = pick && S.songs && S.songs[Number(pick.getAttribute("data-i"))];
       if (!s) return;
-      choose(s, Number(this.value));
+      choose(s, Number(pick.value));
       refresh();
     });
     box().addEventListener("close", stopJob);
-    $("#im-back").on("click", I.back);
-    $("#im-go").on("click", run);
-    $('input[name="im-dest"]').on("change", function () {
+    listen("im-back", "click", I.back);
+    listen("im-go", "click", run);
+    document.querySelectorAll('input[name="im-dest"]').forEach(function (radio) { radio.addEventListener("change", function () {
       if (this.value === "have") el("im-destList").focus();
       refresh();
-    });
-    $("#im-destList").on("change", function () {
+    }); });
+    listen("im-destList", "change", function () {
       document.querySelector('input[name="im-dest"][value="have"]').checked = true;
       refresh();
     });
-    $("#im-skip, #im-pos").on("change", refresh);
-    $("#im-newName").on("input", refresh).on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
+    listen(["im-skip", "im-pos"], "change", refresh);
+    listen("im-newName", "input", refresh);
+    listen("im-newName", "keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
   };
 
   return I;

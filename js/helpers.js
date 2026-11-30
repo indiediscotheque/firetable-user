@@ -130,7 +130,10 @@ firetable.utilities = {
       els[i].style.backgroundImage = "url(" + JSON.stringify(firetable.utilities.avatarURL(id, known[id], size)) + ")";
     }
     // your own in the header, then the people and the stage drawn again
-    if (ftapi.uid) $("#loggedInUser .ft-avatar").css("background-image", "url(" + firetable.utilities.avatarURL(ftapi.uid, firetable.uname) + ")");
+    if (ftapi.uid) {
+      var mine = "url(" + firetable.utilities.avatarURL(ftapi.uid, firetable.uname) + ")";
+      document.querySelectorAll("#loggedInUser .ft-avatar").forEach(function (a) { a.style.backgroundImage = mine; });
+    }
     if (ftapi.users) ftapi.events.emit("usersChanged", ftapi.users);
     if (firetable.tableData) ftapi.events.emit("tableChanged", firetable.tableData);
   },
@@ -275,8 +278,9 @@ firetable.utilities = {
     // keep the known lists current so a later refill of the pickers keeps it
     firetable.allPlaylists = firetable.allPlaylists || {};
     if (!firetable.allPlaylists[listID]) firetable.allPlaylists[listID] = { name: name, list: {} };
-    $("#listpicker").append(firetable.utilities.playlistOption(listID, name, 'pdopt' + listID));
-    $("#djlistpicker").append(firetable.utilities.playlistOption(listID, name));
+    var shown = document.getElementById("listpicker"), dj = document.getElementById("djlistpicker");
+    if (shown) shown.appendChild(firetable.utilities.playlistOption(listID, name, 'pdopt' + listID));
+    if (dj) dj.appendChild(firetable.utilities.playlistOption(listID, name));
   },
 
   // ─── What was playing ────────────────────────────────────────────────────
@@ -546,12 +550,12 @@ firetable.utilities = {
 
   /** Slide the video stage up (hide it) */
   screenUp: function () {
-    $('body').removeClass('screen');
+    document.body.classList.remove('screen');
   },
 
   /** Slide the video stage down (show it) */
   screenDown: function () {
-    $('body').addClass('screen');
+    document.body.classList.add('screen');
   },
 
   /** Returns "count singular" or "count plural" (defaults to singular+"s") */
@@ -591,7 +595,7 @@ firetable.utilities = {
       return;
     }
     chatPinned = true;
-    $('#morechats').removeClass('show');
+    firetable.utilities.showMoreChats(false);
     var el = chatScroll.contentWrapperEl;
     el.scrollTop = el.scrollHeight;
   },
@@ -601,8 +605,14 @@ firetable.utilities = {
     if (follow || chatPinned) {
       firetable.utilities.scrollToBottom();
     } else {
-      $('#morechats').addClass('show');
+      firetable.utilities.showMoreChats(true);
     }
+  },
+
+  /** The "new messages below" button (#morechats): shown while you've scrolled up past new chat. */
+  showMoreChats: function (on) {
+    var more = document.getElementById('morechats');
+    if (more) more.classList.toggle('show', on);
   },
 
   // ─── HTML / Text Processing ──────────────────────────────────────────────
@@ -836,86 +846,7 @@ firetable.utilities = {
     };
   },
 
-  // ─── Chat @-Mention Click Handler ────────────────────────────────────────
-
-  /**
-   * Attach a click handler to an element that inserts "@username " into the chat input.
-   * Works on .prson (user list), .ft-avatar (chat avatar), and .chatName elements.
-   * @param {jQuery} element - jQuery-wrapped DOM element
-   */
-  chatAt: function (element) {
-    element.on("click", function () {
-      var nameToAt;
-      if (element.hasClass("prson")) {
-        nameToAt = $(this).find(".prsnName").text();
-      } else if (element.hasClass("ft-avatar")) {
-        nameToAt = $(this).next(".chatContent").find(".chatName").text();
-      } else if (element.hasClass("chatName")) {
-        nameToAt = $(this).text();
-      }
-      firetable.ui.mentionInChat(nameToAt);
-    });
-  },
-
-  // ─── @-Mention Autocomplete ──────────────────────────────────────────────
-
-  /**
-   * Enter @-mention mode: populate the list of all usernames + "everyone".
-   */
-  initAtLand: function () {
-    firetable.atLand = true;
-    firetable.atString = "";
-    firetable.atUsers = ["everyone"];
-    for (var user in ftapi.users) {
-      firetable.atUsers.push(ftapi.users[user].username);
-    }
-    firetable.atUsersFiltered = firetable.atUsers.sort();
-  },
-
-  /**
-   * Filter the @-mention dropdown to match the characters typed so far.
-   */
-  updateAtLand: function () {
-    firetable.atUsersFiltered = firetable.atUsers
-      .filter(function (user) {
-        return user.toLowerCase().startsWith(firetable.atString.toLowerCase());
-      })
-      .sort();
-    $('#atPicker').html('');
-    if (firetable.atUsersFiltered.length) {
-      for (var i = 0; i < firetable.atUsersFiltered.length; i++) {
-        var $btn = $('<div class="atPickerThing"><button class="butt graybutt" role="option" aria-selected="false">@' + firetable.utilities.htmlEscape(firetable.atUsersFiltered[i]) + '</button></div>');
-        if (i === 0) $btn.find('.butt').attr('aria-selected', 'true');
-        $btn.appendTo('#atPicker');
-      }
-    } else {
-      $('<div class="atPickerThing"><i>No users match</i></div>').appendTo('#atPicker');
-    }
-  },
-
-  /**
-   * Accept an @-mention selection: insert the name, close the picker.
-   * @param {string} atPeep - Username to insert (without the @)
-   */
-  chooseAt: function (atPeep) {
-    var $chatText = $('#newchat');
-    // Remove the partial string the user typed after @
-    if (firetable.atString.length > 0) {
-      $chatText.val($chatText.val().slice(0, firetable.atString.length * -1));
-    }
-    $chatText.val($chatText.val() + atPeep + " ");
-    firetable.utilities.exitAtLand();
-  },
-
-  /**
-   * Exit @-mention mode: reset state and hide the picker.
-   */
-  exitAtLand: function () {
-    firetable.atLand = false;
-    firetable.atUsersFiltered = [];
-    firetable.atString = "";
-    $('#atPicker').removeClass('show').html('');
-  },
+  // (Clicking a name to @ them, and the @-mention picker: js/at-picker.js)
 
   // ─── Cancel Search/Queue Preview ───────────────────────────────────────
 
@@ -935,7 +866,7 @@ firetable.utilities = {
     firetable.ui.previewIcon("pv" + firetable.preview, false);
     clearTimeout(firetable.ptimeout);
     firetable.ptimeout = null;
-    $("#pvbar" + firetable.preview).css("background-image", "none").removeClass("previewing");
+    firetable.ui.unmarkPreviewRow(firetable.preview);
     clearInterval(firetable.movePvBar);
     firetable.movePvBar = null;
     firetable.preview = false;

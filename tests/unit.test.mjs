@@ -1379,3 +1379,172 @@ test("the phone's tab bar lights the tab for where you are: Discover, Live, Libr
     visitorLive: "live", visitorWelcome: "live", liveCrate: "live"
   });
 });
+
+// ─── Without jQuery: the parts taken off it (CLAUDE.md, "jQuery") ───────────
+
+test("a list of songs: a CSV export by its columns, else one song per line (js/import-songs.js)", async () => {
+  const r = await run(() => {
+    const L = firetable.songList;
+    return {
+      same: firetable.importer.readSongs === L.readSongs,
+      csv: L.readSongs("Artist,Title,Duration\nMen I Trust,Show Me How,3:35\nPoolside,\"Harvest Moon, Pt. 2\",\n"),
+      lines: L.readSongs("1. Khruangbin - Maria También (4:05)\n# a note\n\nJust A Title"),
+      notCsv: L.parseCsv("Khruangbin - Maria\nMen I Trust - Show Me How")
+    };
+  });
+  assert.equal(r.same, true, "the importer reads lists with it");
+  assert.deepEqual(r.csv, [{ a: "Men I Trust", t: "Show Me How", d: 215 }, { a: "Poolside", t: "Harvest Moon, Pt. 2" }]);
+  assert.deepEqual(r.lines, [{ a: "Khruangbin", t: "Maria También", d: 245 }, { a: "", t: "Just A Title" }]);
+  assert.equal(r.notCsv, null);
+});
+
+test("fillPlaylistSelect: the lead options, then your lists in order with their counts, keeping what was chosen", async () => {
+  const r = await run(() => {
+    const sel = document.createElement("select");
+    sel.innerHTML = '<option value="b">old</option><option value="gone">gone</option>';
+    sel.value = "b";
+    const counts = Object.assign({}, firetable.listCounts);
+    firetable.listCounts = { b: { n: 3, broken: 1 } };
+    const lists = { a: { name: "Alpha" }, b: { name: "Beta &amp; Co" } };
+    firetable.ui.fillPlaylistSelect(sel, lists, [{ value: "-1", text: "Where to?" }], "pdopt");
+    const kept = sel.value;
+    const opts = [...sel.options].map((o) => [o.value, o.textContent, o.getAttribute("data-name"), o.id]);
+    sel.value = "gone-for-good";
+    firetable.ui.fillPlaylistSelect(sel, lists);
+    const fresh = sel.selectedIndex;
+    firetable.ui.fillPlaylistSelect(null, lists); // no picker on the page: nothing happens
+    firetable.listCounts = counts;
+    return { kept, opts, fresh };
+  });
+  assert.equal(r.kept, "b", "the choice stays when its list is still there");
+  assert.deepEqual(r.opts[0], ["-1", "Where to?", null, ""]);
+  assert.deepEqual(r.opts.slice(1).map((o) => o[0]).sort(), ["0", "a", "b"], "every list, the built-in one too");
+  const beta = r.opts.find((o) => o[0] === "b");
+  assert.deepEqual(beta, ["b", "Beta & Co · 3 songs, 1 broken", "Beta & Co", "pdoptb"], "its name decoded, its count, its id");
+  assert.equal(r.opts.find((o) => o[0] === "0")[3], "", "the built-in list gets no id");
+  assert.equal(r.fresh, 0, "nothing chosen that's still there: the first");
+});
+
+test("the @-mention picker: names as you type, the first selected, Up and Down round the ends, taking one into the box", async () => {
+  const r = await run(() => {
+    // the room's own are in the app shell, put away for a visitor: stand-ins
+    const scratch = document.createElement("div");
+    scratch.innerHTML = '<textarea id="newchat"></textarea><div id="atPicker" role="listbox"></div>';
+    document.body.appendChild(scratch);
+    const picker = scratch.querySelector("#atPicker"), box = scratch.querySelector("#newchat");
+    const names = () => [...picker.querySelectorAll(".butt")].map((b) => b.textContent + (b.getAttribute("aria-selected") === "true" ? "*" : ""));
+    const users = ftapi.users;
+    ftapi.users = { u1: { username: "matt" }, u2: { username: "Mara <b>" }, u3: { username: "zed" } };
+    firetable.utilities.initAtLand();
+    firetable.utilities.drawAtPicker();
+    const all = names();
+    firetable.atString = "ma";
+    firetable.utilities.updateAtLand();
+    const ma = names();
+    const html = picker.innerHTML;
+    const btns = firetable.atPicker.buttons();
+    firetable.atPicker.step(btns[0], -1);
+    const up = names();
+    firetable.atPicker.step(firetable.atPicker.buttons()[1], 1);
+    const down = names();
+    firetable.atString = "q";
+    firetable.utilities.updateAtLand();
+    const none = picker.textContent;
+    box.value = "hi @ma";
+    firetable.atString = "ma";
+    firetable.utilities.chooseAt("matt");
+    const took = { value: box.value, open: firetable.atLand, left: picker.children.length, shown: picker.classList.contains("show") };
+    ftapi.users = users;
+    scratch.remove();
+    return { all, ma, html, up, down, none, took };
+  });
+  assert.deepEqual(r.all, ["@Mara <b>*", "@everyone", "@matt", "@zed"], "every name and everyone, sorted as before (capitals first)");
+  assert.deepEqual(r.ma, ["@Mara <b>*", "@matt"], "narrowed, whatever the case");
+  assert.ok(r.html.includes("@Mara &lt;b&gt;"), "names are escaped");
+  assert.deepEqual(r.up, ["@Mara <b>", "@matt*"], "Up from the first goes round to the last");
+  assert.deepEqual(r.down, ["@Mara <b>*", "@matt"], "Down from the last goes round to the first");
+  assert.equal(r.none, "No users match");
+  assert.deepEqual(r.took, { value: "hi @matt ", open: false, left: 0, shown: false });
+});
+
+test("the add-to-playlist picker: opens by its button (marked) or Grab, the same button closes it, a click outside does too", async () => {
+  const r = await run(async () => {
+    const P = firetable.stealPicker, names = ftapi.lookup.listNames;
+    ftapi.lookup.listNames = (cb) => Promise.resolve().then(() => cb({ x1: { name: "Mix" } }));
+    const tick = () => new Promise((res) => setTimeout(res, 0));
+    const btn = document.createElement("button");
+    btn.className = "histeal";
+    document.body.appendChild(btn);
+    const out = {};
+    P.open(btn, { cid: "c1", type: 1, title: "A - B" });
+    await tick();
+    const sel = document.getElementById("stealpicker");
+    out.opened = { open: P.isOpen(), marked: btn.classList.contains("on"), source: firetable.stealSourceBtn === btn, target: firetable.stealTarget.cid, first: sel.options[0].textContent, value: sel.value, lists: sel.options.length };
+    P.open(btn, { cid: "c1", type: 1 });
+    out.again = { open: P.isOpen(), marked: btn.classList.contains("on"), source: firetable.stealSourceBtn };
+    P.openGrab();
+    await tick();
+    out.grab = { open: P.isOpen(), at: P.pointsAt("grab"), marked: document.getElementById("grab").classList.contains("on") };
+    P.openGrab(true); // the ▾: stays open
+    out.keep = P.isOpen();
+    btn.click(); // a row's own button doesn't count as outside
+    out.ownButton = P.isOpen();
+    document.body.click();
+    out.outside = { open: P.isOpen(), marked: document.getElementById("grab").classList.contains("on"), target: firetable.stealTarget };
+    ftapi.lookup.listNames = names;
+    btn.remove();
+    return out;
+  });
+  assert.deepEqual(r.opened, { open: true, marked: true, source: true, target: "c1", first: "Where to?", value: "-1", lists: 3 });
+  assert.deepEqual(r.again, { open: false, marked: false, source: null });
+  assert.deepEqual(r.grab, { open: true, at: true, marked: true });
+  assert.equal(r.keep, true);
+  assert.equal(r.ownButton, true);
+  assert.deepEqual(r.outside, { open: false, marked: false, target: null });
+});
+
+test("push settings: the toggles, the hint and this account's devices, newest first, each with its own Stop", async () => {
+  const r = await run(() => {
+    const p = firetable.push;
+    const keep = {}, stub = { canWork: () => true, enabled: () => true, wantsEveryone: () => false, thisDevice: () => "d1", isApp: () => true, isPhone: () => true };
+    Object.keys(stub).forEach((k) => { keep[k] = p[k]; p[k] = stub[k]; });
+    const was = { key: p.key, devices: p.devices, busy: p.busy };
+    p.key = "k"; p.busy = false;
+    p.devices = { d1: { device: "Pixel", seen: 1 }, d2: { device: "Mac <i>", seen: 5 } };
+    p.render();
+    const $ = (id) => document.getElementById(id);
+    const list = [...$("pushDevices").querySelectorAll("li")].map((li) => [li.querySelector(".pushDeviceName").textContent, li.querySelector(".pushDeviceRemove").getAttribute("data-id"), li.querySelector(".pushDeviceRemove").getAttribute("aria-label")]);
+    const on = { toggle: $("pushMentionsToggle").checked, every: $("pushEveryoneToggle").disabled, line: $("pushEveryoneLine").classList.contains("is-disabled"), hint: $("pushHint").textContent, test: $("pushTest").hidden, listHidden: $("pushDevices").hidden };
+    p.devices = {};
+    p.key = "";
+    p.render();
+    const off = { toggle: $("pushMentionsToggle").checked, disabled: $("pushMentionsToggle").disabled, line: $("pushEveryoneLine").classList.contains("is-disabled"), hint: $("pushHint").textContent, hintHidden: $("pushHint").hidden, listHidden: $("pushDevices").hidden, items: $("pushDevices").children.length };
+    Object.assign(p, keep, was);
+    p.render();
+    return { list, on, off };
+  });
+  assert.deepEqual(r.list, [["Mac <i>", "d2", "Stop push notifications on this device"], ["Pixel (this device)", "d1", "Stop push notifications on this device"]]);
+  assert.deepEqual(r.on, { toggle: true, every: false, line: false, hint: "You'll get a notification when someone @mentions you while you're away from the room.", test: false, listHidden: false });
+  assert.deepEqual(r.off, { toggle: false, disabled: true, line: true, hint: "Push notifications aren't set up on the room's bot yet.", hintHidden: false, listHidden: true, items: 0 });
+});
+
+test("the mute button shows its state: pressed, named, its glyph and tooltip", async () => {
+  const r = await run(() => {
+    const was = localStorage.getItem(STORAGE.mute);
+    const read = () => {
+      const b = document.getElementById("volstatus");
+      return [b.classList.contains("on"), b.getAttribute("aria-pressed"), b.getAttribute("aria-label"), b.querySelector("i").textContent.codePointAt(0).toString(16), document.getElementById("tip-volstatus").textContent];
+    };
+    localStorage.setItem(STORAGE.mute, "true");
+    firetable.ui.renderMuteButton();
+    const muted = read();
+    localStorage.setItem(STORAGE.mute, "false");
+    firetable.ui.renderMuteButton();
+    const on = read();
+    if (was == null) localStorage.removeItem(STORAGE.mute); else localStorage.setItem(STORAGE.mute, was);
+    firetable.ui.renderMuteButton();
+    return { muted, on };
+  });
+  assert.deepEqual(r.muted, [true, "true", "Unmute", "e04e", "Unmute"]);
+  assert.deepEqual(r.on, [false, "false", "Mute", "e050", "Mute"]);
+});

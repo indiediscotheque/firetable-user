@@ -283,8 +283,11 @@ firetable.push = {
 
   render: function () {
     var p = firetable.push;
-    var $toggle = $("#pushMentionsToggle"), $every = $("#pushEveryoneToggle"), $hint = $("#pushHint");
-    if (!$toggle.length) return;
+    var byId = function (id) { return document.getElementById(id); };
+    /** Set properties (hidden, disabled, checked, textContent) on the element with this id, when it's there. */
+    var set = function (id, props) { var el = byId(id); if (el) Object.assign(el, props); return el; };
+    var toggle = byId("pushMentionsToggle");
+    if (!toggle) return;
     var works = p.canWork();
     var on = works && p.enabled() && !!p.key;
     var hint = "";
@@ -303,26 +306,36 @@ firetable.push = {
     } else if (p.isPhone() && !p.isApp()) {
       hint = "Tip: install the app to get notifications like any other app.";
     }
-    $toggle.prop({ checked: on, disabled: !works || !p.key || p.busy });
-    $every.prop({ checked: on && p.wantsEveryone(), disabled: !on || p.busy });
-    $("#pushEveryoneLine").toggleClass("is-disabled", !on);
-    $hint.text(hint).prop("hidden", !hint);
+    Object.assign(toggle, { checked: on, disabled: !works || !p.key || p.busy });
+    set("pushEveryoneToggle", { checked: on && p.wantsEveryone(), disabled: !on || p.busy });
+    var everyLine = byId("pushEveryoneLine");
+    if (everyLine) everyLine.classList.toggle("is-disabled", !on);
+    set("pushHint", { textContent: hint, hidden: !hint });
     // not installed yet on a phone (or an iPhone, where it's required): link the guide
-    $("#pushHowInstall").prop("hidden", p.isApp() || !(p.isPhone() || (!works && p.isIOS())));
-    $("#pushTest").prop("hidden", !on).prop("disabled", p.busy);
+    set("pushHowInstall", { hidden: p.isApp() || !(p.isPhone() || (!works && p.isIOS())) });
+    set("pushTest", { hidden: !on, disabled: !!p.busy });
 
     // this account's devices
     var mine = p.thisDevice();
     var ids = Object.keys(p.devices || {}).sort(function (a, b) { return (p.devices[b].seen || 0) - (p.devices[a].seen || 0); });
-    var $list = $("#pushDevices").empty().prop("hidden", !ids.length);
-    ids.forEach(function (id) {
+    var list = set("pushDevices", { hidden: !ids.length });
+    if (list) list.replaceChildren.apply(list, ids.map(function (id) {
       var d = p.devices[id] || {};
-      var $li = $('<li class="pushDevice"></li>');
-      $('<span class="pushDeviceName"></span>').text((d.device || "Device") + (id === mine && on ? " (this device)" : "")).appendTo($li);
-      $('<button type="button" class="row-icon material-symbols-outlined pushDeviceRemove" title="Stop push notifications on this device" aria-label="Stop push notifications on this device">close</button>')
-        .attr("data-id", id).appendTo($li);
-      $list.append($li);
-    });
+      var li = document.createElement("li");
+      li.className = "pushDevice";
+      var name = document.createElement("span");
+      name.className = "pushDeviceName";
+      name.textContent = (d.device || "Device") + (id === mine && on ? " (this device)" : "");
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "row-icon material-symbols-outlined pushDeviceRemove";
+      remove.title = "Stop push notifications on this device";
+      remove.setAttribute("aria-label", remove.title);
+      remove.setAttribute("data-id", id);
+      remove.textContent = "close";
+      li.append(name, remove);
+      return li;
+    }));
 
     // the nudge in the @ inbox
     var nudge = "";
@@ -330,12 +343,13 @@ firetable.push = {
       if (works && p.key && (p.isApp() || p.isPhone())) nudge = "turnOn";
       else if (!works && p.isIOS() && !p.isApp()) nudge = "install";
     }
-    $("#inboxPush").prop("hidden", !nudge).attr("data-kind", nudge);
-    $("#inboxPushOn").prop("hidden", nudge !== "turnOn").prop("disabled", p.busy);
-    $("#inboxPushHow").prop("hidden", nudge !== "install");
-    $("#inboxPushText").text(nudge === "install"
+    var inbox = set("inboxPush", { hidden: !nudge });
+    if (inbox) inbox.setAttribute("data-kind", nudge);
+    set("inboxPushOn", { hidden: nudge !== "turnOn", disabled: !!p.busy });
+    set("inboxPushHow", { hidden: nudge !== "install" });
+    set("inboxPushText", { textContent: nudge === "install"
       ? "Get these as notifications: add the app to your Home Screen."
-      : "Get these on this " + (p.isPhone() ? "phone" : "device") + ", even with the app closed.");
+      : "Get these on this " + (p.isPhone() ? "phone" : "device") + ", even with the app closed." });
   },
 
   init: function () {
@@ -344,29 +358,37 @@ firetable.push = {
     ftapi.events.on("loggedIn", p.watch);
     ftapi.events.on("loggedOut", p.unwatch);
 
-    $("#pushMentionsToggle").on("change", function () {
+    var listen = function (id, type, fn) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener(type, fn);
+    };
+    listen("pushMentionsToggle", "change", function () {
       if (this.checked) p.enable();
       else p.disable();
     });
-    $("#pushEveryoneToggle").on("change", function () {
+    listen("pushEveryoneToggle", "change", function () {
       localStorage[STORAGE.pushEveryone] = this.checked;
       p.sync(true);
     });
-    $("#pushTest").on("click", function () {
+    listen("pushTest", "click", function () {
       // through the bot, the way a real mention travels
       ftapi.actions.sendBotCommand("!pushtest");
-      var $b = $(this).prop("disabled", true).text("Sent");
-      setTimeout(function () { $b.prop("disabled", false).text("Send a test"); }, 4000);
+      var b = this;
+      b.disabled = true;
+      b.textContent = "Sent";
+      setTimeout(function () { b.disabled = false; b.textContent = "Send a test"; }, 4000);
     });
-    $("#pushDevices").on("click", ".pushDeviceRemove", function () {
-      var id = $(this).attr("data-id");
+    listen("pushDevices", "click", function (e) {
+      var btn = e.target.closest && e.target.closest(".pushDeviceRemove");
+      if (!btn) return;
+      var id = btn.getAttribute("data-id");
       if (id === p.thisDevice() && p.enabled()) return p.disable();
       ftapi.db().ref("pushSubs/" + ftapi.uid + "/" + id).remove().catch(function () {});
     });
-    $("#inboxPushOn").on("click", function () {
+    listen("inboxPushOn", "click", function () {
       p.enable();
     });
-    $("#inboxPushDismiss").on("click", function () {
+    listen("inboxPushDismiss", "click", function () {
       localStorage[STORAGE.pushNudge] = "off";
       p.render();
     });

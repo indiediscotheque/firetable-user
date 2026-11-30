@@ -19,7 +19,7 @@ Lint fails when what the home page loads first grows past `tools/size-budget.jso
 `music/` (the library's plain pages) isn't in git: the deploy builds it with `tools/plain-pages.mjs` and uploads it in its own step, deleting pages no longer built. The main upload skips it.
 
 ## jQuery
-The site's scripts use jQuery in about 1,270 places. It stays until that's zero, but only shrinks:
+The site's scripts use jQuery in about 1,000 places (`tools/jquery-baseline.json` has the count). It stays until that's zero, but only shrinks:
 - New code uses the browser's own DOM: `document.querySelector`/`querySelectorAll`, `classList`, `addEventListener`, `element.hidden`, `textContent`, `insertAdjacentHTML` with escaped values (`firetable.utilities.htmlEscape`), `fetch`. No new `$(…)`, `$.…` or jQuery plugins, in new files or old ones.
 - A function you're changing anyway drops its jQuery in the same change when that's straightforward and the tests cover it. Don't convert code you aren't otherwise touching, and never in a sweeping rewrite.
 - Lint enforces it (`tools/jquery-budget.mjs` against `tools/jquery-baseline.json`): a script with more jQuery than its baseline fails, and so does one with less until the baseline is lowered with it (`node tools/jquery-budget.mjs --write`, committed in the same pull request).
