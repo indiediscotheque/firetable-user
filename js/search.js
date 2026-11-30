@@ -159,7 +159,7 @@ firetable.ui.setupSearchEvents = function () {
 
     $srli.find('.queuetrack').on('click', function () {
       var title = $srli.find('.listwords').text();
-      firetable.actions.openStealPicker($(this), { cid: mediaCid, type: mediaType, title: title, img: extra.img, url: extra.url });
+      firetable.actions.openStealPicker(this, { cid: mediaCid, type: mediaType, title: title, img: extra.img, url: extra.url });
     });
   };
 
@@ -183,7 +183,7 @@ firetable.ui.setupSearchEvents = function () {
         // the artists' official videos first (audio tracks first for a list
         // kept to YouTube Music), each marked with what it is
         var ranked = firetable.utilities.rankYouTubeResults(response.items || [],
-          firetable.utilities.listFormat($("#listpicker").val() || "0"), directLink ? "" : txt);
+          firetable.utilities.listFormat(firetable.ui.shownList() || "0"), directLink ? "" : txt);
         $.each(ranked, function (index, r) {
           var item = r.item;
           var thecid = item.kind === "youtube#searchResult" ? item.id.videoId : item.id;

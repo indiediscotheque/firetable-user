@@ -1,4 +1,4 @@
-// jQuery only shrinks. The site's scripts use jQuery in about 1,200 places;
+// jQuery only shrinks. The site's scripts use jQuery in about 1,000 places;
 // new code uses the browser's own DOM (querySelector, classList,
 // addEventListener, fetch), and code that's being changed anyway drops its
 // jQuery as it goes (CLAUDE.md, "jQuery"). There's no rewrite: this check

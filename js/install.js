@@ -9,7 +9,7 @@
  * on Android and computers), an "Install the app" button does it in one tap.
  * Inside the installed app, it says so instead.
  *
- * Depends on: state.js (firetable), jQuery
+ * Depends on: state.js (firetable)
  */
 
 firetable.install = {
@@ -36,11 +36,13 @@ firetable.install = {
     var dlg = document.getElementById("installAppBox");
     if (!dlg) return;
     var mine = i.platform();
-    $(dlg).find(".installSteps").each(function () {
-      this.open = !i.isApp() && this.getAttribute("data-platform") === mine;
+    dlg.querySelectorAll(".installSteps").forEach(function (d) {
+      d.open = !i.isApp() && d.getAttribute("data-platform") === mine;
     });
     // this device's steps first
-    $(dlg).find('.installSteps[data-platform="' + mine + '"]').insertAfter("#installNow");
+    var steps = dlg.querySelector('.installSteps[data-platform="' + mine + '"]');
+    var now = document.getElementById("installNow");
+    if (steps && now) now.after(steps);
     i.render();
     if (!dlg.open) dlg.showModal();
   },
@@ -48,13 +50,17 @@ firetable.install = {
   render: function () {
     var i = firetable.install;
     var app = i.isApp();
-    $("#installIntro").prop("hidden", app);
-    $("#installDone").prop("hidden", !app);
-    $("#installNow").prop("hidden", app || !i.prompt);
-    $("#getAppCard").prop("hidden", app);
-    $("#nav-acctApp").prop("hidden", app); // the account menu offers it too
+    var hide = function (id, hidden) {
+      var el = document.getElementById(id);
+      if (el) el.hidden = hidden;
+    };
+    hide("installIntro", app);
+    hide("installDone", !app);
+    hide("installNow", app || !i.prompt);
+    hide("getAppCard", app);
+    hide("nav-acctApp", app); // the account menu offers it too
     // the login screen suggests it on phones (or wherever the browser can install it)
-    $("#welcomeGetApp").prop("hidden", app || !(i.isPhone() || i.prompt));
+    hide("welcomeGetApp", app || !(i.isPhone() || i.prompt));
   },
 
   init: function () {
@@ -72,11 +78,13 @@ firetable.install = {
       var mq = window.matchMedia("(display-mode: standalone)");
       if (mq.addEventListener) mq.addEventListener("change", i.render);
     }
-    $(document).on("click", ".showInstallGuide", function (e) {
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest(".showInstallGuide")) return;
       e.preventDefault();
       i.open();
     });
-    $("#installNow").on("click", function () {
+    var installNow = document.getElementById("installNow");
+    if (installNow) installNow.addEventListener("click", function () {
       var p = i.prompt;
       if (!p) return;
       i.prompt = null;

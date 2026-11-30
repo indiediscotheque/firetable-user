@@ -2147,7 +2147,7 @@ firetable.discover = (function () {
     firetable.ptimeout = null;
     clearInterval(firetable.movePvBar);
     firetable.movePvBar = null;
-    $("#pvbar" + firetable.preview).css("background-image", "none").removeClass("previewing");
+    firetable.ui.unmarkPreviewRow(firetable.preview);
     firetable.preview = false;
   }
 
@@ -2436,7 +2436,7 @@ firetable.discover = (function () {
       var p = document.getElementById(id);
       try { if (p && p.matches(":popover-open")) p.hidePopover(); } catch (e) { /* none */ }
     });
-    if (firetable.stealSourceBtn && firetable.stealSourceBtn.is("#grab")) $("#stealContain").hide();
+    if (firetable.stealPicker.pointsAt("grab")) firetable.stealPicker.close();
     STAGE_BUTTONS.forEach(function (b) {
       var h = host(b);
       h.appendChild(document.getElementById(b[0]));
@@ -3119,7 +3119,7 @@ firetable.discover = (function () {
     F.idle = setTimeout(function () {
       if (!F.open) return;
       var a = document.activeElement;
-      var busy = document.querySelector("dialog[open], #dMenu:not([hidden])") || $("#stealContain").is(":visible") || (a && el.contains(a) && a.matches("input[type=range]"));
+      var busy = document.querySelector("dialog[open], #dMenu:not([hidden])") || firetable.stealPicker.isOpen() || (a && el.contains(a) && a.matches("input[type=range]"));
       try { busy = busy || document.querySelector(".ft-popover:popover-open"); } catch (e) { /* no popovers */ }
       if (busy) return wake();
       el.classList.add("is-idle");
@@ -3785,7 +3785,7 @@ firetable.discover = (function () {
     if (!canRetag(t)) return;
     var type = Number(t.type || 1), cid = String(t.cid);
     var before = (t.a ? t.a + " - " : "") + (t.t || "");
-    $(".pvbar.editing").removeClass("editing");
+    document.querySelectorAll(".pvbar.editing").forEach(function (row) { row.classList.remove("editing"); });
     firetable.editingPvbar = null;
     firetable.tagEditNowPlaying = null;
     firetable.ui.openTagEditor(anchor, before, "bottom");
@@ -3835,7 +3835,7 @@ firetable.discover = (function () {
 
   function save(t, btn) {
     if (!D.signedIn) return saveToCrate(t);
-    firetable.actions.openStealPicker($(btn), { cid: t.cid, type: Number(t.type || 1), title: (t.a ? t.a + " - " : "") + t.t, img: t.img || artOf(t), url: t.url || "", djid: t.djid || "", from: "discover" }, "left");
+    firetable.actions.openStealPicker(btn, { cid: t.cid, type: Number(t.type || 1), title: (t.a ? t.a + " - " : "") + t.t, img: t.img || artOf(t), url: t.url || "", djid: t.djid || "", from: "discover" }, "left");
   }
 
   /**
@@ -4252,7 +4252,7 @@ firetable.discover = (function () {
         var inText = /^(input|textarea|select)$/i.test(e.target.tagName || "") || e.target.isContentEditable;
         var plainKey = !e.ctrlKey && !e.metaKey && !e.altKey;
         // the full-screen player: F opens and closes it, V turns the screen on or off, Escape leaves
-        if (F.open && e.key === "Escape" && !menuWasOpen && !document.querySelector("dialog[open]") && !$("#stealContain").is(":visible") &&
+        if (F.open && e.key === "Escape" && !menuWasOpen && !document.querySelector("dialog[open]") && !firetable.stealPicker.isOpen() &&
           !(e.target.closest && e.target.closest("#actualChat"))) {
           var pop = null;
           try { pop = document.querySelector(".ft-popover:popover-open"); } catch (x) { /* no popovers */ }

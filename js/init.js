@@ -37,7 +37,8 @@ firetable.init = function () {
   firetable.started = true;
 
   // ── Room Branding ──
-  $("#welcomeName").text(ftconfigs.roomName);
+  var welcomeName = document.getElementById("welcomeName");
+  if (welcomeName) welcomeName.textContent = ftconfigs.roomName;
 
   // Avatars (helpers.js avatarURL): the room's style is a supermod's choice
   // (roomSettings/avatarStyle, Mod tools, applied in ui.js), else config.js
@@ -63,7 +64,8 @@ firetable.init = function () {
     { cls: "lastfm",     url: ftconfigs.lastfmURL }
   ];
   socialLinks.forEach(function (link) {
-    if (link.url) $(".sociallogo." + link.cls).attr("href", link.url);
+    if (!link.url) return;
+    document.querySelectorAll(".sociallogo." + link.cls).forEach(function (a) { a.setAttribute("href", link.url); });
   });
 
   // Social popover: position anchored to trigger, swap icon on toggle
@@ -83,7 +85,8 @@ firetable.init = function () {
   }
 
   if (ftconfigs.logoImage) {
-    $("#roomlogo").css("background-image", "url(" + ftconfigs.logoImage + ")");
+    var roomLogo = document.getElementById("roomlogo");
+    if (roomLogo) roomLogo.style.backgroundImage = "url(" + ftconfigs.logoImage + ")";
   }
   // The page's own title stands when it already names the room (index.html,
   // and each library page under /music/); otherwise the room's name.
@@ -92,26 +95,21 @@ firetable.init = function () {
   if (ftconfigs.roomInfoUrl.length) {
     document.querySelectorAll("#roomInfo, #nav-acctAbout").forEach(function (a) { a.setAttribute("href", ftconfigs.roomInfoUrl); });
   }
-  $("#version").text("You're running firetable v" + firetable.version + ".");
+  var version = document.getElementById("version");
+  if (version) version.textContent = "You're running firetable v" + firetable.version + ".";
 
   // ── Utilities Setup ──
   firetable.utilities.getEmojiMap();
   firetable.parser = new DOMParser();
 
-  // ── Window Resize Handler (debounced) ──
-  $(window).resize(firetable.utilities.debounce(function () {
-    $("#thehistory").css('top', $('#stage').outerHeight() + $('#topbar').outerHeight());
-    // (the SoundCloud cover's canvas follows the screen's size itself, glitch.js;
-    // the YouTube player is sized in CSS, taller than the frame, to crop its chrome)
-  }, 500));
+  // (Nothing here follows the window's size: the SoundCloud cover's canvas
+  // follows the screen's size itself, glitch.js, and the YouTube player is
+  // sized in CSS, taller than the frame, to crop its chrome.)
 
   firetable.utilities.scrollToBottom();
 
   // ── SoundCloud Widget: made the first time something plays from
   // SoundCloud (firetable.media.scLoad in player.js), not on every visit ──
-
-  // ── DOM Templates ──
-  $playlistItemTemplate = $('#mainqueue .pvbar').remove();
 
   // ── Firebase Init ──
   ftapi.init(ftconfigs.firebase);
@@ -135,22 +133,24 @@ firetable.init = function () {
   /** Firebase reconnected after a network drop */
   ftapi.events.on("authReconnected", function () {
     firetable.debug && console.log('reconnected');
-    $('body').removeClass('disconnected');
-    $('#newchat').prop('disabled', false).focus();
+    document.body.classList.remove('disconnected');
+    var newchat = document.getElementById('newchat');
+    if (newchat) { newchat.disabled = false; newchat.focus(); }
   });
 
   /** Firebase connection lost */
   ftapi.events.on("authDisconnected", function () {
     firetable.debug && console.log('disconnected');
-    $('body').addClass('disconnected');
-    $('#newchat').prop('disabled', true).blur();
+    document.body.classList.add('disconnected');
+    var newchat = document.getElementById('newchat');
+    if (newchat) { newchat.disabled = true; newchat.blur(); }
   });
 
   /** Current user was banned */
   ftapi.events.on("userBanned", function () {
     firetable.debug && console.log("ban detected.");
     if (document.getElementById("notice") == null) {
-      $('.notice').attr('id', 'notice');
+      document.querySelectorAll('.notice').forEach(function (n) { n.id = 'notice'; });
     }
   });
 

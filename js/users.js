@@ -318,7 +318,7 @@ firetable.actions.loggedIn = function (user) {
 
       // Initialize both pickers after handlers are attached (the stage's "You DJ from ▾" has its own: js/dj-switch.js).
       $("#djlistpicker").val(safeSelected);
-      $("#listpicker").val(viewSelected).trigger("change");
+      firetable.ui.pickList(viewSelected);
     });
   }); });
 

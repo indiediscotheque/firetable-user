@@ -139,7 +139,7 @@ function renderHistoryItem(data, $template, containerSel, older) {
 
   // Add-to-playlist button (shows playlist picker dropdown)
   $histItem.find('.histeal').attr('id', "apv" + data.type + data.cid).on('click', function () {
-    var $btn = $(this);
+    var btn = this;
     var btnCid = $(this).closest('.pvbar').attr('data-cid');
     var btnType = parseInt($(this).closest('.pvbar').attr('data-type'), 10);
     var btnImg = $(this).closest('.pvbar').attr('data-img') || '';
@@ -150,7 +150,7 @@ function renderHistoryItem(data, $template, containerSel, older) {
       ? $trackArtist.text().trim() + ' - ' + $trackTitle.text().trim()
       : $histlink.text();
 
-    firetable.actions.openStealPicker($btn, { cid: btnCid, type: btnType, title: btnTitle, img: btnImg, url: data.url || '', djid: data.djid || '' });
+    firetable.actions.openStealPicker(btn, { cid: btnCid, type: btnType, title: btnTitle, img: btnImg, url: data.url || '', djid: data.djid || '' });
   });
 
   // Album art
