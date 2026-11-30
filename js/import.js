@@ -19,8 +19,10 @@
  *
  * A Spotify playlist (1.21, #im-spPane): its link; the bot reads the
  * playlist (importJobs/<uid>/<job> with spotify: <id>), writes its songs,
- * name and owner into the job, and then it goes as for a list of songs. The
- * Spotify tab shows only while the bot says its Spotify keys work
+ * name and owner into the job, and then it goes as for a list of songs.
+ * Spotify shares a playlist's first 100 songs (its embed page; its Web API
+ * no longer gives them at all), and the list says so when it reaches that.
+ * The Spotify tab shows only while the bot says it can read Spotify
  * (discover/caps/spotify).
  *
  * Also: firetable.importer.parseLink / peek for "That's a playlist: … Import it"
@@ -305,7 +307,8 @@ firetable.importer = (function () {
 
   // ─── A list of songs (1.20) ───────────────────────────────────────────────
 
-  var MAX_LIST = 500;
+  // SPOTIFY_MAX: the songs Spotify shares of a playlist (the bot's lib/spotify.js MAX_TRACKS), and what a list that long says
+  var MAX_LIST = 500, SPOTIFY_MAX = 100, SPOTIFY_REST = "Spotify shares only the first 100; for the rest, export a CSV and use A list of songs";
   var SEPARATORS = [" - ", " \u2013 ", " \u2014 ", " -- "];
   var clip = function (v) { return String(v || "").trim().slice(0, 300); };
   var clock = function (secs) {
@@ -513,8 +516,9 @@ firetable.importer = (function () {
       el("im-name").textContent = S.meta.name;
       el("importTitle").textContent = "Import \u201c" + S.meta.name + "\u201d";
     }
-    el("im-meta").textContent = [plural(S.list.length, "song"), val.by ? "by " + val.by : "", "Spotify",
-      Number(val.skipped) ? plural(Number(val.skipped), "local file or episode", "local files or episodes") + " left out" : ""].filter(Boolean).join(" \u00b7 ");
+    // what was left out, and Spotify's limit (the rest come with a CSV export)
+    var notes = [Number(val.skipped) ? plural(Number(val.skipped), "local file or episode", "local files or episodes") + " left out" : "", S.list.length >= SPOTIFY_MAX ? SPOTIFY_REST : ""];
+    el("im-meta").textContent = [plural(S.list.length, "song"), val.by ? "by " + val.by : "", "Spotify"].concat(notes).filter(Boolean).join(" \u00b7 ");
   };
 
   /** Step 2 for a Spotify playlist: the bot reads it, then finds each song. */
