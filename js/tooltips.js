@@ -11,7 +11,8 @@
  *   shows)
  * - A playlist row's full "Artist - Title" when its name is cut short
  *
- * A person's card (the user tip) is js/user-tip.js; firetable.ui.tooltip.user
+ * A person's card (the user tip) is js/user-tip.js, loaded the first time a
+ * face is pressed; the faces' clicks are here, and firetable.ui.tooltip.user
  * and refreshUserTip hand over to it.
  *
  * Depends on: state.js (firetable), firetable.js (ftapi), Floating UI
@@ -151,6 +152,39 @@ firetable.ui.tooltip = (function () {
     }, '.listwords', hide);
   }
 
+  /** Listen on `root` for clicks on `sel` inside it: the person's id comes from `uidOf`. */
+  function opener(root, sel, uidOf) {
+    if (!root) return;
+    root.addEventListener('click', function (e) {
+      var el = e.target.closest(sel);
+      if (!el || !root.contains(el)) return;
+      var uid = uidOf(el);
+      if (uid) firetable.userTip.open(el, uid);
+    });
+  }
+
+  /** The faces that open a person's card (js/user-tip.js): the people list, the waitlist, the decks. */
+  function bindCardOpeners() {
+    var attrOf = function (rowSel, attr) { return function (el) { var row = el.closest(rowSel); return row && row.getAttribute(attr); }; };
+    opener(byId('allUsersWrap'), '.prson .ft-avatar', attrOf('.prson', 'data-userid'));
+    var waitlist = byId('usersWaitlist');
+    opener(waitlist, '.waitlist-item[data-userid] .ft-avatar', attrOf('.waitlist-item', 'data-userid'));
+    if (waitlist) {
+      waitlist.addEventListener('keydown', function (e) {
+        var face = e.target.closest('.waitlist-item[data-userid] .ft-avatar[role="button"]');
+        if (!face || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        face.click();
+      });
+    }
+    opener(document, '#deck .ondeck-slot:not(.empty), #ondeck .ondeck-slot:not(.empty)', function (el) { return el.getAttribute('data-djid'); });
+    // their DJ page opens in Discover; the card's job is done
+    document.addEventListener('click', function (e) {
+      var tip = byId('ft-user-tip');
+      if (e.target.closest && e.target.closest('.utt-djpage') && tip && tip.matches(':popover-open')) tip.hidePopover();
+    });
+  }
+
   function bind() {
     tipEl = byId('ft-tooltip');
     bindChatTimes();
@@ -162,8 +196,7 @@ firetable.ui.tooltip = (function () {
       var text = this.getAttribute('aria-label');
       if (text) show(this, text);
     }, '.dj-avatar-tip', hide);
-    // a person's card (js/user-tip.js)
-    if (firetable.userTip) firetable.userTip.bind();
+    bindCardOpeners();
   }
 
   return {

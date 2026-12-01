@@ -69,6 +69,10 @@
 	<meta name="plindex-js" content="js/playlist-index.js?v=01.12.08" />
 	<!-- the card case and a card's larger view, the first time either opens (js/lazy.js) -->
 	<meta name="cardcase-js" content="js/card-case.js?v=01.12.08" />
+	<!-- a person's card, the first time a face is pressed (js/lazy.js) -->
+	<meta name="usertip-js" content="js/user-tip.js?v=01.12.08" />
+	<!-- a swap suggestion's card and Swap all, the first time either is used (js/track-swaps.js) -->
+	<meta name="swapcard-js" content="js/swap-card.js?v=01.12.08" />
 	<!-- your account's menu and dialog (Profile, Account, Settings), once you're signed in (js/lazy.js) -->
 	<meta name="account-js" content="js/account.js?v=01.12.08" />
 	<!-- the mods' tools (the stage's mod menu, flagging), once you're a mod (js/lazy.js) -->
@@ -499,7 +503,7 @@
 							<i class="material-symbols-outlined" aria-hidden="true">delete</i>
 						</button>
 						<span id="tip-plDeleteLauncher" role="tooltip" class="ft-tip" style="position-anchor: --tip-plDeleteLauncher">Delete playlist</span>
-						<!-- Everything about the playlist, in one menu (js/playlist.js): the buttons above stay for it to use -->
+						<!-- Everything about the playlist, in one menu (js/list-tools.js): the buttons above stay for it to use -->
 						<button type="button" class="butt graybutt iconbutt" id="cr-listBtn" aria-label="Playlist options" aria-haspopup="menu" aria-expanded="false" popovertarget="cr-listMenu" style="anchor-name: --tip-cr-listBtn" aria-describedby="tip-cr-listBtn">
 							<i class="material-symbols-outlined" aria-hidden="true">more_vert</i>
 						</button>
@@ -895,7 +899,7 @@
 	</dialog>
 
 	<!-- All Playlists: a row's ⋮ menu -->
-	<!-- The playlist's ⋮ menu (#cr-listBtn, js/playlist.js) -->
+	<!-- The playlist's ⋮ menu (#cr-listBtn, js/list-tools.js) -->
 	<div id="cr-listMenu" popover="auto" class="ft-popover">
 		<div id="cr-listMenuArrow" class="ft-arrow"></div>
 		<div class="ft-popover-box ft-menu" role="menu" aria-label="Playlist options">
@@ -1552,7 +1556,7 @@
 
 	<div id="trackMenuPopover" popover="auto" class="ft-popover">
 		<div id="trackMenuArrow" class="ft-arrow"></div>
-		<div class="ft-popover-box ft-menu" role="menu" aria-label="Track options"><!-- items: firetable.songMenu (js/playlist.js) --></div>
+		<div class="ft-popover-box ft-menu" role="menu" aria-label="Track options"><!-- items: firetable.songMenu (js/queue-actions.js) --></div>
 	</div>
 
 	<!-- Narrow Recent rows (mods): the actions that don't fit -->
@@ -1698,6 +1702,13 @@
 	<script type="text/javascript" src="js/push.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/search.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/playlist.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/queue-rows.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/queue-actions.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/queue-select.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/queue-filter.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/list-tools.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/tag-editor.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/track-swaps.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/soundcloud-api.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/broken-check.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/playlists.js?v=01.12.08"></script>
@@ -1719,7 +1730,6 @@
 	<script type="text/javascript" src="js/nav-state.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/settings.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/tooltips.js?v=01.12.08"></script>
-	<script type="text/javascript" src="js/user-tip.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/steal-picker.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/discover-queue.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/discover-shuffle.js?v=01.12.08"></script>

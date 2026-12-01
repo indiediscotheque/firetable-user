@@ -25,10 +25,6 @@
   "js/init.js": {
     "longFunctions": 1
   },
-  "js/playlist.js": {
-    "lines": 1718,
-    "longFunctions": 1
-  },
   "js/room.js": {
     "longFunctions": 2
   },

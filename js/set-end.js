@@ -78,9 +78,9 @@ firetable.setEnd = (function () {
     else menu.querySelector(".ft-menu").insertAdjacentHTML("beforeend", html);
     return menu.querySelector('[data-act="busstop"]');
   }
-  /** The row the menu is open on (js/playlist.js sets firetable.trackMenuRow first), and its track. */
+  /** The row the menu is open on (js/queue-actions.js sets firetable.trackMenuRow first: the row, an Element), and its track. */
   function row() {
-    var el = firetable.trackMenuRow && firetable.trackMenuRow[0];
+    var el = firetable.trackMenuRow;
     var key = el && el.getAttribute("data-key");
     return { key: key, track: key && firetable.queue ? firetable.queue[key] : null };
   }
