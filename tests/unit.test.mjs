@@ -2023,3 +2023,67 @@ test("nav state: the view and side panel on the grid, one tab on in each set (an
   assert.equal(r.side, "sp-people=true");
   assert.equal(r.off, true);
 });
+
+test("a playlist row (queue-rows.js): Title · Artist, its place, tags, length and actions, every value escaped", async () => {
+  const r = await run(() => {
+    const box = document.createElement("div");
+    box.innerHTML = firetable.ui.queueRowHTML("k1", { type: 1, cid: "abc<\"x", name: "Röyksopp - Running <b>(Remix)</b>", duration: "3:05", flagged: { code: 9, date: 0 } }, false, 1);
+    const row = box.firstChild;
+    return {
+      key: row.getAttribute("data-key") + "|" + row.getAttribute("data-cid") + "|" + row.getAttribute("data-tags") + "|" + row.getAttribute("data-broken") + "|" + row.getAttribute("data-track-seconds"),
+      shown: row.querySelector(".q-title").textContent + " · " + row.querySelector(".q-artist").textContent,
+      tags: [...row.querySelectorAll(".q-tag")].map((t) => t.textContent).join(","),
+      len: row.querySelector(".trackDuration").textContent,
+      flag: row.querySelector("button.track-warning").textContent.trim(),
+      acts: [...row.querySelectorAll(".row-icon")].map((b) => b.classList[2]).join(","),
+      bold: row.querySelectorAll("b").length
+    };
+  });
+  assert.equal(r.key, 'k1|abc<"x|Röyksopp - Running <b>(Remix)</b>|1|185');
+  assert.equal(r.shown, "Running <b>(Remix)</b> · Röyksopp");
+  assert.equal(r.tags, "Next,Low audio,Remix");
+  assert.equal(r.len, "3:05");
+  assert.equal(r.flag, "disc_full");
+  assert.equal(r.acts, "deletesong,histeal,tracklink-btn,bottomsongs,closeeditor,bumpsongs,row-more", "no ⇄ without a swap");
+  assert.equal(r.bold, 0, "a name is text, never markup");
+});
+
+test("the playlist filter (queue-filter.js): words, Remixes, Duplicates; blocks with nothing shown hide, and nothing matching says so", async () => {
+  const r = await run(() => {
+    const keep = document.getElementById("mainqueue");
+    const list = keep || document.createElement("div");
+    const was = list.innerHTML, wasId = list.id;
+    list.id = "mainqueue";
+    if (!keep) document.body.appendChild(list);
+    const row = (k, cid, name) => firetable.ui.queueRowHTML(k, { type: 1, cid, name }, false);
+    list.innerHTML = firetable.ui.queueBlockHTML(row("a", "1", "Amy - One") + row("b", "2", "Zed - Two (Remix)"), 2) +
+      firetable.ui.queueBlockHTML(row("c", "1", "Amy - One"), 1);
+    const shown = () => [...list.querySelectorAll(".pvbar:not(.ft-filtered)")].map((p) => p.getAttribute("data-key")).join("");
+    const box = (id, on) => { let b = document.getElementById(id); if (!b) { b = document.createElement("input"); b.type = "checkbox"; b.id = id; b.dataset.made = "1"; document.body.appendChild(b); } b.checked = on; };
+    const out = {};
+    firetable.actions.filterQueue("amy");
+    out.words = shown() + ":" + list.querySelectorAll(".pvchunk.ft-filtered").length;
+    box("queueFilterRemixOnly", true);
+    firetable.actions.filterQueue("");
+    out.remix = shown() + ":" + list.querySelectorAll(".pvchunk.ft-filtered").length + ":" + list.querySelector(".pvchunk").style.getPropertyValue("--rows");
+    box("queueFilterRemixOnly", false);
+    box("cr-dupesOnly", true);
+    firetable.actions.filterQueue("");
+    out.dupes = shown();
+    firetable.actions.filterQueue("nothing like it");
+    out.none = list.classList.contains("overFiltered");
+    box("cr-dupesOnly", false);
+    firetable.actions.filterQueue("");
+    out.all = shown() + ":" + list.classList.contains("overFiltered");
+    document.querySelectorAll("input[data-made]").forEach((b) => b.remove());
+    list.innerHTML = was;
+    list.classList.remove("overFiltered");
+    if (keep) list.id = wasId; else list.remove();
+    return out;
+  });
+  assert.equal(r.words, "ac:0");
+  assert.equal(r.remix, "b:1:1", "the second block has no remix: hidden; the first holds one row");
+  assert.equal(r.dupes, "ac");
+  assert.equal(r.none, true);
+  assert.equal(r.all, "abc:false");
+});

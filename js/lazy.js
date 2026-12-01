@@ -414,3 +414,27 @@ firetable.ui.loadAccount = function () {
     });
   }
 })();
+
+/*
+ * A person's card (js/user-tip.js), the first time a face is pressed (in the
+ * people list, the waitlist, on the decks or the Turntable theme's floor).
+ * Until then firetable.userTip is this stand-in: there's no card open to keep
+ * up to date.
+ */
+firetable.ui.loadUserTip = function () {
+  return ftLazy.own("usertip-js", "js/user-tip.js").then(function () { firetable.userTip.bind(); });
+};
+firetable.userTip = (function () {
+  var stub = {
+    open: function (anchorEl, userid) {
+      return firetable.ui.loadUserTip().then(function () {
+        if (firetable.userTip !== stub) firetable.userTip.open(anchorEl, userid);
+      }, function () {
+        firetable.ui.toast("Couldn't load their card. Check your connection and try again.", "error");
+      });
+    },
+    refresh: function () {},
+    bind: function () {}
+  };
+  return stub;
+})();

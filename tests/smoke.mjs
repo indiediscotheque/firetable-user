@@ -504,6 +504,7 @@ try {
   }));
   check(ui.buttons === 2, "⇄ shows on the two broken tracks with a suggestion (not on a dismissed one)");
   check(/2 broken tracks have a working copy on YouTube Music/.test(ui.bar || "") && ui.all === "Swap all 2", "the bar over the list offers Swap all");
+  await page.evaluate(() => firetable.ui.loadSwapCard()); // loaded once the bar shows a suggestion (js/track-swaps.js): here, for sure
   const card = await page.evaluate(() => {
     document.querySelector('#mainqueue .pvbar[data-key="k1"] .swapsong').click();
     const pop = document.getElementById("swapPopover");
@@ -558,7 +559,7 @@ try {
   check(q.k5.name === "Release - Fresh Song", "Undo puts the old name back");
   await page.evaluate(async () => {
     await ftapi.queueRef.once("value").then((s) => ftapi.events.emit("playlistChanged", s.val(), "0"));
-    firetable.actions.swapTrackTags($('#mainqueue .pvbar[data-key="k5"]'));
+    firetable.actions.swapTrackTags(document.querySelector('#mainqueue .pvbar[data-key="k5"]'));
   });
   await sleep(800);
   q = await listNow();
@@ -684,9 +685,9 @@ try {
     // Show only: the two filters in a menu, counted on the button
     document.getElementById("cr-showOnly").click(); await wait(80);
     out.showOpen = document.getElementById("cr-showOnlyMenu").matches(":popover-open") && !!document.querySelector("#cr-showOnlyMenu #queueFilterRemixOnly");
-    $("#queueFilterBrokenOnly").prop("checked", true).trigger("change");
+    { const b = document.querySelector("#queueFilterBrokenOnly"); b.checked = true; b.dispatchEvent(new Event("change", { bubbles: true })); }
     out.badge = document.getElementById("cr-showOnlyCount").textContent + "/" + document.getElementById("cr-showOnly").getAttribute("aria-label");
-    $("#queueFilterBrokenOnly").prop("checked", false).trigger("change");
+    { const b = document.querySelector("#queueFilterBrokenOnly"); b.checked = false; b.dispatchEvent(new Event("change", { bubbles: true })); }
     out.badgeOff = document.getElementById("cr-showOnlyCount").hidden;
     document.getElementById("cr-showOnlyMenu").hidePopover();
     return out;
@@ -721,14 +722,14 @@ try {
     const pick = async (act) => { document.getElementById("cr-listBtn").click(); await wait(80); menu.querySelector('[data-act="' + act + '"]').click(); await wait(100); };
     out.items = [...menu.querySelectorAll("[data-act]")].map((b) => b.getAttribute("data-act")).join();
     // Show only: Duplicates leaves both copies of the song that's in twice
-    $("#cr-dupesOnly").prop("checked", true).trigger("change");
+    { const b = document.querySelector("#cr-dupesOnly"); b.checked = true; b.dispatchEvent(new Event("change", { bubbles: true })); }
     await wait(50);
     out.dupesShown = [...document.querySelectorAll("#mainqueue .pvbar:not(.ft-filtered)")].map((r) => r.getAttribute("data-cid")).join();
     out.badge = document.getElementById("cr-showOnlyCount").textContent;
-    $("#cr-dupesOnly").prop("checked", false).trigger("change");
+    { const b = document.querySelector("#cr-dupesOnly"); b.checked = false; b.dispatchEvent(new Event("change", { bubbles: true })); }
     out.allBack = document.querySelectorAll("#mainqueue .pvbar:not(.ft-filtered)").length;
     // Show only: Not played here yet asks the history, then leaves the song the room hasn't played
-    $("#cr-unplayedOnly").prop("checked", true).trigger("change");
+    { const b = document.querySelector("#cr-unplayedOnly"); b.checked = true; b.dispatchEvent(new Event("change", { bubbles: true })); }
     out.unplayedBarOn = !document.getElementById("cr-unplayedBar").hidden;
     await until(() => /hasn't played/.test(document.getElementById("cr-unplayedBarText").textContent));
     await wait(50);
@@ -2506,6 +2507,7 @@ try {
     firetable.nav.setSide("people");
     ftapi.events.emit("waitlistChanged", firetable.waitlistData);
     ftapi.events.emit("tableChanged", firetable.tableData);
+    await firetable.ui.loadUserTip(); // what a face's first press does (js/lazy.js): the card loads
     const tip = document.getElementById("ft-user-tip");
     const facts = () => [...tip.querySelectorAll(".utt-fact")].map((f) => f.children[0].textContent + "=" + f.children[1].textContent).filter((f) => !/^(Joined|Cards)=/.test(f)).join("|");
     const actions = () => [...tip.querySelectorAll(".utt-icon-btn")].filter((b) => getComputedStyle(b).display !== "none" && b.offsetParent).map((b) => b.dataset.action + ":" + (b.getAttribute("title") || b.dataset.ftTitle)).join("|");

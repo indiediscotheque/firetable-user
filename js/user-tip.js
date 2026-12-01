@@ -3,8 +3,10 @@
  * whether they're here, their cards and DJ page, and where they are on the
  * decks; with @ in chat, block, and the mods' deck actions.
  *
- * Opens from a face in the people list, the waitlist or the decks (and the
- * Turntable theme's floor, through firetable.ui.tooltip.user). The deck and
+ * Opens from a face in the people list, the waitlist or the decks (their
+ * clicks are js/tooltips.js's), and the Turntable theme's floor, through
+ * firetable.ui.tooltip.user. Loaded the first time a face is pressed
+ * (js/lazy.js; until then firetable.userTip is a stand-in there). The deck and
  * waitlist are redrawn whenever they change, which takes the card's anchor
  * away: an open card follows its person to wherever they show up now
  * (refresh, from js/people.js and js/stage-deck.js).
@@ -281,38 +283,6 @@ firetable.userTip = (function () {
     });
   }
 
-  /** Listen on `root` for clicks on `sel` inside it: the person's id comes from `uidOf`. */
-  function opener(root, sel, uidOf) {
-    if (!root) return;
-    root.addEventListener('click', function (e) {
-      var el = e.target.closest(sel);
-      if (!el || !root.contains(el)) return;
-      var uid = uidOf(el);
-      if (uid) open(el, uid);
-    });
-  }
-
-  /** The faces that open a card: the people list, the waitlist, the decks. */
-  function bindOpeners() {
-    var attrOf = function (rowSel, attr) { return function (el) { var row = el.closest(rowSel); return row && row.getAttribute(attr); }; };
-    opener(byId('allUsersWrap'), '.prson .ft-avatar', attrOf('.prson', 'data-userid'));
-    var waitlist = byId('usersWaitlist');
-    opener(waitlist, '.waitlist-item[data-userid] .ft-avatar', attrOf('.waitlist-item', 'data-userid'));
-    if (waitlist) {
-      waitlist.addEventListener('keydown', function (e) {
-        var face = e.target.closest('.waitlist-item[data-userid] .ft-avatar[role="button"]');
-        if (!face || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault();
-        face.click();
-      });
-    }
-    opener(document, '#deck .ondeck-slot:not(.empty), #ondeck .ondeck-slot:not(.empty)', function (el) { return el.getAttribute('data-djid'); });
-    // their DJ page opens in Discover; the card's job is done
-    document.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('.utt-djpage') && tipEl.matches(':popover-open')) tipEl.hidePopover();
-    });
-  }
-
   return {
     /** Bind the card once (firetable.ui.tooltip.bind). */
     bind: function () {
@@ -321,7 +291,6 @@ firetable.userTip = (function () {
       if (bound || !tipEl || !tipTooltipEl) return;
       bound = true;
       bindCard();
-      bindOpeners();
     },
     open: open,
     refresh: refresh
