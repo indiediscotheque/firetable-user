@@ -126,303 +126,340 @@ firetable.utilities.rankYouTubeResults = function (items, format, query) {
 /** The small mark a search result gets: what kind of upload it is ("" for none). */
 var YT_KIND_LABELS = { audio: "YouTube Music", video: "Official video", artist: "Artist video" };
 
-// ─── Track Search Setup ──────────────────────────────────────────────────────
+// ─── Find tracks (#qsearch) and Import (#plMachine) ─────────────────────────
 
-/**
- * Bind the track search (#qsearch) and import search (#plMachine) keyup handlers.
- * Called once from firetable.ui.init().
- */
-firetable.ui.setupSearchEvents = function () {
-  var $searchItemTemplate = $('#searchResults .pvbar').remove();
+(function () {
+  /** A results row: a copy of the template taken out of #searchResults at setup. */
+  var template = null;
+  var byId = function (id) { return document.getElementById(id); };
 
-  // Status line in a results box (text only, so messages can't inject HTML).
-  var showStatus = function (sel, msg) {
-    $(sel).empty().append($('<p class="searchStatus"></p>').text(msg));
+  /** Replace what a results box shows with one line of text (text only, so messages can't inject HTML). */
+  var showStatus = function (box, msg) {
+    if (typeof box === "string") box = document.querySelector(box);
+    if (!box) return null;
+    var p = document.createElement("p");
+    p.className = "searchStatus";
+    p.textContent = msg;
+    box.replaceChildren(p);
+    return box;
   };
 
-  // ── Shared helper: bind addtolist + queuetrack buttons on a search result row ──
-  var bindSearchResultButtons = function ($srli, mediaCid, mediaType, extra) {
+  /** A row's + (to the list on screen, at the top) and its add-to-another-playlist button. */
+  var bindSearchResultButtons = function (row, mediaCid, mediaType, extra) {
     extra = extra || {};
-    $srli.attr('data-type', mediaType);
+    row.setAttribute("data-type", mediaType);
     firetable.ui.markSaved();
-    $srli.find('.addtolist').on('click', function () {
-      var listid = $("#listpicker").val();
-      var title = $srli.find('.listwords').text();
+    var title = function () { return row.querySelector(".listwords").textContent; };
+    row.querySelector(".addtolist").addEventListener("click", function () {
+      var listid = firetable.ui.shownList();
       var refusal = firetable.utilities.formatRefusal(listid, mediaType);
       if (refusal) { firetable.ui.toast(refusal, "error"); return; }
-      ftapi.actions.addTrackToTop(ftapi.lookup.listRef(listid), { type: mediaType, name: title, cid: mediaCid, img: extra.img, url: extra.url },
+      ftapi.actions.addTrackToTop(ftapi.lookup.listRef(listid), { type: mediaType, name: title(), cid: mediaCid, img: extra.img, url: extra.url },
         firetable.preview, function (changePV) { if (changePV) firetable.preview = changePV; });
-      var $fb = $srli.find('.search-feedback');
-      $fb.text('added').addClass('visible');
-      setTimeout(function () { $fb.removeClass('visible'); }, 2000);
+      var fb = row.querySelector(".search-feedback");
+      fb.textContent = "added";
+      fb.classList.add("visible");
+      setTimeout(function () { fb.classList.remove("visible"); }, 2000);
     });
-
-    $srli.find('.queuetrack').on('click', function () {
-      var title = $srli.find('.listwords').text();
-      firetable.actions.openStealPicker(this, { cid: mediaCid, type: mediaType, title: title, img: extra.img, url: extra.url });
+    row.querySelector(".queuetrack").addEventListener("click", function () {
+      firetable.actions.openStealPicker(this, { cid: mediaCid, type: mediaType, title: title(), img: extra.img, url: extra.url });
     });
   };
 
-  // ── Track Search (Enter in #qsearch) ──
-  $("#qsearch").on("keyup", function (e) {
-    if (e.which !== 13) return;
-    var txt = String($("#qsearch").val() || "").trim();
+  /**
+   * One song in Find tracks' results: its cover, preview, name, what kind of
+   * upload it is, a link to it, and its buttons.
+   * @param {{key:string, cid:string, type:number, title:string, art:string, kind?:string, href:string, site:string, extra?:Object}} r
+   */
+  var addResult = function (r) {
+    var row = template.cloneNode(true);
+    row.id = "pvbar" + r.key;
+    row.setAttribute("data-key", r.key);
+    row.setAttribute("data-cid", r.cid);
+    if (r.art) row.querySelector(".q-art").style.backgroundImage = "url(" + r.art + ")";
+    var pv = row.querySelector(".previewicon");
+    pv.id = "pv" + r.key;
+    pv.addEventListener("click", function () { firetable.actions.pview(row.getAttribute("data-key"), true, r.type); });
+    // strip() decodes entities and drops tags (YouTube returns titles
+    // HTML-escaped); textContent keeps the result from being parsed as HTML.
+    var words = row.querySelector(".listwords");
+    words.textContent = firetable.ui.strip(r.title);
+    if (r.kind) row.setAttribute("data-kind", r.kind);
+    if (YT_KIND_LABELS[r.kind]) {
+      var label = document.createElement("span");
+      label.className = "search-kind";
+      label.textContent = YT_KIND_LABELS[r.kind];
+      words.after(label);
+    }
+    var link = document.createElement("a");
+    link.className = "material-symbols-outlined row-icon tracklink-btn";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.title = "Open on " + r.site;
+    link.setAttribute("aria-label", "Open on " + r.site);
+    link.textContent = "open_in_new";
+    if (r.href) link.setAttribute("href", r.href);
+    row.querySelector(".pvbarWrap").appendChild(link);
+    bindSearchResultButtons(row, r.cid, r.type, r.extra);
+    byId("searchResults").appendChild(row);
+  };
+
+  /** YouTube's songs for what was typed (or the one a youtube.com/watch link names). */
+  var searchYouTubeTracks = function (txt) {
+    var thecid = txt.match(/youtube.com\/watch/) ? getQueryStringValue(txt, "v") : "";
+    var directLink = !!thecid;
+    var show = function (response) {
+      firetable.debug && console.log('queue search:', response);
+      byId("searchResults").replaceChildren();
+      firetable.utilities.cancelSearchPreview();
+      if (response.error) return showStatus("#searchResults", response.error);
+      // the artists' official videos first (audio tracks first for a list
+      // kept to YouTube Music), each marked with what it is
+      var ranked = firetable.utilities.rankYouTubeResults(response.items || [],
+        firetable.utilities.listFormat(firetable.ui.shownList() || "0"), directLink ? "" : txt);
+      ranked.forEach(function (r) {
+        var item = r.item;
+        var cid = item.kind === "youtube#searchResult" ? item.id.videoId : item.id;
+        addResult({
+          key: "ytcid" + cid, cid: cid, type: MEDIA_YOUTUBE, kind: r.kind, site: "YouTube",
+          title: firetable.utilities.youtubeTrackName(item.snippet.title, item.snippet.channelTitle, item.snippet.description),
+          art: "https://img.youtube.com/vi/" + cid + "/mqdefault.jpg", href: "https://www.youtube.com/watch?v=" + cid
+        });
+      });
+    };
+    if (directLink) {
+      firetable.debug && console.log("direct yt link found");
+      ytAPI('videos', { id: thecid, part: 'snippet', maxResults: 1 }, show);
+    } else {
+      showStatus("#searchResults", "Searching…");
+      ytAPI('search', { q: txt, type: 'video', part: 'snippet', maxResults: SEARCH_MAX_RESULTS }, show);
+    }
+  };
+
+  /** SoundCloud's songs for what was typed (or the one a SoundCloud link names). */
+  var searchSoundCloudTracks = function (q) {
+    var show = function (tracks) {
+      firetable.debug && console.log('sc tracks:', tracks);
+      byId("searchResults").replaceChildren();
+      firetable.utilities.cancelSearchPreview();
+      if (!tracks.length) return showStatus("#searchResults", "No playable SoundCloud tracks found.");
+      tracks.forEach(function (item) {
+        var parsed = firetable.utilities.parseArtistTitle(item.title, (item.user && item.user.username) || "");
+        var page = item.permalink_url || "";
+        addResult({
+          key: "sccid" + item.id, cid: item.id, type: MEDIA_SOUNDCLOUD, site: "SoundCloud",
+          title: parsed.artist + " - " + parsed.title, art: item.artwork_url || "",
+          href: /^https:\/\/(?:[a-z0-9-]+\.)?soundcloud\.com\//i.test(page) ? page : "",
+          extra: firetable.utilities.soundCloudExtras(item)
+        });
+      });
+    };
+    var fail = function (err) {
+      firetable.utilities.cancelSearchPreview();
+      showStatus("#searchResults", err.message || "SoundCloud search failed.");
+    };
+    showStatus("#searchResults", "Searching…");
+    if (!firetable.utilities.isSCLink(q)) return firetable.actions.scSearch('tracks', q).then(show, fail);
+    firetable.debug && console.log("sc direct link found");
+    firetable.actions.resolveSCLink(q).then(function (item) {
+      if (item && item.kind === "track") return show([item]);
+      if (item && item.kind === "playlist") return firetable.ui.offerImport('#searchResults', { type: MEDIA_SOUNDCLOUD, url: q });
+      showStatus("#searchResults", "That SoundCloud link isn't a track.");
+    }, fail);
+  };
+
+  /**
+   * Find tracks: what was typed, from the source chosen (a SoundCloud link
+   * from SoundCloud); a playlist's link offers to import it instead.
+   * @param {string} text
+   */
+  firetable.actions.searchTracks = function (text) {
+    var txt = String(text || "").trim();
     if (!txt) return;
     var plLink = firetable.importer.parseLink(txt);
     if (plLink) { firetable.utilities.cancelSearchPreview(); return firetable.ui.offerImport('#searchResults', plLink); }
     var source = firetable.utilities.isSCLink(txt) ? MEDIA_SOUNDCLOUD : firetable.searchSelectsChoice;
+    if (source === MEDIA_YOUTUBE) searchYouTubeTracks(txt);
+    else if (source === MEDIA_SOUNDCLOUD) searchSoundCloudTracks(txt);
+  };
 
-    if (source === MEDIA_YOUTUBE) {
-      // ── YouTube Track Search ──
-      var showYTResults = function (response) {
-        firetable.debug && console.log('queue search:', response);
-        $('#searchResults').html("");
-        firetable.utilities.cancelSearchPreview();
-        if (response.error) return showStatus('#searchResults', response.error);
+  /** Search Find tracks' YouTube or SoundCloud (a list kept to one source switches it: firetable.ui.matchSearchSource). */
+  var pickSearchSource = function (type) {
+    [["ytsearchSelect", MEDIA_YOUTUBE], ["scsearchSelect", MEDIA_SOUNDCLOUD]].forEach(function (b) {
+      var btn = byId(b[0]);
+      if (!btn) return;
+      btn.classList.toggle("on", b[1] === type);
+      btn.setAttribute("aria-selected", String(b[1] === type));
+    });
+    firetable.searchSelectsChoice = type;
+  };
 
-        // the artists' official videos first (audio tracks first for a list
-        // kept to YouTube Music), each marked with what it is
-        var ranked = firetable.utilities.rankYouTubeResults(response.items || [],
-          firetable.utilities.listFormat(firetable.ui.shownList() || "0"), directLink ? "" : txt);
-        $.each(ranked, function (index, r) {
-          var item = r.item;
-          var thecid = item.kind === "youtube#searchResult" ? item.id.videoId : item.id;
-          var vidTitle = firetable.utilities.youtubeTrackName(item.snippet.title, item.snippet.channelTitle, item.snippet.description);
-          var pkey = "ytcid" + thecid;
-
-          var $srli = $searchItemTemplate.clone();
-          $srli.attr('id', "pvbar" + pkey)
-               .attr("data-key", pkey)
-               .attr("data-cid", thecid);
-          $srli.find('.q-art').css('background-image', 'url(https://img.youtube.com/vi/' + thecid + '/mqdefault.jpg)');
-          $srli.find('.previewicon').attr('id', "pv" + pkey).on('click', function () {
-            firetable.actions.pview($(this).closest('.pvbar').attr('data-key'), true, MEDIA_YOUTUBE);
-          });
-          // strip() decodes entities and drops tags (YouTube returns titles
-          // HTML-escaped); .text() keeps the result from being parsed as HTML.
-          $srli.find('.listwords').text(firetable.ui.strip(vidTitle));
-          $srli.attr('data-kind', r.kind);
-          if (YT_KIND_LABELS[r.kind]) $('<span class="search-kind"></span>').text(YT_KIND_LABELS[r.kind]).insertAfter($srli.find('.listwords'));
-          $srli.find('.pvbarWrap').append('<a class="material-symbols-outlined row-icon tracklink-btn" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + thecid + '" title="Open on YouTube" aria-label="Open on YouTube">open_in_new</a>');
-          bindSearchResultButtons($srli, thecid, MEDIA_YOUTUBE);
-          $("#searchResults").append($srli);
-        });
-      };
-
-      // Check if it's a direct YouTube URL
-      var directLink = false;
-      var thecid = false;
-      if (txt.match(/youtube.com\/watch/)) {
-        thecid = getQueryStringValue(txt, "v");
-        if (thecid) directLink = true;
-      }
-
-      if (directLink) {
-        firetable.debug && console.log("direct yt link found");
-        ytAPI('videos', { id: thecid, part: 'snippet', maxResults: 1 }, showYTResults);
-      } else {
-        $('#searchResults').html('<p class="searchStatus">Searching…</p>');
-        ytAPI('search', { q: txt, type: 'video', part: 'snippet', maxResults: SEARCH_MAX_RESULTS }, showYTResults);
-      }
-
-    } else if (source === MEDIA_SOUNDCLOUD) {
-      // ── SoundCloud Track Search ──
-      var q = txt;
-
-      var showSCResults = function (tracks) {
-        firetable.debug && console.log('sc tracks:', tracks);
-        $('#searchResults').html("");
-        firetable.utilities.cancelSearchPreview();
-        if (!tracks.length) {
-          showStatus('#searchResults', 'No playable SoundCloud tracks found.');
-          return;
-        }
-
-        $.each(tracks, function (index, item) {
-          var parsed = firetable.utilities.parseArtistTitle(item.title, (item.user && item.user.username) || "");
-          var vidTitle = parsed.artist + " - " + parsed.title;
-          var pkey = "sccid" + item.id;
-
-          var $srli = $searchItemTemplate.clone();
-          $srli.attr('id', "pvbar" + pkey)
-               .attr("data-key", pkey)
-               .attr("data-cid", item.id);
-          if (item.artwork_url) $srli.find('.q-art').css('background-image', 'url(' + item.artwork_url + ')');
-          $srli.find('.previewicon').attr('id', "pv" + pkey).on('click', function () {
-            firetable.actions.pview($(this).closest('.pvbar').attr('data-key'), true, MEDIA_SOUNDCLOUD);
-          });
-          $srli.find('.listwords').text(firetable.ui.strip(vidTitle));
-          var $scLink = $('<a class="material-symbols-outlined row-icon tracklink-btn" target="_blank" rel="noopener" title="Open on SoundCloud" aria-label="Open on SoundCloud">open_in_new</a>');
-          if (/^https:\/\/(?:[a-z0-9-]+\.)?soundcloud\.com\//i.test(item.permalink_url || '')) $scLink.attr('href', item.permalink_url);
-          $srli.find('.pvbarWrap').append($scLink);
-          bindSearchResultButtons($srli, item.id, MEDIA_SOUNDCLOUD, firetable.utilities.soundCloudExtras(item));
-          $("#searchResults").append($srli);
-        });
-      };
-
-      var showSCError = function (err) {
-        firetable.utilities.cancelSearchPreview();
-        showStatus('#searchResults', err.message || "SoundCloud search failed.");
-      };
-
-      showStatus('#searchResults', 'Searching…');
-      if (firetable.utilities.isSCLink(q)) {
-        firetable.debug && console.log("sc direct link found");
-        firetable.actions.resolveSCLink(q).then(function (item) {
-          if (item && item.kind === "track") return showSCResults([item]);
-          if (item && item.kind === "playlist") return firetable.ui.offerImport('#searchResults', { type: MEDIA_SOUNDCLOUD, url: q });
-          showStatus('#searchResults', "That SoundCloud link isn't a track.");
-        }, showSCError);
-      } else {
-        firetable.actions.scSearch('tracks', q).then(showSCResults, showSCError);
-      }
-    }
-  });
-
-  // ── Search Source Toggle Buttons ──
-  // (a list kept to one source switches Find tracks to it: firetable.ui.matchSearchSource)
-  $("#ytsearchSelect").on("click", function () {
-    $("#scsearchSelect").removeClass("on").attr("aria-selected", "false");
-    $(this).addClass("on").attr("aria-selected", "true");
-    firetable.searchSelectsChoice = MEDIA_YOUTUBE;
-  });
-  $("#scsearchSelect").on("click", function () {
-    $("#ytsearchSelect").removeClass("on").attr("aria-selected", "false");
-    $(this).addClass("on").attr("aria-selected", "true");
-    firetable.searchSelectsChoice = MEDIA_SOUNDCLOUD;
-  });
-
-  // ── Import Source Toggle (YouTube | SoundCloud) ──
-  $("#ytimportchoice").on("click", function () { firetable.importSelectsChoice = MEDIA_YOUTUBE; });
-  $("#scimportchoice").on("click", function () { firetable.importSelectsChoice = MEDIA_SOUNDCLOUD; });
-  $("#importSources .tab").on("click", function () {
-    $(this).siblings().removeClass('on').attr('aria-pressed', 'false');
-    $(this).addClass('on').attr('aria-pressed', 'true');
-    $("#importResults").html("");
-    $("#plMachine").trigger("focus");
-  });
+  /** The import source tab that's chosen: on and pressed, its siblings not. */
+  var pressImportTab = function (tab) {
+    Array.prototype.forEach.call(tab.parentNode.children, function (t) {
+      t.classList.toggle("on", t === tab);
+      t.setAttribute("aria-pressed", String(t === tab));
+    });
+  };
 
   // ── Import result rows ──
   // Text nodes only, so playlist titles from YouTube/SoundCloud can't inject
   // HTML. The row opens the playlist's songs (step 2); nothing is added yet.
+  var byLine = function (meta) {
+    return [meta.by ? 'by ' + meta.by : '', typeof meta.count === 'number' ? firetable.utilities.pluralize(meta.count, 'song') : ''].filter(Boolean).join(' · ');
+  };
   var appendImportResult = function (meta) {
-    var $row = $('<div class="importResult"></div>').attr('data-id', meta.id);
-    var $open = $('<button type="button" class="im-open"></button>')
-      .attr('aria-label', 'See the songs in ' + meta.name)
-      .on('click', function () { firetable.importer.show(meta); });
-    $('<span class="imtxt"></span>').text(meta.name).appendTo($open);
-    $('<span class="im-by"></span>').text([meta.by ? 'by ' + meta.by : '', typeof meta.count === 'number' ? firetable.utilities.pluralize(meta.count, 'song') : ''].filter(Boolean).join(' · ')).appendTo($open);
-    $open.append('<i class="material-symbols-outlined" aria-hidden="true">chevron_right</i>');
-    $row.append($open);
     var platform = meta.type === MEDIA_SOUNDCLOUD ? 'SoundCloud' : 'YouTube';
-    var $link = $('<a target="_blank" rel="noopener" class="importLinkCheck"></a>')
-      .attr({ title: 'Open on ' + platform, 'aria-label': 'Open on ' + platform })
-      .html('<i class="material-symbols-outlined" aria-hidden="true">open_in_new</i>');
-    if (/^https:\/\//i.test(meta.href || '')) $link.attr('href', meta.href);
-    $row.append($link);
-    $("#importResults").append($row);
-    return $row;
+    var row = document.createElement("div");
+    row.className = "importResult";
+    row.setAttribute("data-id", meta.id);
+    row.innerHTML = '<button type="button" class="im-open"><span class="imtxt"></span><span class="im-by"></span>' +
+      '<i class="material-symbols-outlined" aria-hidden="true">chevron_right</i></button>' +
+      '<a target="_blank" rel="noopener" class="importLinkCheck"><i class="material-symbols-outlined" aria-hidden="true">open_in_new</i></a>';
+    var open = row.querySelector(".im-open"), link = row.querySelector(".importLinkCheck");
+    open.setAttribute("aria-label", "See the songs in " + meta.name);
+    open.addEventListener("click", function () { firetable.importer.show(meta); });
+    row.querySelector(".imtxt").textContent = meta.name;
+    row.querySelector(".im-by").textContent = byLine(meta);
+    link.title = "Open on " + platform;
+    link.setAttribute("aria-label", "Open on " + platform);
+    if (/^https:\/\//i.test(meta.href || '')) link.setAttribute("href", meta.href);
+    byId("importResults").appendChild(row);
+    return row;
   };
 
-  // ── Playlist/Import Search (#plMachine) ──
-  $("#plMachine").on("keyup", function (e) {
-    if (e.which !== 13) return;
-    var val = String($("#plMachine").val() || "").trim();
+  /** A playlist's link in Import: look it up and open its songs. */
+  var importFromLink = function (link) {
+    var tab = byId(link.type === MEDIA_SOUNDCLOUD ? "scimportchoice" : "ytimportchoice");
+    if (tab) pressImportTab(tab);
+    firetable.importSelectsChoice = link.type;
+    showStatus("#importResults", "Looking it up…");
+    firetable.importer.peek(link).then(function (meta) {
+      byId("importResults").replaceChildren();
+      if (!meta || meta.failed) return showStatus("#importResults", meta ? meta.failed : link.type === MEDIA_SOUNDCLOUD ? "That link isn't a public SoundCloud playlist." : "That playlist isn't public, or it's gone.");
+      appendImportResult(meta);
+      firetable.importer.show(meta);
+    });
+  };
+
+  /** YouTube's playlists for a search, then how many songs each has (1 unit for all of them). */
+  var importSearchYouTube = function (val) {
+    // a search costs 100 of the day's YouTube units: say it's under way
+    showStatus("#importResults", "Searching YouTube…");
+    ytAPI('search', { q: val, type: 'playlist', part: 'snippet', maxResults: SEARCH_MAX_RESULTS }, function (response) {
+      byId("importResults").replaceChildren();
+      var items = response.items || [];
+      if (response.error) return showStatus("#importResults", response.error);
+      if (!items.length) return showStatus("#importResults", "No YouTube playlists found.");
+      var rows = {};
+      items.forEach(function (item) {
+        var id = item.id && item.id.playlistId;
+        if (!id) return;
+        var meta = {
+          type: MEDIA_YOUTUBE, id: id,
+          name: firetable.ui.strip(item.snippet.title), by: firetable.ui.strip(item.snippet.channelTitle || ''), count: null,
+          href: 'https://www.youtube.com/playlist?list=' + encodeURIComponent(id)
+        };
+        rows[id] = { meta: meta, row: appendImportResult(meta) };
+      });
+      ytAPI('playlists', { id: Object.keys(rows).join(','), part: 'contentDetails', maxResults: 50 }, function (res) {
+        (res.items || []).forEach(function (pl) {
+          var r = rows[pl.id];
+          if (!r || !pl.contentDetails) return;
+          r.meta.count = pl.contentDetails.itemCount;
+          r.row.querySelector(".im-by").textContent = byLine(r.meta);
+        });
+      });
+    });
+  };
+
+  /** SoundCloud's public playlists for a search. */
+  var importSearchSoundCloud = function (val) {
+    showStatus("#importResults", "Searching SoundCloud…");
+    firetable.actions.scSearch('playlists', val).then(function (lists) {
+      byId("importResults").replaceChildren();
+      lists = (lists || []).map(firetable.importer.fromSoundCloud).filter(function (m) { return m != null; });
+      if (!lists.length) return showStatus("#importResults", "No public SoundCloud playlists found.");
+      lists.forEach(appendImportResult);
+    }, function (err) {
+      showStatus("#importResults", err.message || "SoundCloud search failed.");
+    });
+  };
+
+  /** Import's box: a playlist's link opens it; anything else searches the chosen source. */
+  var searchImports = function (text) {
+    var val = String(text || "").trim();
     if (!val) return;
-    $("#importResults").html("");
+    byId("importResults").replaceChildren();
     var link = firetable.importer.parseLink(val);
-    var searchFrom = link ? link.type : firetable.importSelectsChoice;
-    if (link) {
-      $(link.type === MEDIA_SOUNDCLOUD ? "#scimportchoice" : "#ytimportchoice").addClass('on').attr('aria-pressed', 'true')
-        .siblings().removeClass('on').attr('aria-pressed', 'false');
-      firetable.importSelectsChoice = link.type;
-      showStatus('#importResults', 'Looking it up…');
-      firetable.importer.peek(link).then(function (meta) {
-        $("#importResults").html("");
-        if (!meta || meta.failed) return showStatus('#importResults', meta ? meta.failed : link.type === MEDIA_SOUNDCLOUD ? "That link isn't a public SoundCloud playlist." : "That playlist isn't public, or it's gone.");
-        appendImportResult(meta);
-        firetable.importer.show(meta);
+    if (link) return importFromLink(link);
+    if (firetable.importSelectsChoice === MEDIA_YOUTUBE) importSearchYouTube(val);
+    else if (firetable.importSelectsChoice === MEDIA_SOUNDCLOUD) importSearchSoundCloud(val);
+  };
+
+  /** Enter in a search box. */
+  var onEnter = function (fn) {
+    return function (e) { if (e.key === "Enter" || e.which === 13) fn(this.value); };
+  };
+
+  /**
+   * Bind Find tracks (#qsearch), its source buttons, and Import's search
+   * (#plMachine) and source tabs. Called once from firetable.ui.init().
+   */
+  firetable.ui.setupSearchEvents = function () {
+    var first = document.querySelector("#searchResults .pvbar");
+    if (first) template = first.parentNode.removeChild(first);
+    var listen = function (id, type, fn) { var el = byId(id); if (el) el.addEventListener(type, fn); };
+    listen("qsearch", "keyup", onEnter(firetable.actions.searchTracks));
+    listen("ytsearchSelect", "click", function () { pickSearchSource(MEDIA_YOUTUBE); });
+    listen("scsearchSelect", "click", function () { pickSearchSource(MEDIA_SOUNDCLOUD); });
+    listen("ytimportchoice", "click", function () { firetable.importSelectsChoice = MEDIA_YOUTUBE; });
+    listen("scimportchoice", "click", function () { firetable.importSelectsChoice = MEDIA_SOUNDCLOUD; });
+    document.querySelectorAll("#importSources .tab").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        pressImportTab(tab);
+        byId("importResults").replaceChildren();
+        var box = byId("plMachine");
+        if (box) box.focus();
       });
-      return;
-    }
+    });
+    listen("plMachine", "keyup", onEnter(searchImports));
+    firetable.importer.init();
+  };
 
-    if (searchFrom === MEDIA_YOUTUBE) {
-      // a search costs 100 of the day's YouTube units: say it's under way
-      showStatus('#importResults', 'Searching YouTube…');
-      ytAPI('search', { q: val, type: 'playlist', part: 'snippet', maxResults: SEARCH_MAX_RESULTS }, function (response) {
-        $("#importResults").html("");
-        var items = response.items || [];
-        if (response.error) return showStatus('#importResults', response.error);
-        if (!items.length) return showStatus('#importResults', 'No YouTube playlists found.');
-        var rows = {};
-        $.each(items, function (index, item) {
-          var id = item.id && item.id.playlistId;
-          if (!id) return;
-          var meta = {
-            type: MEDIA_YOUTUBE, id: id,
-            name: firetable.ui.strip(item.snippet.title), by: firetable.ui.strip(item.snippet.channelTitle || ''), count: null,
-            href: 'https://www.youtube.com/playlist?list=' + encodeURIComponent(id)
-          };
-          rows[id] = { meta: meta, $row: appendImportResult(meta) };
-        });
-        // how many songs each has: 1 unit for all of them
-        ytAPI('playlists', { id: Object.keys(rows).join(','), part: 'contentDetails', maxResults: 50 }, function (res) {
-          $.each(res.items || [], function (i, pl) {
-            var r = rows[pl.id];
-            if (!r || !pl.contentDetails) return;
-            r.meta.count = pl.contentDetails.itemCount;
-            r.$row.find('.im-by').text([r.meta.by ? 'by ' + r.meta.by : '', firetable.utilities.pluralize(r.meta.count, 'song')].filter(Boolean).join(' · '));
-          });
-        });
-      });
+  /**
+   * "That's a playlist: [name] · N songs. Import it" in a results box, for a
+   * playlist link pasted where a song was expected.
+   * @param {string} sel - the results box
+   * @param {Object} link - firetable.importer.parseLink's result
+   */
+  firetable.ui.offerImport = function (sel, link) {
+    var box = showStatus(sel, "That's a playlist. Looking it up…");
+    if (!box) return;
+    firetable.importer.peek(link).then(function (meta) {
+      if (!meta || meta.failed) return showStatus(box, meta ? meta.failed : "That's a playlist link, but it isn't public or it's gone.");
+      var p = showStatus(box, "").firstChild;
+      p.classList.add("im-offer");
+      p.textContent = "That's a playlist: " + firetable.importer.describe(meta) + ". ";
+      var go = document.createElement("button");
+      go.type = "button";
+      go.className = "butt im-offerGo";
+      go.textContent = "Import it";
+      go.addEventListener("click", function () { firetable.importer.open(meta); });
+      p.appendChild(go);
+    });
+  };
 
-    } else if (searchFrom === MEDIA_SOUNDCLOUD) {
-      showStatus('#importResults', 'Searching SoundCloud…');
-      firetable.actions.scSearch('playlists', val).then(function (lists) {
-        $("#importResults").html("");
-        lists = $.map(lists, function (item) { return firetable.importer.fromSoundCloud(item); });
-        if (!lists.length) return showStatus('#importResults', 'No public SoundCloud playlists found.');
-        $.each(lists, function (i, meta) { appendImportResult(meta); });
-      }, function (err) {
-        showStatus('#importResults', err.message || "SoundCloud search failed.");
-      });
-    }
-  });
-
-  firetable.importer.init();
-};
-
-/**
- * "That's a playlist: [name] · N songs. Import it" in a results box, for a
- * playlist link pasted where a song was expected.
- * @param {string} sel - the results box
- * @param {Object} link - firetable.importer.parseLink's result
- */
-firetable.ui.offerImport = function (sel, link) {
-  var $box = $(sel).empty().append($('<p class="searchStatus"></p>').text("That's a playlist. Looking it up…"));
-  firetable.importer.peek(link).then(function (meta) {
-    $box.empty();
-    if (!meta || meta.failed) {
-      $box.append($('<p class="searchStatus"></p>').text(meta ? meta.failed : "That's a playlist link, but it isn't public or it's gone."));
-      return;
-    }
-    var $p = $('<p class="searchStatus im-offer"></p>').text("That's a playlist: " + firetable.importer.describe(meta) + ". ");
-    $('<button type="button" class="butt im-offerGo">Import it</button>')
-      .on('click', function () { firetable.importer.open(meta); })
-      .appendTo($p);
-    $box.append($p);
-  });
-};
-
-/**
- * Point Find tracks at the source a list is kept to: SoundCloud for a
- * SoundCloud list, YouTube for one kept to YouTube Music or videos. A list
- * that takes any source leaves the choice as it is.
- * @param {string} listID
- */
-firetable.ui.matchSearchSource = function (listID) {
-  var f = firetable.utilities.listFormat(listID);
-  if (!f) return;
-  var want = f === "sc" ? "#scsearchSelect" : "#ytsearchSelect";
-  if (!$(want).hasClass("on")) $(want).trigger("click");
-};
+  /**
+   * Point Find tracks at the source a list is kept to: SoundCloud for a
+   * SoundCloud list, YouTube for one kept to YouTube Music or videos. A list
+   * that takes any source leaves the choice as it is.
+   * @param {string} listID
+   */
+  firetable.ui.matchSearchSource = function (listID) {
+    var f = firetable.utilities.listFormat(listID);
+    if (!f) return;
+    var want = byId(f === "sc" ? "scsearchSelect" : "ytsearchSelect");
+    if (want && !want.classList.contains("on")) want.click();
+  };
+})();
