@@ -2087,3 +2087,22 @@ test("the playlist filter (queue-filter.js): words, Remixes, Duplicates; blocks 
   assert.equal(r.none, true);
   assert.equal(r.all, "abc:false");
 });
+
+// ─── Captions ────────────────────────────────────────────────────────────────
+
+test("media.noCaptions: unloads YouTube's captions (which it turns on by itself) and survives a player not ready for it", async () => {
+  const r = await run(() => {
+    const calls = [];
+    const fake = {
+      setOption: (...a) => calls.push(["setOption", ...a]),
+      unloadModule: (m) => calls.push(["unloadModule", m])
+    };
+    firetable.media.noCaptions(fake);
+    const throws = { setOption: () => { throw new Error("not ready"); }, unloadModule: () => {} };
+    let threw = false;
+    try { firetable.media.noCaptions(throws); firetable.media.noCaptions(null); firetable.media.noCaptions({}); } catch (e) { threw = true; }
+    return { calls, threw };
+  });
+  assert.deepEqual(r.calls, [["setOption", "captions", "track", {}], ["unloadModule", "captions"], ["unloadModule", "cc"]]);
+  assert.equal(r.threw, false);
+});
