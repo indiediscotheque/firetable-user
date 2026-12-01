@@ -23,6 +23,8 @@
  * DJs who turned off "Show my name on public pages" have no page and show as
  * nobody.
  *
+ * Each song plays its YouTube Music audio track, or a working copy when its
+ * own link is broken, as the hostbot publishes them (js/discover-play.js).
  * Playback uses the room's own players, the way 30-second previews do:
  * firetable.preview = "discover" stops the room from re-syncing, and going
  * back to Live (or Listen live) picks the room up where it is now. Discover
@@ -119,13 +121,15 @@ firetable.discover = (function () {
 
   // ─── Songs ──────────────────────────────────────────────────────────────
 
-  /** A song's artwork: YouTube's thumbnail, or what the source gave. */
+  /** A song's artwork: YouTube's thumbnail, or what the source gave (of the copy that plays: js/discover-play.js). */
   function artOf(t) {
+    t = firetable.discoverPlay.as(t);
     if (t.img) return t.img;
     if (Number(t.type || 1) === MEDIA_YOUTUBE) return "https://i.ytimg.com/vi/" + encodeURIComponent(t.cid) + "/mqdefault.jpg";
     return (ftconfigs.defaultAlbumArtUrl) || "img/idlogo.png";
   }
   function linkOf(t) {
+    t = firetable.discoverPlay.as(t);
     if (t.url) return t.url;
     return Number(t.type || 1) === MEDIA_YOUTUBE ? "https://www.youtube.com/watch?v=" + encodeURIComponent(t.cid) : "";
   }
@@ -1384,7 +1388,7 @@ firetable.discover = (function () {
   function saveAll(listName) {
     var list = lists[listName];
     if (!list || !list.tracks.length) return;
-    var tracks = list.tracks.slice();
+    var tracks = list.tracks.map(firetable.discoverPlay.as);
     if (!D.signedIn) {
       var c = crate();
       var have = {};
@@ -1870,6 +1874,7 @@ firetable.discover = (function () {
   }
 
   function saveToCrate(t) {
+    t = firetable.discoverPlay.as(t);
     var c = crate();
     if (c.some(function (x) { return String(x.cid) === String(t.cid) && String(x.type) === String(t.type); })) {
       firetable.ui.toast("That song is already in your crate");
@@ -2041,17 +2046,19 @@ firetable.discover = (function () {
     if (!t) return;
     if (!D.signedIn) return showSignIn("create");
     var dest = djList();
-    var type = Number(t.type || 1);
+    var u = firetable.discoverPlay.as(t), type = Number(u.type || 1);
     var refusal = firetable.utilities.formatRefusal(dest, type);
     if (refusal) return firetable.ui.toast(refusal, "error");
     var ref = ftapi.lookup.listRef(dest);
     var name = firetable.utilities.listName(dest);
-    var info = { type: type, name: (t.a ? t.a + " - " : "") + t.t, cid: t.cid, img: t.img || artOf(t), url: firetable.utilities.soundCloudPageUrl(t.url || ""), from: "discover" };
+    var info = { type: type, name: (t.a ? t.a + " - " : "") + t.t, cid: u.cid, img: u.img || artOf(u), url: firetable.utilities.soundCloudPageUrl(u.url || ""), from: "discover" };
     ftapi.actions.addTrackToTop(ref, info, null, null, function (err, key) {
       if (err) return firetable.ui.toast("Couldn't add it to " + name + ". Try again.", "error");
-      if (t.djid) firetable.actions.recordGrab(t.djid, type, t.cid);
-      firetable.saved.mark(type, t.cid, name);
-      P.inRoom = { cid: t.cid, type: type, key: key, ref: ref, list: dest };
+      // the row's own upload is what's marked as saved (the copy that plays is what's in the list)
+      var own = Number(t.type || 1);
+      if (t.djid) firetable.actions.recordGrab(t.djid, own, t.cid);
+      firetable.saved.mark(own, t.cid, name);
+      P.inRoom = { cid: t.cid, type: own, key: key, ref: ref, list: dest };
       var d = deckState();
       var msg = d.on ? "First in " + name + ": your next song on the decks." : d.waiting ? "First in " + name + ". It plays when your turn comes." : "First in " + name + ". It plays the next time you DJ.";
       firetable.ui.toast(msg, "success", { duration: 6000, action: d.on || d.waiting ? { label: "Undo", fn: undoToRoom } : { label: "Hop on", fn: hopOn } });
@@ -2165,19 +2172,9 @@ firetable.discover = (function () {
     setTimeout(mapMarks, 0); // the genre you're hearing, on the sound map
     firetable.preview = "discover";
     firetable.previewType = Number(t.type || 1);
-    if (firetable.disableMediaPlayback) {
-      firetable.ui.toast("Media playback is turned off in Settings");
-    } else if (Number(t.type || 1) === MEDIA_YOUTUBE) {
-      if (firetable.scLoaded) firetable.scwidget.pause();
-      if (firetable.ytLoaded) {
-        player.setVolume(firetable.utilities.getEffectiveVolume());
-        player.loadVideoById(String(t.cid), startAt || 0, "large");
-      }
-    } else {
-      if (firetable.ytLoaded) player.stopVideo();
-      firetable.scSeek = (startAt || 0) * 1000;
-      firetable.media.scLoad(t.cid, { auto_play: true });
-    }
+    if (firetable.disableMediaPlayback) firetable.ui.toast("Media playback is turned off in Settings");
+    // its YouTube Music audio track, or a working copy of a broken link (js/discover-play.js)
+    else firetable.discoverPlay.load(t, startAt, function () { return P.track === t && firetable.preview === "discover" && D.src === "discover"; });
     startTicking();
     mediaSession(t);
     refreshSide();
@@ -2250,7 +2247,7 @@ firetable.discover = (function () {
     if (!P.track) return;
     if (!discoverActive() || firetable.preview !== "discover") return play(P.list, P.i, P.at);
     P.paused = !P.paused;
-    if (Number(P.track.type || 1) === MEDIA_YOUTUBE) {
+    if (firetable.previewType === MEDIA_YOUTUBE) {
       if (firetable.ytLoaded) { if (P.paused) player.pauseVideo(); else player.playVideo(); }
     } else if (firetable.scLoaded) {
       if (P.paused) firetable.scwidget.pause(); else firetable.scwidget.play();
@@ -2292,7 +2289,7 @@ firetable.discover = (function () {
     if (!discoverActive() || firetable.preview !== "discover") return;
     sec = Math.max(0, Math.min(P.len || sec, sec));
     P.at = sec;
-    if (Number(P.track.type || 1) === MEDIA_YOUTUBE) { if (firetable.ytLoaded && player.seekTo) player.seekTo(sec, true); }
+    if (firetable.previewType === MEDIA_YOUTUBE) { if (firetable.ytLoaded && player.seekTo) player.seekTo(sec, true); }
     else if (firetable.scLoaded) firetable.scwidget.seekTo(sec * 1000);
     paint(sec, P.len);
   }
@@ -2344,7 +2341,7 @@ firetable.discover = (function () {
         if (len) P.len = len;
         paint(P.at, P.len);
       };
-      if (Number(P.track.type || 1) === MEDIA_YOUTUBE) {
+      if (firetable.previewType === MEDIA_YOUTUBE) {
         if (firetable.ytLoaded && player.getCurrentTime) done(player.getCurrentTime(), player.getDuration && player.getDuration());
       } else if (firetable.scLoaded) {
         firetable.scwidget.getPosition(function (pos) {
@@ -3835,6 +3832,7 @@ firetable.discover = (function () {
 
   function save(t, btn) {
     if (!D.signedIn) return saveToCrate(t);
+    t = firetable.discoverPlay.as(t);
     firetable.actions.openStealPicker(btn, { cid: t.cid, type: Number(t.type || 1), title: (t.a ? t.a + " - " : "") + t.t, img: t.img || artOf(t), url: t.url || "", djid: t.djid || "", from: "discover" }, "left");
   }
 

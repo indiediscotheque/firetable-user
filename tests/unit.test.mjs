@@ -1315,6 +1315,76 @@ test("coverTone.pick: the most vivid colour family, lifted to read on the bar; g
   assert.equal(r.few, null, "too little colour to go on");
 });
 
+// ─── What Discover plays (js/discover-play.js) ──────────────────────────────
+
+test("discoverPlay: a song plays its published copy (YouTube Music track, or a working copy of a broken link), else itself", async () => {
+  const r = await run(async () => {
+    const dp = firetable.discoverPlay;
+    const was = ftapi.db, wasWhere = firetable.saved.session;
+    const reads = [];
+    const data = {
+      "1brokenvid01": { t: 2, c: "900", k: "s", u: "https://soundcloud.com/a/b", i: "https://i1.sndcdn.com/x.jpg", at: 1 },
+      "1musicvid001": { t: 1, c: "ytmaudio001", k: "a", at: 1 },
+      "1badentry001": { t: 1, c: "no/slashes", k: "a" }
+    };
+    ftapi.db = () => ({ ref: (p) => ({ once: () => { reads.push(p); return p.endsWith("/1slowsong001") ? new Promise(() => {}) : Promise.resolve({ val: () => data[p.split("/").pop()] || null }); } }) });
+    try {
+      const sc = await dp.ask({ type: 1, cid: "brokenvid01" });
+      const ytm = await dp.ask({ type: 1, cid: "musicvid001" });
+      const none = await dp.ask({ type: 1, cid: "fineaudio01" });
+      const bad = await dp.ask({ type: 1, cid: "badentry001" });
+      const again = await dp.ask({ type: 1, cid: "musicvid001" });
+      const asIs = dp.as({ type: 1, cid: "fineaudio01", a: "A", t: "T" });
+      const swapped = dp.as({ type: 1, cid: "musicvid001", a: "A", t: "T", img: "https://example.com/old.jpg" });
+      const toSc = dp.as({ type: "1", cid: "brokenvid01", a: "A", t: "T" });
+      // saved as its copy counts as saved
+      firetable.saved.session = { "1_ytmaudio001": "My list" };
+      const where = firetable.saved.where(1, "musicvid001");
+      firetable.saved.session = wasWhere;
+      // a slow answer doesn't hold the song up for more than a moment
+      const t0 = Date.now();
+      const slow = await dp.ask({ type: 1, cid: "slowsong001" });
+      return { sc, ytm, none, bad, again, asIs, swapped, toSc, where, slow, waited: Date.now() - t0, reads,
+        keys: [dp.keyOf({ type: 2, cid: 123 }), dp.keyOf({ cid: "a b" }), dp.keyOf(null)] };
+    } finally { ftapi.db = was; }
+  });
+  assert.deepEqual(r.sc, { type: 2, cid: "900", kind: "s", img: "https://i1.sndcdn.com/x.jpg", url: "https://soundcloud.com/a/b" });
+  assert.deepEqual(r.ytm, { type: 1, cid: "ytmaudio001", kind: "a", img: null, url: null });
+  assert.equal(r.none, null);
+  assert.equal(r.bad, null, "a cid that isn't one is ignored");
+  assert.deepEqual(r.again, r.ytm);
+  assert.equal(r.reads.filter((p) => p === "discover/play/1musicvid001").length, 1, "each song is read once a visit");
+  assert.deepEqual(r.asIs, { type: 1, cid: "fineaudio01", a: "A", t: "T" });
+  assert.deepEqual(r.swapped, { type: 1, cid: "ytmaudio001", a: "A", t: "T", img: null, url: null, playsAs: "a" });
+  assert.equal(r.toSc.type, 2);
+  assert.equal(r.toSc.url, "https://soundcloud.com/a/b");
+  assert.equal(r.where, "My list");
+  assert.equal(r.slow, null);
+  assert.ok(r.waited >= 2000 && r.waited < 5000, "waited " + r.waited + " ms");
+  assert.deepEqual(r.keys, ["2123", null, null]);
+});
+
+test("discoverPlay.scan: asks once for each song on the page and gives a broken video the copy's art", async () => {
+  const r = await run(async () => {
+    const dp = firetable.discoverPlay;
+    const was = ftapi.db;
+    const reads = [];
+    ftapi.db = () => ({ ref: (p) => ({ once: () => { reads.push(p); return Promise.resolve({ val: () => (p.endsWith("1scangone001") ? { t: 1, c: "scanfixed01", k: "a" } : null) }); } }) });
+    const box = document.createElement("div");
+    box.innerHTML = '<div class="pvbar" data-cid="scangone001" data-type="1"><div class="pv-art" style="background-image:url(x.jpg)"></div></div>' +
+      '<div class="pvbar" data-cid="scanfine001" data-type="1"><div class="pv-art" style="background-image:url(y.jpg)"></div></div>';
+    try {
+      dp.scan(box);
+      dp.scan(box);
+      await new Promise((ok) => setTimeout(ok, 50));
+      return { reads, arts: [...box.querySelectorAll(".pv-art")].map((a) => a.style.backgroundImage) };
+    } finally { ftapi.db = was; }
+  });
+  assert.deepEqual(r.reads, ["discover/play/1scangone001", "discover/play/1scanfine001"]);
+  assert.match(r.arts[0], /i\.ytimg\.com\/vi\/scanfixed01\/mqdefault\.jpg/);
+  assert.match(r.arts[1], /y\.jpg/);
+});
+
 test("no page errors while the site loaded and ran these", () => {
   assert.deepEqual(errors, []);
 });
