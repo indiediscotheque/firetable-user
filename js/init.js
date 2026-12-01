@@ -41,7 +41,7 @@ firetable.init = function () {
   if (welcomeName) welcomeName.textContent = ftconfigs.roomName;
 
   // Avatars (helpers.js avatarURL): the room's style is a supermod's choice
-  // (roomSettings/avatarStyle, Mod tools, applied in ui.js), else config.js
+  // (roomSettings/avatarStyle, Mod tools, applied in settings.js), else config.js
   // avatarset, else Robohash robot busts. The season (monsters in October)
   // overrides it for everyone, Bouletmatons too, unless config.js sets
   // avatarset; the supermod's choice comes back when the season ends.

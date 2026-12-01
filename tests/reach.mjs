@@ -277,6 +277,14 @@ async function onScreen(page, sel, timeout = 3000) {
   // a person taps once the page has stopped moving: let the scroll's own events
   // (Discover closes an open ⋮ menu on a scroll) arrive before the tap, not after it
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // ...and once the full-screen player has finished opening or closing (320ms to close): on a slow
+  // runner its header still covered what was under it (DI-17). Its own animations only (a wait for
+  // every animation also waited on the song's progress, and moved every other step's timing)
+  await page.evaluate(() => Promise.race([
+    Promise.all(["pv-full", "pv-fullbg"].map((id) => document.getElementById(id)).filter(Boolean)
+      .flatMap((el) => el.getAnimations()).map((a) => a.finished.catch(() => {}))),
+    new Promise((r) => setTimeout(r, 1000))
+  ]));
   return loc.evaluate((el) => {
     const r = el.getBoundingClientRect();
     if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return "off screen";

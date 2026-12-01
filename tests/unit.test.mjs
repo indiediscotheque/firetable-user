@@ -1929,3 +1929,97 @@ test("a visitor's view of the room: who's here (DJs first, the bot last) and \"N
   assert.match(r.text, /^3 people here now(.*) · DJing: zed$/);
   assert.equal(r.empty, "0:0");
 });
+
+test("hover delegation (tooltips.js): once on the way in, not again crossing its children, once on the way out", async () => {
+  const r = await run(() => {
+    const root = document.createElement("div");
+    root.innerHTML = '<p class="a" title="Hi"><b>in</b><i>side</i></p><p class="z">no</p>';
+    document.body.appendChild(root);
+    const log = [];
+    firetable.ui.tooltip.hover(root, ".a", function () { log.push("in:" + this.className); }, ".a", function () { log.push("out:" + this.className); });
+    const a = root.querySelector(".a"), b = root.querySelector("b"), i = root.querySelector("i"), z = root.querySelector(".z");
+    const move = (type, target, related) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: related }));
+    move("mouseover", b, z);   // into .a's child, from outside .a
+    move("mouseout", b, i);    // child to child: still inside .a
+    move("mouseover", i, b);
+    move("mouseout", i, z);    // out of .a
+    move("mouseover", z, i);   // not .a
+    root.remove();
+    return log.join();
+  });
+  assert.equal(r, "in:a,out:a");
+});
+
+test("formMessage: the form's message slot (success or not), else a toast; Settings shows density and the screen button's state", async () => {
+  const r = await run(() => {
+    const form = document.createElement("form");
+    form.id = "fmTest";
+    form.innerHTML = '<div class="formMessage"></div>';
+    document.body.appendChild(form);
+    firetable.ui.formMessage("#fmTest", "Saved.", "success");
+    const out = { ok: form.textContent + ":" + form.querySelector(".formMessage").classList.contains("is-success") };
+    firetable.ui.formMessage(form, "Nope.");
+    out.bad = form.textContent + ":" + form.querySelector(".formMessage").classList.contains("is-success");
+    const toast = firetable.ui.toast;
+    let toasted = "";
+    firetable.ui.toast = (m, t) => { toasted = m + ":" + t; };
+    firetable.ui.formMessage("#noSuchForm", "Couldn't save.");
+    firetable.ui.formMessage("#noSuchForm", "");
+    firetable.ui.toast = toast;
+    out.toast = toasted;
+    form.remove();
+    const was = [...document.body.classList].find((c) => c.startsWith("density-")).slice(8);
+    out.density = firetable.ui.applyDensity("roomy") + ":" + document.body.classList.contains("density-cozy") + ":" + (document.getElementById("densityPicker") || { value: "cozy" }).value;
+    firetable.ui.applyDensity(was);
+    const keepScreen = firetable.screenSyncPos;
+    firetable.screenSyncPos = false;
+    firetable.ui.updateScreenBtn("off");
+    const btn = document.getElementById("screenControl");
+    out.screen = btn.getAttribute("aria-label") + ":" + btn.querySelector('[class*="material-symbols-"]').textContent + ":" + btn.classList.contains("on");
+    firetable.ui.updateScreenBtn("on");
+    out.on = btn.classList.contains("on");
+    firetable.screenSyncPos = keepScreen;
+    firetable.ui.updateScreenBtn(firetable.screenControl);
+    return out;
+  });
+  assert.equal(r.ok, "Saved.:true");
+  assert.equal(r.bad, "Nope.:false");
+  assert.equal(r.toast, "Couldn't save.:error", "no slot: a toast, and nothing for an empty message");
+  assert.equal(r.density, "cozy:true:cozy", "an unknown density is Cozy");
+  assert.equal(r.screen, "Screen: disabled:tv_off:false");
+  assert.equal(r.on, true);
+});
+
+test("nav state: the view and side panel on the grid, one tab on in each set (and aria-selected says so)", async () => {
+  const r = await run(() => {
+    const n = firetable.nav;
+    const shellWasIn = !!document.getElementById("appShell");
+    if (firetable.appShell && !shellWasIn) document.getElementById("mainGrid").appendChild(firetable.appShell);
+    const keep = { view: n.view, side: n.side, mobile: n.mobileSection, cards: n._cardsShown, cls: document.getElementById("mainGrid").className };
+    const watch = ftapi.watchFeed;
+    ftapi.watchFeed = () => Promise.resolve();
+    n.view = "history"; n.side = "people"; n.mobileSection = "people";
+    n.apply();
+    const g = document.getElementById("mainGrid");
+    const on = (sel) => [...document.querySelectorAll(sel)].filter((t) => t.classList.contains("on")).map((t) => t.id + "=" + t.getAttribute("aria-selected")).join();
+    const out = {
+      wide: innerWidth >= 640,
+      grid: ["view-history", "mmusrs", "mmchat", "view-playlists"].map((c) => g.classList.contains(c)).join(),
+      mini: on("#minimodeoptions .tab"),
+      side: on("#sidepanel-tabs .tab"),
+      off: [...document.querySelectorAll("#minimodeoptions .tab:not(.on)")].every((t) => t.getAttribute("aria-selected") === "false")
+    };
+    Object.assign(n, { view: keep.view, side: keep.side, mobileSection: keep.mobile });
+    n.apply();
+    n._cardsShown = keep.cards;
+    g.className = keep.cls;
+    ftapi.watchFeed = watch;
+    if (!shellWasIn && firetable.appShell) firetable.appShell.remove();
+    return out;
+  });
+  assert.equal(r.wide, true, "the unit page is wide (640+)");
+  assert.equal(r.grid, "true,true,false,false");
+  assert.equal(r.mini, "mm-history=true");
+  assert.equal(r.side, "sp-people=true");
+  assert.equal(r.off, true);
+});

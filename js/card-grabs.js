@@ -12,7 +12,7 @@
  * button too, without a card id (""): it sends a plain "!grab" and learns
  * which card it was from the bot's "<name> grabbed the card!".
  *
- * Depends on: state.js (firetable), firetable.js (ftapi), ui.js (toast, nav)
+ * Depends on: state.js (firetable), firetable.js (ftapi), ui.js (toast), nav-state.js (nav)
  */
 
 firetable.actions = firetable.actions || {};
