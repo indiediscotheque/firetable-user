@@ -1,15 +1,18 @@
 /**
- * ui.js — Miscellaneous UI bindings, settings, modals, and the LinkGrabber.
+ * ui.js — Miscellaneous UI bindings, modals, and the LinkGrabber.
  *
  * This module contains:
  * - firetable.ui.hidePlayerControls / showPlayerControls
  * - firetable.ui.LinkGrabber (drag-and-drop link detection)
  * - firetable.ui.toast / formMessage (in-app feedback instead of alert())
- * - firetable.ui.loginEventsInit / loginEventsDestroy / showAuth (auth-forms.js)
- * - firetable.ui.initSettings(): restore settings from localStorage
- * - firetable.ui.setupMiscEvents(): modals, sortable, volume, settings toggles, etc.
+ * - Saved songs, the stage's Grab, and grab stats (#47)
+ * - firetable.ui.setupMiscEvents(): Live's tabs, keys, Skip, dialogs, volume
  *   (Grab and the add-to-playlist picker are js/steal-picker.js.)
  * - firetable.ui.init(): orchestrator that calls all setup*Events functions
+ *
+ * Elsewhere: the sign-in forms (auth-forms.js), Settings (settings.js),
+ * which part of Live shows (nav-state.js), the tooltips (tooltips.js) and a
+ * person's card (user-tip.js).
  *
  * Depends on: constants.js, state.js, helpers.js, player.js
  */
@@ -253,12 +256,17 @@ firetable.ui.toast = function (msg, type, opts) {
  * @param {"error"|"success"} [type="error"]
  */
 firetable.ui.formMessage = function (formSel, msg, type) {
-  var $m = $(formSel).find('.formMessage');
-  if (!$m.length) {
+  var forms = typeof formSel === 'string' ? document.querySelectorAll(formSel) : [formSel];
+  var slots = [];
+  Array.prototype.forEach.call(forms, function (f) { if (f) slots = slots.concat(Array.prototype.slice.call(f.querySelectorAll('.formMessage'))); });
+  if (!slots.length) {
     if (msg) firetable.ui.toast(msg, type || 'error');
     return;
   }
-  $m.text(msg || '').toggleClass('is-success', type === 'success');
+  slots.forEach(function (m) {
+    m.textContent = msg || '';
+    m.classList.toggle('is-success', type === 'success');
+  });
 };
 
 // (The add-to-playlist picker, shared by the stage, playlists, Recent, Fresh,
@@ -347,7 +355,8 @@ firetable.actions.lastGrabList = function () {
   var id = null;
   try { id = localStorage.getItem("ft-lastGrabList"); } catch (e) { /* storage off: always ask */ }
   if (id == null) return null;
-  var exists = String(id) === "0" || $('#listpicker option').filter(function () { return this.value === String(id); }).length > 0;
+  var picker = document.getElementById("listpicker");
+  var exists = String(id) === "0" || (!!picker && Array.prototype.some.call(picker.options, function (o) { return o.value === String(id); }));
   return exists ? String(id) : null;
 };
 firetable.actions.rememberGrabList = function (id) {
@@ -507,12 +516,13 @@ firetable.ui.renderGrabStats = function () {
   var g = firetable.grabs, tracks = g.tracks, keys = Object.keys(tracks);
   var total = g.sum ? g.sum.n : keys.reduce(function (n, k) { return n + Object.keys(tracks[k] || {}).length; }, 0);
   var trackCount = g.sum ? g.sum.t : keys.length;
-  var $el = $('#grabStats');
-  if (!total) { $el.text('When listeners add a track you played to their playlists, you\'ll see the count here. Only you can see it.'); return; }
-  $el.empty()
-    .append($('<strong></strong>').text(total.toLocaleString()))
-    .append(document.createTextNode(total === 1 ? ' grab' : ' grabs'))
-    .append(document.createTextNode(' across ' + trackCount.toLocaleString() + (trackCount === 1 ? ' track' : ' tracks') + '. Only you can see this.'));
+  var el = document.getElementById('grabStats');
+  if (!el) return;
+  if (!total) { el.textContent = 'When listeners add a track you played to their playlists, you\'ll see the count here. Only you can see it.'; return; }
+  var strong = document.createElement('strong');
+  strong.textContent = total.toLocaleString();
+  el.replaceChildren(strong, (total === 1 ? ' grab' : ' grabs') +
+    ' across ' + trackCount.toLocaleString() + (trackCount === 1 ? ' track' : ' tracks') + '. Only you can see this.');
 };
 
 // ─── LinkGrabber (Drag-and-Drop Track Detection) ─────────────────────────────
@@ -760,898 +770,10 @@ firetable.ui.LinkGrabber = {
   }
 };
 
-// ─── Settings Initialization ─────────────────────────────────────────────────
+// (Settings, light mode and density are js/settings.js; which part of Live
+// shows is js/nav-state.js.)
 
-/**
- * Restore user settings from localStorage and apply them to the UI.
- * Called once during firetable.ui.init().
- */
-firetable.ui.initSettings = function () {
-
-  /**
-   * Read an on/off setting. Anything other than "true"/"false" (missing, or
-   * mangled by an extension) falls back to the default and is rewritten.
-   */
-  function readSetting(key, fallback) {
-    var raw = localStorage[key];
-    if (raw === "true") return true;
-    if (raw === "false") return false;
-    localStorage[key] = fallback;
-    return fallback;
-  }
-
-  // ── Disable Media Playback ──
-  firetable.disableMediaPlayback = readSetting(STORAGE.disableMedia, false);
-  $("#mediaDisableToggle").prop("checked", firetable.disableMediaPlayback);
-  if (firetable.disableMediaPlayback) firetable.ui.hidePlayerControls();
-
-  // ── Show Inline Images ──
-  firetable.showImages = readSetting(STORAGE.showImages, false);
-  document.getElementById("showImagesToggle").checked = firetable.showImages;
-
-  // ── Show Avatars ──
-  firetable.showAvatars = readSetting(STORAGE.showAvatars, true);
-  $("#showAvatarsToggle").prop("checked", firetable.showAvatars);
-  if (!firetable.showAvatars) document.getElementById("actualChat").classList.add("avatarsOff");
-
-  // ── Show Song Announcements ──
-  firetable.showSongAnnouncements = readSetting(STORAGE.showSongAnnouncements, true);
-  $("#showSongAnnouncementsToggle").prop("checked", firetable.showSongAnnouncements);
-
-  // ── Share "is typing" (#33) ──
-  firetable.shareTyping = readSetting(STORAGE.shareTyping, true);
-  $("#shareTypingToggle").prop("checked", firetable.shareTyping);
-
-  // ── Chat Sound (Badoop) ──
-  firetable.playBadoop = readSetting(STORAGE.badoop, true);
-  $("#badoopToggle").prop("checked", firetable.playBadoop);
-
-  // ── Desktop Notifications for Mentions ──
-  // Older versions saved this setting under the key "undefined"; move it.
-  var legacyDtnm = localStorage["undefined"];
-  if ((legacyDtnm === "true" || legacyDtnm === "false") &&
-      typeof localStorage[STORAGE.notifyMentions] == "undefined") {
-    localStorage[STORAGE.notifyMentions] = legacyDtnm;
-  }
-  if (legacyDtnm === "true" || legacyDtnm === "false") localStorage.removeItem("undefined");
-  firetable.desktopNotifyMentions = readSetting(STORAGE.notifyMentions, false);
-  $("#desktopNotifyMentionsToggle").prop("checked", firetable.desktopNotifyMentions);
-
-  // ── Screen Control (on/off/sync) ──
-  var screenControl = localStorage[STORAGE.screenControl];
-  if (["sync", "on", "off"].indexOf(screenControl) === -1) {
-    localStorage[STORAGE.screenControl] = "sync";
-    firetable.screenControl = "sync";
-  } else {
-    firetable.screenControl = screenControl;
-    if (screenControl == "on") {
-      firetable.utilities.screenDown();
-    } else if (screenControl == "off") {
-      firetable.utilities.screenUp();
-    } else if (screenControl == "sync") {
-      if (firetable.screenSyncPos) firetable.utilities.screenDown();
-      else firetable.utilities.screenUp();
-    }
-  }
-  firetable.ui.updateScreenBtn(firetable.screenControl);
-
-  // ── View density (#142) ──
-  firetable.ui.applyDensity(localStorage[STORAGE.density]);
-
-  // ── Avatar Style ──
-  var savedAvatarStyle = localStorage[STORAGE.avatarStyle];
-  if (savedAvatarStyle) {
-    firetable.avatarStyle = savedAvatarStyle;
-    $("#avatarStylePicker").val(savedAvatarStyle);
-  }
-
-  firetable.ui.applySongAnnouncementVisibility();
-};
-
-/**
- * Light mode on or off (js/head.js keeps the choice on this device). The
- * Turntable theme has its own look, so there it only says so.
- */
-firetable.ui.toggleLook = function () {
-  var look = ftLook.toggle();
-  if (firetable.tt && firetable.tt.isOn()) {
-    firetable.ui.toast((look === "light" ? "Light mode is on" : "Light mode is off") + ". You'll see it when you leave the Turntable theme.");
-  }
-  return look;
-};
-
-/**
- * Every light mode control shows the state: the header button (pressed, and
- * its tooltip; CSS shows its sun or moon), the account menu's switch and the
- * Settings picker.
- * @param {string} look - "light" | "dark": showing now
- * @param {string} pref - "dark" | "light" | "auto": the choice on this device
- */
-firetable.ui.showLook = function (look, pref) {
-  var light = look === "light";
-  var head = document.getElementById("nav-look");
-  if (head) {
-    head.setAttribute("aria-pressed", light ? "true" : "false"); // its sun or moon is CSS's (data-look)
-    var tip = document.getElementById("tip-nav-look");
-    if (tip) tip.textContent = light ? "Dark mode" : "Light mode";
-  }
-  var item = document.getElementById("nav-acctLook");
-  if (item) {
-    item.setAttribute("aria-checked", light ? "true" : "false");
-    item.querySelector("i").textContent = light ? "light_mode" : "dark_mode";
-  }
-  $("#lookPicker").val(pref);
-};
-
-/**
- * Compact / Cozy / Comfortable spacing for playlists, Recent and chat.
- * @param {string} density - "compact" | "cozy" | "comfortable"
- */
-firetable.ui.applyDensity = function (density) {
-  if (["compact", "cozy", "comfortable"].indexOf(density) === -1) density = "cozy";
-  document.body.classList.remove("density-compact", "density-cozy", "density-comfortable");
-  document.body.classList.add("density-" + density);
-  $("#densityPicker").val(density);
-  return density;
-};
-
-/**
- * Toggle visibility of song announcement rows in chat based on user setting.
- */
-firetable.ui.applySongAnnouncementVisibility = function () {
-  var el = document.getElementById("actualChat");
-  if (!el) return;
-  el.classList.toggle("songAnnouncementsOff", firetable.showSongAnnouncements === false);
-};
-
-// ─── Miscellaneous UI Event Bindings ─────────────────────────────────────────
-
-/**
- * Bind all remaining UI events that don't belong in chat/search/playlist/users/room:
- * modals, settings toggles, grab, volume, mini-mode, emoji picker, etc.
- * Called once from firetable.ui.init().
- */
-
-// ─── Navigation State ─────────────────────────────────────────────────────────
-// Tracks three independent pieces of state:
-//   view         – which content view is active (playlists|history|cards)
-//   side         – which side panel is active at medium (chat|people)
-//   mobileSection – which group shows on mobile (view|chat|people)
-// All three are persisted to localStorage so refresh restores the exact state.
-
-firetable.nav = {
-  view: 'playlists',
-  side: 'chat',
-  mobileSection: 'chat', // phones open on Chat until someone picks another tab
-  _isFading: false,
-  _fadeMs: 180,
-
-  _validViews:   ['playlists', 'history', 'cards'],
-  _validSides:   ['chat', 'people'],
-  _validMobile:  ['view', 'chat', 'people'],
-  _viewTabMap:   { playlists: 'mm-playlists', history: 'mm-history', cards: 'mm-cards' },
-  _mainPanels:   ['#queuebox', '#thehistoryWrap', '#cardsWrap'],
-  _sidePanels:   ['#actualChat', '#usersbox'],
-
-  _collectVisiblePanels: function (selectors) {
-    var out = [];
-    selectors.forEach(function (sel) {
-      var $el = $(sel);
-      if ($el.length && $el.is(':visible')) out.push($el);
-    });
-    return out;
-  },
-
-  _clearFadeStyles: function (selectors) {
-    selectors.forEach(function (sel) {
-      $(sel).css({ opacity: '', transition: '' });
-    });
-  },
-
-  _withFade: function (selectors, mutator) {
-    var n = firetable.nav;
-    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // The switch always lands, whatever fails on the way (a refused write in
-    // mutator's save, #64): the view still changes and the fade never sticks.
-    var change = function () {
-      try { mutator(); } catch (e) { console.warn('[firetable] switching views:', e); }
-      n.apply();
-    };
-    if (reduceMotion || n._isFading) {
-      change();
-      n._clearFadeStyles(selectors);
-      return;
-    }
-
-    var fadeOutPanels = n._collectVisiblePanels(selectors);
-    n._isFading = true;
-
-    fadeOutPanels.forEach(function ($el) {
-      $el.css({ transition: 'opacity ' + n._fadeMs + 'ms ease', opacity: 0 });
-    });
-
-    setTimeout(function () {
-      try {
-        change();
-      } catch (e) {
-        n._clearFadeStyles(selectors);
-        n._isFading = false;
-        throw e;
-      }
-
-      var fadeInPanels = n._collectVisiblePanels(selectors);
-      fadeInPanels.forEach(function ($el) {
-        $el.css({ opacity: 0, transition: 'opacity ' + n._fadeMs + 'ms ease' });
-      });
-
-      requestAnimationFrame(function () {
-        fadeInPanels.forEach(function ($el) {
-          $el.css('opacity', 1);
-        });
-      });
-
-      setTimeout(function () {
-        n._clearFadeStyles(selectors);
-        n._isFading = false;
-      }, n._fadeMs + 30);
-    }, n._fadeMs);
-  },
-
-  /** Persist current state to localStorage. */
-  save: function () {
-    localStorage[STORAGE.navView]   = firetable.nav.view;
-    localStorage[STORAGE.navSide]   = firetable.nav.side;
-    localStorage[STORAGE.navMobile] = firetable.nav.mobileSection;
-  },
-
-  restore: function () {
-    var n = firetable.nav;
-
-    // URL path takes priority for viewNav (handles old bookmarks / shared links)
-    var pathMatch = location.pathname.match(/\/(playlists|history|cards)\/?$/);
-    if (pathMatch) {
-      n.view = pathMatch[1];
-      n.mobileSection = 'view';
-      // Clean up the URL so it doesn't look like we still do path-based routing
-      history.replaceState(null, '', location.pathname.replace(/\/(playlists|history|cards)\/?$/, '/'));
-    } else {
-      var sv = localStorage[STORAGE.navView];
-      if (sv && n._validViews.indexOf(sv) !== -1) n.view = sv;
-    }
-    var ss = localStorage[STORAGE.navSide];
-    if (ss && n._validSides.indexOf(ss) !== -1) n.side = ss;
-
-    var sm = localStorage[STORAGE.navMobile];
-    if (sm && n._validMobile.indexOf(sm) !== -1) n.mobileSection = sm;
-
-    n.save();
-  },
-
-  /** Set the active content view. */
-  setView: function (name) {
-    var n = firetable.nav;
-    n._withFade(n._mainPanels, function () {
-      n.view = name;
-      n.mobileSection = 'view';
-      n.save();
-    });
-  },
-
-  /** Set the active side panel (chat or people). */
-  setSide: function (name) {
-    var n = firetable.nav;
-    n._withFade(n._sidePanels, function () {
-      n.side = name;
-      n.mobileSection = name; // 'chat' or 'people'
-      n.save();
-    });
-  },
-
-  /** Handle a mini-mode tab click by its element ID. */
-  setMobileTab: function (tabId) {
-    var n = firetable.nav;
-    var viewMap = { 'mm-playlists': 'playlists', 'mm-history': 'history', 'mm-cards': 'cards' };
-    var isMd = window.matchMedia('(min-width: 640px)').matches;
-    var isViewTab = !!viewMap[tabId];
-    var selectors = !isMd
-      ? n._mainPanels.concat(n._sidePanels)
-      : (isViewTab ? n._mainPanels : n._sidePanels);
-
-    n._withFade(selectors, function () {
-      if (viewMap[tabId]) {
-        n.view = viewMap[tabId];
-        n.mobileSection = 'view';
-      } else if (tabId === 'mmchat') {
-        n.side = 'chat';
-        n.mobileSection = 'chat';
-      } else if (tabId === 'mmusrs') {
-        n.side = 'people';
-        n.mobileSection = 'people';
-      }
-      n.save();
-    });
-  },
-
-  /** Apply the current nav state to the DOM based on viewport size. */
-  apply: function () {
-    var n    = firetable.nav;
-    var $g   = $('#mainGrid');
-    var isLg = window.matchMedia('(min-width: 1024px)').matches;
-    var isMd = window.matchMedia('(min-width: 640px)').matches;
-
-    // ── View class (always) ──
-    $g.removeClass('view-playlists view-history view-cards')
-      .addClass('view-' + n.view);
-
-    // ── Layout classes ──
-    $g.removeClass('mmqueue mmchat mmusrs');
-
-    if (isLg) {
-      // 1024px+: chat AND people always visible (CSS overrides).
-      // Still set a layout class so resizing down transitions smoothly.
-      $g.addClass(n.side === 'people' ? 'mmusrs' : 'mmchat');
-      // Mini-mode: mark active view tab; sidepanel-tabs: mark active side
-      $('#minimodeoptions .tab').removeClass('on');
-      $('#' + n._viewTabMap[n.view]).addClass('on');
-      $('#sidepanel-tabs .tab').removeClass('on');
-      $('#sp-' + n.side).addClass('on');
-    } else if (isMd) {
-      // 640px–1023px: side panel = chat or people
-      $g.addClass(n.side === 'people' ? 'mmusrs' : 'mmchat');
-      // Mini-mode: mark active view tab; sidepanel-tabs: mark active side
-      $('#minimodeoptions .tab').removeClass('on');
-      $('#' + n._viewTabMap[n.view]).addClass('on');
-      $('#sidepanel-tabs .tab').removeClass('on');
-      $('#sp-' + n.side).addClass('on');
-    } else {
-      // Mobile: one panel at a time
-      if (n.mobileSection === 'people') {
-        $g.addClass('mmusrs');
-      } else if (n.mobileSection === 'chat') {
-        $g.addClass('mmchat');
-      } else {
-        $g.addClass('mmqueue');
-      }
-      // Live's tabs (Playlists is the bottom tab bar's Library on phones)
-      $('#minimodeoptions .tab').removeClass('on');
-      if (n.mobileSection === 'people') {
-        $('#mmusrs').addClass('on');
-      } else if (n.mobileSection === 'chat') {
-        $('#mmchat').addClass('on');
-      } else {
-        $('#' + n._viewTabMap[n.view]).addClass('on');
-      }
-    }
-
-        // Keep screen readers in sync with the visual tab state
-    $('#minimodeoptions .tab, #sidepanel-tabs .tab').each(function () {
-      this.setAttribute('aria-selected', this.classList.contains('on') ? 'true' : 'false');
-    });
-
-    // Load the card collection when the Cards view is opened, not on every
-    // layout pass (breakpoint changes, tab clicks, logins all call apply)
-    if (n.view === 'cards' && n._cardsShown !== true) firetable.actions.cardCase();
-    n._cardsShown = n.view === 'cards';
-    // Recent downloads the first time it's opened (Fresh is Discover's: js/discover-fresh.js)
-    if (n.view === 'history') ftapi.watchFeed('history');
-    // the bottom tab bar on phones: Live or Library
-    if (firetable.discover && firetable.discover.renderTabs) firetable.discover.renderTabs();
-  }
-};
-
-// ── Backward-compat wrapper so any remaining showView calls still work ──
-firetable.ui.showView = function (name) {
-  firetable.nav.setView(name);
-};
-firetable.ui.syncNavState = function () {
-  firetable.nav.apply();
-};
-firetable.ui.getViewFromPath = function () {
-  return firetable.nav.view;
-};
-
-/** Raise or lower the video screen to match the user's screen setting. */
-firetable.ui.applyScreenSetting = function () {
-  var val = firetable.screenControl;
-  if (val === 'on' || (val === 'sync' && firetable.screenSyncPos)) {
-    firetable.utilities.screenDown();
-  } else {
-    firetable.utilities.screenUp();
-  }
-};
-
-firetable.ui.updateScreenBtn = function (val) {
-  var icons  = { on: 'tv', off: 'tv_off', sync: 'live_tv' };
-  var titles = { on: 'Screen: always on', off: 'Screen: disabled', sync: 'Screen: synced' };
-  var title = titles[val] || 'Screen: synced';
-  $('#screenControl').find('[class*="material-symbols-"]').text(icons[val] || 'live_tv');
-  $('#screenControl').attr('aria-label', title);
-  $('#screenControlTip').text(title);
-  var isOn = (val === 'on') || (val === 'sync' && firetable.screenSyncPos);
-  $('#screenControl').toggleClass('on', isOn);
-};
-
-// ─── Floating UI Tooltip ─────────────────────────────────────────────────────
-firetable.ui.tooltip = (function () {
-  var tipEl;
-  var refreshUserTip = null; // set by bind()
-  var openUserTip = null; // set by bind(): a person's card, from anywhere (the Turntable theme's floor)
-
-  // Touch screens fire a fake hover on tap, which would leave tips stuck open
-  var noHover = window.matchMedia('(hover: none)');
-
-  function show(anchor, text) {
-    if (noHover.matches) return;
-    tipEl.textContent = text;
-    tipEl.style.visibility = 'hidden';
-    tipEl.classList.add('is-visible');
-    FloatingUIDOM.computePosition(anchor, tipEl, {
-      placement: 'top',
-      strategy: 'fixed',
-      middleware: [
-        FloatingUIDOM.offset(6),
-        FloatingUIDOM.flip(),
-        FloatingUIDOM.shift({ padding: 8 })
-      ]
-    }).then(function (pos) {
-      tipEl.style.left = pos.x + 'px';
-      tipEl.style.top  = pos.y + 'px';
-      tipEl.style.visibility = 'visible';
-    });
-  }
-
-  function hide() {
-    tipEl.classList.remove('is-visible');
-  }
-
-  function bind() {
-    tipEl = document.getElementById('ft-tooltip');
-
-    // ── Chat: what was playing when a message was posted (#139) ──
-    var playingText = function (el) {
-      var song = firetable.utilities.songPlayingAt(el.getAttribute('data-time'));
-      if (!song) return '';
-      return '♪ ' + firetable.ui.strip(song.artist + ' - ' + song.title) + (song.dj ? ' · DJ ' + song.dj : '');
-    };
-    // A message from before this song needs Recent, which loads on first use
-    var withPlays = function (el, done) {
-      var time = Number(el.getAttribute('data-time'));
-      var now = firetable.song;
-      if (ftapi.feedStarted('history') || (now && now.cid != 0 && time >= Number(now.started))) return done();
-      ftapi.watchFeed('history').then(done);
-    };
-    $('#chats').on('mouseenter.ft-tooltip', '.chatTime[data-time]', function () {
-      var el = this;
-      withPlays(el, function () {
-        var text = playingText(el);
-        if (text && el.matches(':hover')) show(el, text);
-      });
-    }).on('mouseleave.ft-tooltip', '.chatTime', hide)
-      .on('click.ft-tooltip', '.chatTime[data-time]', function () {
-        // touch screens have no hover: tap the time instead
-        if (!noHover.matches) return;
-        var el = this;
-        withPlays(el, function () {
-          var text = playingText(el);
-          if (text) firetable.ui.toast(text);
-        });
-      });
-
-    // ── Deck: DJ name on plaque hover ──
-    $(document).on('mouseenter.ft-tooltip', '#deck .djname', function () {
-      var playcount = $(this).siblings('.playcount').text().trim();
-      if (playcount) show(this, playcount);
-    }).on('mouseleave.ft-tooltip', '#deck .djname', hide);
-
-    // ── Deck icon buttons + departure indicator: title-based ──
-    $('#deck').on('mouseenter.ft-tooltip', '[title]', function () {
-      var $el = $(this), text = $el.attr('title');
-      $el.attr('data-ft-title', text).removeAttr('title');
-      show(this, text);
-    }).on('mouseleave.ft-tooltip', '[data-ft-title]', function () {
-      var $el = $(this);
-      $el.attr('title', $el.attr('data-ft-title')).removeAttr('data-ft-title');
-      hide();
-    });
-
-    // ── Themebox buttons ──
-    $('#themebox').on('mouseenter.ft-tooltip', '[title]', function () {
-      var $el = $(this), text = $el.attr('title');
-      $el.attr('data-ft-title', text).removeAttr('title');
-      show(this, text);
-    }).on('mouseleave.ft-tooltip', '[data-ft-title]', function () {
-      var $el = $(this);
-      $el.attr('title', $el.attr('data-ft-title')).removeAttr('data-ft-title');
-      hide();
-    });
-
-    // ── Queue list: overflow-only title tooltip for track names ──
-    $('#queuelist').on('mouseenter.ft-tooltip', '.listwords', function () {
-      // rows show Title · Artist; the tip gives the stored "Artist - Title"
-      var name = this.querySelector('.q-name') || this;
-      if (name.scrollWidth > name.offsetWidth) show(this, $(this).closest('.pvbar').attr('data-tags') || $(this).text().trim());
-    }).on('mouseleave.ft-tooltip', '.listwords', hide);
-
-    // ── Queue list: title-based tooltips for song action buttons ──
-    $('#queuelist').on('mouseenter.ft-tooltip', '[title]', function () {
-      var $el = $(this), text = $el.attr('title');
-      $el.attr('data-ft-title', text).removeAttr('title');
-      show(this, text);
-    }).on('mouseleave.ft-tooltip', '[data-ft-title]', function () {
-      var $el = $(this);
-      $el.attr('title', $el.attr('data-ft-title')).removeAttr('data-ft-title');
-      hide();
-    });
-
-    // ── History: title-based tooltips ──
-    $('#thehistoryWrap').on('mouseenter.ft-tooltip', '[title]', function () {
-      var $el = $(this), text = $el.attr('title');
-      $el.attr('data-ft-title', text).removeAttr('title');
-      show(this, text);
-    }).on('mouseleave.ft-tooltip', '[data-ft-title]', function () {
-      var $el = $(this);
-      $el.attr('title', $el.attr('data-ft-title')).removeAttr('data-ft-title');
-      hide();
-    });
-
-    // ── History: DJ avatar name tooltip ──
-    $('#thehistoryWrap').on('mouseenter.ft-tooltip', '.dj-avatar-tip[aria-label]', function () {
-      var text = $(this).attr('aria-label');
-      if (text) show(this, text);
-    }).on('mouseleave.ft-tooltip', '.dj-avatar-tip', hide);
-
-    // ── On-deck DJ avatars: name + play count tooltip ──
-    $(document).on('mouseenter.ft-tooltip', '#deck .ondeck-slot:not(.empty), #ondeck .ondeck-slot:not(.empty)', function () {
-      var $el   = $(this);
-      var name  = $el.attr('aria-label') || '';
-      var plays = parseInt($el.data('plays'), 10);
-      var limit = firetable.playlimit;
-      var text  = name + (plays ? ' \u00b7 ' + firetable.people.plays(plays, limit).shown : ''); // the people list's words (it was "2/∞")
-      if (text) show(this, text);
-    }).on('mouseleave.ft-tooltip', '#deck .ondeck-slot:not(.empty), #ondeck .ondeck-slot:not(.empty)', hide);
-
-    // ── User list: title-based tooltips (for blocked icon etc.) ──
-    $('#allUsersWrap').on('mouseenter.ft-tooltip', '[title]', function () {
-      var $el = $(this), text = $el.attr('title');
-      $el.attr('data-ft-title', text).removeAttr('title');
-      show(this, text);
-    }).on('mouseleave.ft-tooltip', '[data-ft-title]', function () {
-      var $el = $(this);
-      $el.attr('title', $el.attr('data-ft-title')).removeAttr('data-ft-title');
-      hide();
-    });
-
-    // ── User list: rich user info tooltip on .prson hover ──
-    var userTipEl = document.getElementById('ft-user-tip');
-    var userTipTooltipEl = document.getElementById('ft-user-tip-tooltip');
-    var $userTip  = $(userTipEl);
-    var _cardCountCache = {};
-    var _currentAnchorEl = null;
-
-    function setUserTipTailSide(anchorEl) {
-      if (!anchorEl || !userTipEl) return;
-
-      var anchorRect = anchorEl.getBoundingClientRect();
-      var popRect = userTipEl.getBoundingClientRect();
-      var anchorCx = anchorRect.left + (anchorRect.width / 2);
-      var anchorCy = anchorRect.top + (anchorRect.height / 2);
-      var popCx = popRect.left + (popRect.width / 2);
-      var popCy = popRect.top + (popRect.height / 2);
-      var dx = popCx - anchorCx;
-      var dy = popCy - anchorCy;
-      var side = 'left';
-
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        side = dx >= 0 ? 'left' : 'right';
-      } else {
-        side = dy >= 0 ? 'top' : 'bottom';
-      }
-
-      userTipEl.classList.remove('tail-left', 'tail-right', 'tail-top', 'tail-bottom');
-      userTipEl.classList.add('tail-' + side);
-    }
-
-    // Clear anchor-name when the popover is dismissed (light-dismiss or Escape)
-    userTipEl.addEventListener('toggle', function (e) {
-      if (e.newState === 'closed' && _currentAnchorEl) {
-        _currentAnchorEl.style.removeProperty('anchor-name');
-        _currentAnchorEl = null;
-      }
-      if (e.newState === 'closed') {
-        userTipTooltipEl.classList.remove('is-visible');
-        userTipTooltipEl.removeAttribute('data-anchor');
-        $(userTipEl).find('[data-ft-title]').each(function () {
-          var $btn = $(this);
-          $btn.attr('title', $btn.attr('data-ft-title')).removeAttr('data-ft-title');
-        });
-      }
-    });
-
-    // ── User tip action buttons: deterministic JS-positioned tooltips ──
-    function positionUserTipTooltip(anchorBtn) {
-      if (!anchorBtn) return;
-      var rect = anchorBtn.getBoundingClientRect();
-      userTipTooltipEl.style.left = (rect.left + (rect.width / 2)) + 'px';
-      userTipTooltipEl.style.top = rect.top + 'px';
-    }
-
-    $(userTipEl).on('mouseenter.ft-tooltip-internal', '.utt-icon-btn', function () {
-      var $el = $(this);
-      var text = $el.attr('data-ft-title') || $el.attr('title');
-      if (!text) return;
-      if ($el.attr('title')) {
-        $el.attr('data-ft-title', text).removeAttr('title');
-      }
-      userTipTooltipEl.textContent = text;
-      positionUserTipTooltip(this);
-      userTipTooltipEl.classList.add('is-visible');
-    }).on('mouseleave.ft-tooltip-internal', '.utt-icon-btn', function () {
-      var $el = $(this);
-      if ($el.attr('data-ft-title')) {
-        $el.attr('title', $el.attr('data-ft-title')).removeAttr('data-ft-title');
-      }
-      userTipTooltipEl.classList.remove('is-visible');
-      userTipTooltipEl.style.left = '';
-      userTipTooltipEl.style.top = '';
-    });
-
-    // Where a user is DJing: on the deck, on the waitlist (with their place
-    // in line), or neither.
-    function djStatus(userid) { return firetable.ui.djStatus(userid); }
-
-    // The deck and waitlist are redrawn whenever they change, which takes the
-    // card's anchor away. Keep an open card on the same person: re-anchor it
-    // to wherever they show up now and refresh what it says.
-    function findUserAnchor(userid) {
-      var esc = window.CSS && CSS.escape ? CSS.escape(userid) : userid;
-      var candidates = [
-        '#ondeck .ondeck-slot[data-djid="' + esc + '"]',
-        '#usersWaitlist .waitlist-item[data-userid="' + esc + '"] .ft-avatar',
-        '#allUsersWrap .prson[data-userid="' + esc + '"] .ft-avatar'
-      ];
-      for (var i = 0; i < candidates.length; i++) {
-        var el = document.querySelector(candidates[i]);
-        if (el && el.getClientRects().length) return el;
-      }
-      return null;
-    }
-
-    openUserTip = function (anchorEl, userid) { showUserTip(anchorEl, userid); };
-    refreshUserTip = function () {
-      if (!userTipEl.matches(':popover-open')) return;
-      var uid = $userTip.attr('data-for');
-      if (!uid || !(ftapi.users && ftapi.users[uid])) { userTipEl.hidePopover(); return; }
-      var anchor = (_currentAnchorEl && _currentAnchorEl.isConnected && _currentAnchorEl.getClientRects().length)
-        ? _currentAnchorEl : findUserAnchor(uid);
-      if (!anchor) { userTipEl.hidePopover(); return; }
-      showUserTip(anchor, uid);
-    };
-
-    function showUserTip(anchorEl, userid) {
-      var userData = ftapi.users && ftapi.users[userid];
-      if (!userData) return;
-
-      function getBlockActionState(targetUser, targetUid) {
-        var isCurrentlyBlocked = !!(ftapi.blockedUsers && ftapi.blockedUsers[targetUid]);
-        if (isCurrentlyBlocked) {
-          return { canToggle: true, title: 'Unblock' };
-        }
-        if (targetUid === ftapi.uid) {
-          return { canToggle: false, title: 'You cannot block yourself.' };
-        }
-        if (targetUser.hostbot) {
-          return { canToggle: false, title: 'You cannot block the room bot.' };
-        }
-        if (targetUser.supermod) {
-          return { canToggle: false, title: 'You cannot block a supermod.' };
-        }
-        if (targetUser.mod) {
-          return { canToggle: false, title: 'You cannot block a moderator.' };
-        }
-        return { canToggle: true, title: 'Block' };
-      }
-
-      var role = userData.hostbot  ? 'Bot'
-               : userData.supermod ? 'Supermod'
-               : userData.mod      ? 'Mod'
-               : 'Member';
-
-      var facts = [];
-
-      // Name always at the top
-      facts.push({ label: 'Name', val: firetable.utilities.htmlEscape(userData.username || '') });
-
-      if (userData.joined) {
-        facts.push({ label: 'Joined', val: firetable.utilities.format_date(userData.joined) });
-      }
-
-      facts.push({ label: 'Role', val: role });
-
-      // Here or away, and for how long (js/people.js: the same rule as the members' list)
-      if (!userData.hostbot && firetable.people) facts.push({ label: 'Status', val: firetable.people.status(userid).label });
-
-      // Cards (async — placeholder first)
-      facts.push({ label: 'Cards', val: '<span class="utt-cards-val">…</span>' });
-
-      // Their Discover page: what they play most, their sound, similar DJs
-      var djPage = firetable.discover && firetable.discover.djPage && firetable.discover.djPage(userid, userData.username);
-      if (djPage) facts.push({ label: 'Plays', val: '<a class="utt-djpage" href="' + firetable.utilities.htmlEscape(djPage) + '">Their DJ page</a>' });
-
-      // DJ status last: the same card for the deck and the waitlist (#259)
-      var dj = djStatus(userid);
-      if (dj.where === 'deck') {
-        var playingNow = !!(firetable.song && firetable.song.djid === userid);
-        facts.push({ label: 'DJ', val: playingNow ? 'Playing now' : 'On deck' });
-        facts.push({ label: 'This turn', val: firetable.utilities.htmlEscape(firetable.people.plays(dj.entry.plays || 0, firetable.playlimit).shown) });
-      } else if (dj.where === 'waitlist') {
-        facts.push({ label: 'DJ', val: 'Waitlist, ' + dj.pos + ' of ' + dj.count });
-      }
-      var leaving = firetable.people.bus(dj.entry, dj.where === 'deck' && !!firetable.song && firetable.song.djid === userid);
-      if (leaving) facts.push({ label: 'Leaving', val: firetable.utilities.htmlEscape(leaving.charAt(0).toUpperCase() + leaving.slice(1)) });
-
-      var factsHtml = facts.map(function (f) {
-        return '<div class="utt-fact' + (f.cls ? ' ' + f.cls : '') + '"><span class="utt-label">' + f.label + '</span><span class="utt-val">' + f.val + '</span></div>';
-      }).join('');
-
-      $userTip.find('.utt-facts').html(factsHtml);
-      $userTip.attr('data-for', userid);
-
-      // Set CSS anchor on the clicked .prson element for CSS anchor positioning
-      if (_currentAnchorEl && _currentAnchorEl !== anchorEl) _currentAnchorEl.style.removeProperty('anchor-name');
-      _currentAnchorEl = anchorEl;
-      anchorEl.style.setProperty('anchor-name', '--ft-user-anchor');
-
-      if (!userTipEl.matches(':popover-open')) userTipEl.showPopover();
-      requestAnimationFrame(function () {
-        setUserTipTailSide(anchorEl);
-      });
-
-      // Suppress interaction hints for blocked users and own user
-      var isBlocked = !!(ftapi.blockedUsers && ftapi.blockedUsers[userid]);
-      var isSelf = userid === ftapi.uid;
-      var blockAction = getBlockActionState(userData, userid);
-      $userTip.toggleClass('is-blocked', isBlocked);
-      $userTip.toggleClass('is-self', isSelf);
-      $userTip.toggleClass('can-block', !isSelf);
-      $userTip.find('.utt-at-btn')
-        .toggleClass('is-disabled', isBlocked)
-        .attr('aria-disabled', isBlocked ? 'true' : 'false')
-        .attr('title', isBlocked ? 'Cannot @ mention blocked users. Unblock them first.' : '@ in chat');
-      $userTip.find('.utt-block-btn')
-        .toggleClass('is-disabled', !blockAction.canToggle)
-        .attr('aria-disabled', blockAction.canToggle ? 'false' : 'true')
-        .attr('title', blockAction.title);
-
-      // Mod/supermod actions. Deck and waitlist DJs get the same ones (#259);
-      // the bot's !remove, !removeme and bus commands cover both lists.
-      var ownUser = ftapi.uid && ftapi.users && ftapi.users[ftapi.uid];
-      var isMod = !!(ownUser && (ownUser.mod || ownUser.supermod));
-      var isDj = !!dj.where;
-      var onWaitlist = dj.where === 'waitlist';
-      var name = userData.username || 'them';
-      // Mods can act on someone of lower rank (#121); the bot checks rank too
-      var rank = function (u) { return !u ? 0 : u.supermod ? 2 : u.mod ? 1 : 0; };
-      var outranks = rank(userData) < rank(ownUser);
-      var departureScheduled = !!leaving;
-      $userTip.toggleClass('can-add-to-deck', isMod && !isSelf && !isDj);
-      $userTip.toggleClass('can-remove-from-deck', isMod && !isSelf && isDj && rank(userData) <= rank(ownUser));
-      $userTip.toggleClass('can-step-down', isSelf && isDj);
-      $userTip.toggleClass('can-bus-other', isMod && !isSelf && isDj && outranks);
-      $userTip.toggleClass('departure-on', departureScheduled);
-      $userTip.find('.utt-remove-deck-btn')
-        .attr('title', onWaitlist ? 'Remove from waitlist' : 'Remove from deck');
-      $userTip.find('.utt-stepdown-btn')
-        .attr('title', onWaitlist ? 'Leave the waitlist' : 'Step down from deck');
-      $userTip.find('.utt-bus-btn').attr('title', isSelf
-        ? (departureScheduled ? "You're stepping down " + leaving + ': change or stay' : 'Catch the bus: after this song, a few more, or in a while')
-        : (departureScheduled ? name + ' steps down ' + leaving + ': change or let them stay' : 'Send ' + name + ' home: after a song or more, or in a while'));
-      $userTip.find('.utt-deck-btn')
-        .removeClass('is-disabled')
-        .attr('aria-disabled', 'false')
-        .attr('title', 'Add to deck');
-
-      // Resolve card count
-      if (_cardCountCache.hasOwnProperty(userid)) {
-        $userTip.find('.utt-cards-val').text(_cardCountCache[userid]);
-      } else {
-        ftapi.db().ref("cards")
-          .orderByChild('owner').equalTo(userid)
-          .once("value")
-          .then(function (snap) {
-            var count = snap.numChildren();
-            _cardCountCache[userid] = count;
-            if ($userTip.attr('data-for') === userid) {
-              $userTip.find('.utt-cards-val').text(count);
-            }
-          });
-      }
-    }
-
-    $(userTipEl)
-      .on('click', '[data-action="chat-at"]', function () {
-        if ($(this).hasClass('is-disabled')) return;
-        var uid = $userTip.attr('data-for');
-        var userData = uid && ftapi.users && ftapi.users[uid];
-        if (!userData || !userData.username) return;
-        userTipEl.hidePopover();
-        firetable.ui.mentionInChat(userData.username);
-      })
-      .on('click', '[data-action="add-to-deck"]', function () {
-        if ($(this).hasClass('is-disabled')) return;
-        var uid = $userTip.attr('data-for');
-        var userData = uid && ftapi.users && ftapi.users[uid];
-        if (userData && userData.username) {
-          firetable.actions.addDj(userData.username);
-          userTipEl.hidePopover();
-        }
-      })
-      .on('click', '[data-action="remove-from-deck"]', function () {
-        var uid = $userTip.attr('data-for');
-        var userData = uid && ftapi.users && ftapi.users[uid];
-        if (userData && userData.username) {
-          firetable.actions.removeDj(userData.username);
-          userTipEl.hidePopover();
-        }
-      })
-      .on('click', '[data-action="toggle-bus"]', function () {
-        // the bus menu (js/bus-menu.js), where the card was opened from
-        var uid = userTipEl.getAttribute('data-for');
-        var anchor = _currentAnchorEl && _currentAnchorEl.isConnected ? _currentAnchorEl : this;
-        userTipEl.hidePopover();
-        firetable.busMenu.open(anchor, uid, uid !== ftapi.uid && ftapi.users[uid] ? ftapi.users[uid].username : '');
-      })
-      .on('click', '[data-action="step-down"]', function () {
-        firetable.actions.stepDown();
-        userTipEl.hidePopover();
-      })
-      .on('click', '[data-action="toggle-block"]', function () {
-        if ($(this).hasClass('is-disabled')) return;
-        var uid = $userTip.attr('data-for');
-        var userData = uid && ftapi.users && ftapi.users[uid];
-        if (!userData || !userData.username) return;
-        var isCurrentlyBlocked = !!(ftapi.blockedUsers && ftapi.blockedUsers[uid]);
-        if (isCurrentlyBlocked) {
-          ftapi.actions.unblockUser(userData.username, function () {});
-          $userTip.removeClass('is-blocked').removeClass('no-interact');
-          $userTip.find('.utt-block-btn').attr('title', 'Block');
-        } else {
-          ftapi.actions.blockUser(userData.username, function () {});
-          $userTip.addClass('is-blocked').addClass('no-interact');
-          $userTip.find('.utt-block-btn').attr('title', 'Unblock');
-        }
-        userTipEl.hidePopover();
-      });
-
-    // their DJ page opens in Discover; the card's job is done
-    $(document).on('click.ft-usertip', '.utt-djpage', function () {
-      if (userTipEl.matches(':popover-open')) userTipEl.hidePopover();
-    });
-    $('#allUsersWrap').on('click.ft-usertip', '.prson .ft-avatar', function () {
-      var uid = $(this).closest('.prson').attr('data-userid');
-      if (uid) showUserTip(this, uid);
-    });
-    $('#usersWaitlist').on('click.ft-usertip', '.waitlist-item[data-userid] .ft-avatar', function () {
-      var uid = $(this).closest('.waitlist-item').attr('data-userid');
-      if (uid) showUserTip(this, uid);
-    }).on('keydown.ft-usertip', '.waitlist-item[data-userid] .ft-avatar[role="button"]', function (e) {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      $(this).trigger('click');
-    });
-    $(document).on('click.ft-usertip', '#deck .ondeck-slot:not(.empty), #ondeck .ondeck-slot:not(.empty)', function () {
-      var uid = $(this).data('djid');
-      if (uid) showUserTip(this, uid);
-    });
-  }
-
-  return {
-    bind: bind, show: show, hide: hide,
-    // Keep an open user card in step with the deck and waitlist
-    refreshUserTip: function () { if (refreshUserTip) refreshUserTip(); },
-    // a person's card beside `anchorEl`
-    user: function (anchorEl, userid) { if (openUserTip) openUserTip(anchorEl, userid); }
-  };
-})();
+// (The tooltips are js/tooltips.js, and a person's card js/user-tip.js.)
 
 /**
  * Phones: when the on-screen keyboard opens it can cover the field being
@@ -1771,40 +893,153 @@ firetable.ui.setupSkipLinks = function () {
   setTimeout(function () { update(); fromTop(); }, 1000);
 };
 
-firetable.ui.setupMiscEvents = function () {
-  firetable.ui.keepFocusedFieldVisible();
-  firetable.ui.setupSkipLinks();
+/** A click on the element with this id runs `fn` (`this` is the element). */
+function onClickId(id, fn) {
+  var el = document.getElementById(id);
+  if (el) el.addEventListener("click", fn);
+}
 
-  // ── Floating UI tooltips ──
-  firetable.ui.tooltip.bind();
-
-  // ── Mini-mode tabs ──
-  $("#minimodeoptions .tab").on("click", function () {
-    firetable.nav.setMobileTab($(this).attr('id'));
+/** Live's tabs: mini-mode (phones), the side panel's (Chat / People at 640px+), and Open in Playlists (#162). */
+function bindLiveTabs() {
+  document.querySelectorAll("#minimodeoptions .tab").forEach(function (t) {
+    t.addEventListener("click", function () { firetable.nav.setMobileTab(this.id); });
   });
-
-  // ── Side-panel tabs (Chat / People at 640px+) ──
-  $("#sidepanel-tabs .tab").on("click", function () {
-    var id = $(this).attr('id');
-    if (id === 'sp-chat') firetable.nav.setSide('chat');
-    else if (id === 'sp-people') firetable.nav.setSide('people');
+  document.querySelectorAll("#sidepanel-tabs .tab").forEach(function (t) {
+    t.addEventListener("click", function () {
+      if (this.id === "sp-chat") firetable.nav.setSide("chat");
+      else if (this.id === "sp-people") firetable.nav.setSide("people");
+    });
   });
-
-  // ── Re-apply nav state when crossing breakpoints ──
-  window.matchMedia('(min-width: 640px)').addEventListener('change', function () {
+  // Re-apply nav state when crossing breakpoints, and on Back and Forward
+  ["(min-width: 640px)", "(min-width: 1024px)"].forEach(function (q) {
+    window.matchMedia(q).addEventListener("change", function () { firetable.nav.apply(); });
+  });
+  window.addEventListener("popstate", function () {
+    firetable.nav.restore();
     firetable.nav.apply();
   });
-  window.matchMedia('(min-width: 1024px)').addEventListener('change', function () {
-    firetable.nav.apply();
-  });
-
-  // ── Open the DJ playlist in the Playlists view (#162) ──
-  $("#djlistOpen").on("click", function () {
-    var listID = $("#djlistpicker").val() || "0";
+  onClickId("djlistOpen", function () {
+    var pick = document.getElementById("djlistpicker");
+    var listID = (pick && pick.value) || "0";
     if (firetable.nav.view !== "playlists" || firetable.nav.mobileSection !== "view") firetable.nav.setView("playlists");
     if (firetable.ui.shownList() !== listID) firetable.ui.pickList(listID);
     else firetable.ui.showQueuePanel();
   });
+}
+
+/**
+ * Keys (1.18): H Fire ("h0t tracks"), G Grab, M mute, L light mode, T the
+ * selected songs to the top, ? the list of keys and commands (#helpBox).
+ * Never while typing, with Ctrl, Cmd or Alt held, or over a dialog. F, V,
+ * Space, / and Shift+arrows are Discover's (discover.js).
+ */
+function bindKeys() {
+  firetable.ui.openHelp = function () {
+    var d = document.getElementById("helpBox");
+    if (d && !d.open) d.showModal();
+  };
+  onClickId("nav-acctHelp", function () {
+    var m = document.getElementById("nav-accountMenu");
+    if (m && m.matches(":popover-open")) m.hidePopover();
+    firetable.ui.openHelp();
+  });
+  var press = function (id) {
+    var el = document.getElementById(id);
+    if (!el || el.disabled) return false;
+    el.click();
+    return true;
+  };
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    var t = e.target;
+    if (/^(input|textarea|select)$/i.test(t.tagName || "") || t.isContentEditable) return;
+    if (document.querySelector("dialog[open]")) return;
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    var queue = document.getElementById("mainqueue");
+    if (k === "?") { e.preventDefault(); firetable.ui.openHelp(); }
+    else if (k === "h" && press("fire")) e.preventDefault();
+    else if (k === "g" && press("grab")) e.preventDefault();
+    else if (k === "m" && press("volstatus")) e.preventDefault();
+    else if (k === "l") { e.preventDefault(); firetable.ui.toggleLook(); }
+    else if (k === "t" && queue && queue.classList.contains("cr-selecting") && press("cr-bulkTop")) e.preventDefault();
+  });
+  // Enter and Space press a role="button" that isn't a real button
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var el = e.target.closest && e.target.closest('[role="button"][tabindex]:not(button):not(a[href])');
+    if (!el) return;
+    e.preventDefault();
+    el.click();
+  });
+}
+
+/** The stage's Skip: its popover beside the button, and Skip now. */
+function bindSkip() {
+  var pop = document.getElementById("skipPopover");
+  if (!pop) return;
+  pop.addEventListener("toggle", function (e) {
+    var btn = document.getElementById("skipTrigger");
+    if (!btn) return;
+    btn.classList.toggle("on", e.newState === "open");
+    if (e.newState !== "open") return;
+    pop.style.visibility = "hidden";
+    firetable.ui.positionPopover(btn, pop, document.getElementById("skipArrow"));
+  });
+  pop.addEventListener("click", function (e) {
+    if (!e.target.closest(".skipNowAction")) return;
+    ftapi.actions.sendBotCommand("!skip");
+    if (pop.matches(":popover-open")) pop.hidePopover();
+  });
+}
+
+/** Open a dialog from its button (.openModal), on one of its tabs when the button says which. */
+function openModal(btn) {
+  var id = btn.getAttribute("data-modal"), tab = btn.getAttribute("data-tab");
+  var dlg = document.getElementById(id);
+  if (!dlg) return;
+  dlg.showModal();
+  if (id === "accountSettingsBox" && firetable.ui.updateUsernamePreview) firetable.ui.updateUsernamePreview();
+  if (!tab) return;
+  dlg.querySelectorAll(".tab").forEach(function (t) { t.classList.toggle("on", t.getAttribute("data-tab") === tab); });
+  dlg.querySelectorAll(".tabPanel").forEach(function (p) { p.classList.remove("active"); });
+  var panel = document.getElementById(tab);
+  if (panel) panel.classList.add("active");
+}
+
+/** Dialogs: their buttons, their tabs, × and a click outside (not on one you must answer). */
+function bindModals() {
+  var forget = function () { var m = document.getElementById("plMachine"); if (m) m.value = ""; };
+  document.querySelectorAll(".openModal").forEach(function (b) {
+    b.addEventListener("click", function () { openModal(this); });
+  });
+  var tabs = document.getElementById("accountSettingsTabs");
+  if (tabs) {
+    tabs.addEventListener("click", function (e) {
+      var t = e.target.closest(".tab");
+      if (t && tabs.contains(t)) firetable.ui.openAccount(t.getAttribute("data-tab"));
+    });
+  }
+  document.querySelectorAll(".closeModal").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var dlg = this.closest("dialog");
+      if (dlg) dlg.close();
+      forget();
+    });
+  });
+  document.querySelectorAll("dialog").forEach(function (d) {
+    d.addEventListener("click", function (e) {
+      if (e.target !== this || this.hasAttribute("data-required")) return;
+      this.close();
+      forget();
+    });
+  });
+}
+
+firetable.ui.setupMiscEvents = function () {
+  firetable.ui.keepFocusedFieldVisible();
+  firetable.ui.setupSkipLinks();
+  firetable.ui.tooltip.bind(); // js/tooltips.js
+  bindLiveTabs();
 
   // ── Grab stats (private to each DJ) ──
   ftapi.events.on('loggedIn', firetable.actions.watchGrabs);
@@ -1813,259 +1048,15 @@ firetable.ui.setupMiscEvents = function () {
   // ── Grab and the add-to-playlist picker (js/steal-picker.js) ──
   firetable.stealPicker.init();
 
-  // Keys (1.18): H Fire ("h0t tracks"), G Grab, M mute, T the selected songs
-  // to the top, ? the list of keys and commands (#helpBox). Never while
-  // typing, with Ctrl, Cmd or Alt held, or over a dialog. F, V, Space, / and
-  // Shift+arrows are Discover's (discover.js).
-  firetable.ui.openHelp = function () {
-    var d = document.getElementById("helpBox");
-    if (d && !d.open) d.showModal();
-  };
-  $("#nav-acctHelp").on("click", function () {
-    var m = document.getElementById("nav-accountMenu");
-    if (m && m.matches(":popover-open")) m.hidePopover();
-    firetable.ui.openHelp();
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-    var t = e.target;
-    if (/^(input|textarea|select)$/i.test(t.tagName || "") || t.isContentEditable) return;
-    if (document.querySelector("dialog[open]")) return;
-    var press = function (id) {
-      var el = document.getElementById(id);
-      if (!el || el.disabled) return false;
-      el.click();
-      return true;
-    };
-    var k = e.key;
-    if (k === "?") { e.preventDefault(); firetable.ui.openHelp(); }
-    else if ((k === "h" || k === "H") && press("fire")) e.preventDefault();
-    else if ((k === "g" || k === "G") && press("grab")) e.preventDefault();
-    else if ((k === "m" || k === "M") && press("volstatus")) e.preventDefault();
-    else if (k === "l" || k === "L") { e.preventDefault(); firetable.ui.toggleLook(); }
-    else if ((k === "t" || k === "T") && $("#mainqueue").hasClass("cr-selecting") && press("cr-bulkTop")) e.preventDefault();
-  });
-
-  // ── Skip popover ──
-  var skipPopoverEl = document.getElementById('skipPopover');
-  if (skipPopoverEl) {
-    skipPopoverEl.addEventListener('toggle', function (e) {
-      var btn = document.getElementById('skipTrigger');
-      if (!btn) return;
-      if (e.newState === 'open') {
-        btn.classList.add('on');
-        skipPopoverEl.style.visibility = 'hidden';
-        firetable.ui.positionPopover(btn, skipPopoverEl, document.getElementById('skipArrow'));
-      } else {
-        btn.classList.remove('on');
-      }
-    });
-  }
-
-  $(document)
-    .off('click.skipNowAction')
-    .on('click.skipNowAction', '#skipPopover .skipNowAction', function () {
-      ftapi.actions.sendBotCommand('!skip');
-      if (skipPopoverEl && skipPopoverEl.matches(':popover-open')) skipPopoverEl.hidePopover();
-    });
-
-  $(window).on('popstate', function () {
-    firetable.nav.restore();
-    firetable.nav.apply();
-  });
-
-  // ── Reload Track ──
-  $("#reloadtrack").on("click", firetable.actions.reloadtrack);
-
-  // ── Volume ──
-  $("#volstatus").on("click", function () {
-    firetable.actions.muteToggle();
-  });
-
-  // ── Modals ──
-  $(".openModal").on("click", function () {
-    var modalContentID = $(this).attr('data-modal');
-    var targetTab = $(this).attr('data-tab');
-    document.getElementById(modalContentID).showModal();
-    if (modalContentID === 'accountSettingsBox' && firetable.ui.updateUsernamePreview) {
-      firetable.ui.updateUsernamePreview();
-    }
-    if (targetTab) {
-      var $modal = $("#" + modalContentID);
-      $modal.find('.tab').removeClass('on');
-      $modal.find('.tabPanel').removeClass('active');
-      $modal.find('.tab[data-tab="' + targetTab + '"]').addClass('on');
-      $('#' + targetTab).addClass('active');
-    }
-  });
-  // ── Modal tab switching ──
-  $('#accountSettingsTabs').on('click', '.tab', function () {
-    firetable.ui.openAccount($(this).attr('data-tab'));
-  });
-  $(".closeModal").on("click", function () {
-    var dlg = $(this).closest("dialog")[0];
-    if (dlg) dlg.close();
-    $("#plMachine").val("");
-  });
-  $("dialog").on("click", function (e) {
-    if (e.target === this && !this.hasAttribute("data-required")) {
-      this.close();
-      $("#plMachine").val("");
-    }
-  });
-
-  // ── Keyboard: Enter / Space activate non-native role="button" elements ──
-  $(document).on('keydown.ftRoleButton', '[role="button"][tabindex]:not(button):not(a[href])', function (e) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      $(this).trigger('click');
-    }
-  });
-
-  // ── Tap to start audio (autoplay was blocked) ──
-  $('#tapToPlay').on('click', function () {
-    firetable.media.tapToPlay();
-  });
-
-  // ── Emoji Picker (js/emoji.js) ──
-  firetable.emojis.bindPicker();
-
-  // ── Settings Toggles ──
-  $('#badoopToggle').change(function () {
-    firetable.debug && console.log("badoop " + (this.checked ? "on" : "off"));
-    localStorage[STORAGE.badoop] = this.checked;
-    firetable.playBadoop = this.checked;
-  });
-  $('#shareTypingToggle').change(function () {
-    localStorage[STORAGE.shareTyping] = this.checked;
-    firetable.shareTyping = this.checked;
-    if (!this.checked) firetable.actions.setTyping(false);
-  });
-  document.getElementById('showImagesToggle').addEventListener('change', function () {
-    firetable.chatImages.setEnabled(this.checked);
-  });
-  $('#mediaDisableToggle').change(function () {
-    firetable.debug && console.log("media disable " + (this.checked ? "on" : "off"));
-    localStorage[STORAGE.disableMedia] = this.checked;
-    firetable.disableMediaPlayback = this.checked;
-    if (this.checked) {
-      if (firetable.scLoaded) firetable.scwidget.pause();
-      if (firetable.ytLoaded) player.stopVideo();
-      firetable.ui.hidePlayerControls();
-    } else {
-      firetable.ui.showPlayerControls();
-      firetable.actions.reloadtrack();
-    }
-    firetable.media.refresh();
-  });
-  // Previews over the room (player.js, firetable.overlayPreview)
-  $('#previewOverToggle').prop('checked', firetable.overlayPreview.on()).change(function () {
-    try { localStorage.setItem(firetable.overlayPreview.KEY, this.checked ? "1" : "0"); } catch (e) { /* private window */ }
-    if (!this.checked) firetable.overlayPreview.stop();
-  });
-  // Your name on public pages (charts, new releases, the visitors' chat)
-  $('#publicNameToggle').change(function () {
-    var on = this.checked;
-    if (!ftapi.uid) return;
-    ftapi.db().ref("users/" + ftapi.uid + "/publicName").set(on).then(function () {
-      firetable.ui.toast(on ? "Your name shows on public pages" : "You show as nobody on public pages", "success");
-    }, function () {
-      firetable.ui.toast("Couldn't save that setting. Try again in a moment.", "error");
-    });
-  });
-  ftapi.events.on("usersChanged", function () {
-    var me = ftapi.uid && ftapi.users && ftapi.users[ftapi.uid];
-    if (me) $("#publicNameToggle").prop("checked", me.publicName !== false);
-  });
-  $('#showAvatarsToggle').change(function () {
-    firetable.debug && console.log("show avatars " + (this.checked ? "on" : "off"));
-    localStorage[STORAGE.showAvatars] = this.checked;
-    firetable.showAvatars = this.checked;
-    if (this.checked) {
-      document.getElementById("actualChat").classList.remove("avatarsOff");
-    } else {
-      document.getElementById("actualChat").classList.add("avatarsOff");
-    }
-  });
-  $('#showSongAnnouncementsToggle').change(function () {
-    var wasAtBottom = firetable.utilities.isChatPrettyMuchAtBottom();
-    firetable.debug && console.log("show song announcements " + (this.checked ? "on" : "off"));
-    localStorage[STORAGE.showSongAnnouncements] = this.checked;
-    firetable.showSongAnnouncements = this.checked;
-    firetable.ui.applySongAnnouncementVisibility();
-    if (this.checked && wasAtBottom) {
-      firetable.utilities.scrollToBottom();
-    }
-  });
-  $('#desktopNotifyMentionsToggle').change(function () {
-    firetable.debug && console.log("dtnm " + (this.checked ? "on" : "off"));
-    localStorage[STORAGE.notifyMentions] = this.checked;
-    firetable.desktopNotifyMentions = this.checked;
-    if (this.checked && typeof Notification !== "undefined" && Notification.permission !== "granted") {
-      Notification.requestPermission();
-    }
-  });
-  // ── Screen Control button (cycles: sync → on → off) ──
-  $('#screenControl').on('click', function () {
-    var next = { sync: 'on', on: 'off', off: 'sync' };
-    var val = next[firetable.screenControl] || 'sync';
-    localStorage[STORAGE.screenControl] = val;
-    firetable.screenControl = val;
-    firetable.media.forcedScreen = false;
-    firetable.ui.updateScreenBtn(val);
-    firetable.ui.applyScreenSetting();
-  });
-
-  // ── Light mode (js/head.js): the header's sun and moon, the account menu, Settings ──
-  $('#nav-look').on('click', function () { firetable.ui.toggleLook(); });
-  $('#nav-acctLook').on('click', function () { firetable.ui.toggleLook(); }); // a checkbox in the menu: the menu stays open
-  $('#lookPicker').on('change', function () { ftLook.set($(this).val()); });
-  ftLook.onChange(firetable.ui.showLook);
-
-  // ── View density ──
-  $('#densityPicker').on('change', function () {
-    var wasAtBottom = firetable.utilities.isChatPrettyMuchAtBottom();
-    localStorage[STORAGE.density] = firetable.ui.applyDensity($(this).val());
-    if (wasAtBottom) firetable.utilities.scrollToBottom();
-  });
-
-  // ── Everyone's avatar style: a supermod's choice (Mod tools), else the room's default ──
-  // the choices are the Profile picker's (members no longer choose their own)
-  $('#avatarStylePicker option').each(function () { $('#mo-avatarStyle').append($(this).clone()); });
-  function applyRoomAvatars(settings) {
-    var chosen = firetable.utilities.normalizeAvatarStyle(settings && settings.avatarStyle);
-    $('#mo-avatarStyle').val(chosen || '');
-    var style = chosen || firetable.roomAvatarDefault || DEFAULT_AVATAR_STYLE;
-    if (style === firetable.roomAvatarStyle) return;
-    firetable.roomAvatarStyle = style;
-    var base = firetable.utilities.baseAvatarStyle();
-    firetable.avatarset = base.indexOf('robohash:') === 0 ? base.slice(9) : 'set1';
-    document.documentElement.setAttribute('data-avatars', firetable.utilities.avatarKind());
-    firetable.utilities.redrawAvatars();
-    firetable.ui.promptBoulet();
-  }
-  ftapi.events.on('roomSettingsChanged', applyRoomAvatars);
-  if (ftapi.roomSettings) applyRoomAvatars(ftapi.roomSettings);
-  $('#mo-avatarStyle').on('change', function () {
-    var box = this, val = box.value || null, label = $(box).find('option:selected').text();
-    ftapi.actions.setRoomSetting('avatarStyle', val).then(function (saved) {
-      if (saved) firetable.ui.toast((val ? (val === 'bouletmaton' ? 'Bouletmatons on: everyone who built one shows it, everyone else is a robot' : 'Everyone is ' + label + ' now') : 'Avatars are back to the room\'s default') +
-        (firetable.avatarForced ? ' (after this month: it\'s monster month)' : ''), 'success');
-      else applyRoomAvatars(ftapi.roomSettings);
-    });
-  });
-
-  $('#avatarStylePicker').on('change', function () {
-    var val = $(this).val();
-    firetable.avatarStyle = val;
-    localStorage[STORAGE.avatarStyle] = val;
-    ftapi.db().ref("users/" + ftapi.uid + "/avatarStyle").set(val)
-      .catch(ftapi.saveFailed("your avatar style"));
-    $("#loggedInUser .ft-avatar").css("background-image",
-      "url(" + firetable.utilities.avatarURL(ftapi.uid, firetable.uname, null, firetable.roomAvatarStyle || val) + ")");
-    if (firetable.ui.updateUsernamePreview) firetable.ui.updateUsernamePreview();
-  });
-
+  bindKeys();
+  bindSkip();
+  bindModals();
+  onClickId("reloadtrack", firetable.actions.reloadtrack);
+  onClickId("volstatus", function () { firetable.actions.muteToggle(); });
+  // Tap to start audio (autoplay was blocked)
+  onClickId("tapToPlay", function () { firetable.media.tapToPlay(); });
+  firetable.emojis.bindPicker(); // js/emoji.js
+  firetable.ui.setupSettings(); // js/settings.js
   // (Search / Done buttons are bound in playlist.js)
 };
 
@@ -2102,7 +1093,7 @@ firetable.ui.checkLastfmToken = function () {
 firetable.ui.init = function () {
   // Every form is handled in JS: stop Enter from submitting/reloading the page
   // (replaces inline onsubmit="return false;", which a strict CSP blocks)
-  $(document).on('submit', 'form', function (e) { e.preventDefault(); });
+  document.addEventListener('submit', function (e) { e.preventDefault(); });
 
   // Restore settings from localStorage
   firetable.ui.initSettings();
