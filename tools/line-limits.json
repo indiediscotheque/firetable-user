@@ -39,9 +39,5 @@
   "js/ui.js": {
     "lines": 1664,
     "longFunctions": 4
-  },
-  "js/users.js": {
-    "lines": 795,
-    "longFunctions": 3
   }
 }

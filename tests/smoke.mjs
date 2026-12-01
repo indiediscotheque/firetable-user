@@ -318,7 +318,7 @@ try {
     await cold.waitForFunction(() => firetable._chatBooted, null, { timeout: 15000 }).catch(() => {});
     // signed in (as the other checks here are), with a chat longer than the screen
     await cold.evaluate(() => {
-      if (firetable.$appShell && !document.getElementById("appShell")) $("#mainGrid").append(firetable.$appShell);
+      if (firetable.appShell && !document.getElementById("appShell")) $("#mainGrid").append(firetable.appShell);
       ftapi.uid = "smoke";
       const say = (chatID, id, txt) => ftapi.events.emit("newChat", { chatID, feedID: "f" + chatID, id, name: id, txt, time: Date.now() - 60000 });
       say("smkmj0", "dj1", "evening all");
@@ -493,7 +493,7 @@ try {
   const listNow = () => page.evaluate(() => ftapi.db().ref("queues/smoke").once("value").then((s) => s.val()));
   await page.evaluate(() => {
     // the playlist panel is only in the page while signed in: put it back for this part
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     ftapi.queueRef = ftapi.db().ref("queues/smoke");
     return ftapi.queueRef.once("value").then((s) => ftapi.events.emit("playlistChanged", s.val(), "0"));
   });
@@ -637,7 +637,7 @@ try {
   console.log("-- the playlist's tools: two rows, a ⋮ menu for the list, Show only for the filters");
   const tools = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login");
     firetable.nav.view = "playlists";
     firetable.nav.apply();
@@ -709,7 +709,7 @@ try {
   const listTools = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const until = async (fn) => { for (let i = 0; i < 40 && !fn(); i++) await wait(100); return fn(); };
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     const realUid = ftapi.uid;
     ftapi.uid = "smoke";
     ftapi.queueRef = ftapi.db().ref("queues/smoke");
@@ -950,7 +950,7 @@ try {
   await openPage(tPage, SITE + "#live");
   await tPage.waitForFunction(() => window.firetable && firetable.started && window.ftapi && ftapi.started, null, { timeout: 30000 });
   await tPage.evaluate(() => {
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     ftapi.uid = "smoke";
     ftapi.queueRef = ftapi.db().ref("queues/smoke");
     window.__saved = [];
@@ -1668,7 +1668,7 @@ try {
     await wait(300);
     // as a member (this page is a visitor's): the room's panels in, someone signed in
     const shellWasIn = !!document.getElementById("appShell"), loginWas = $("#mainGrid").hasClass("login");
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login");
     const realUid = ftapi.uid;
     ftapi.uid = "smoke";
@@ -1930,7 +1930,7 @@ try {
     ftapi.uid = realUid;
     if (hadSmoke) ftapi.users.smoke = hadSmoke; else delete ftapi.users.smoke;
     ftapi.events.emit("usersChanged", ftapi.users);
-    if (!shellWasIn) firetable.$appShell = $("#appShell").detach();
+    if (!shellWasIn) (firetable.appShell = document.getElementById("appShell")).remove();
     $("#mainGrid").toggleClass("login", loginWas);
     ["firetableTurntableAvatar", "firetableTurntableLaptop", "firetableTurntableLayout"].forEach((k) => localStorage.removeItem(k));
     return out;
@@ -1980,7 +1980,7 @@ try {
   });
   check(vol.type === "range" && vol.upright && vol.saved === "35" && vol.pct === "35%" && vol.muted === "0|35" && vol.back === "35",
     "moving it sets and saves the volume, and mute / un-mute move it (" + JSON.stringify(vol) + ")");
-  await page.evaluate(() => { firetable.$appShell = $("#appShell").detach(); });
+  await page.evaluate(() => { (firetable.appShell = document.getElementById("appShell")).remove(); });
 
   console.log("-- playlist counts fill in on load, without opening each list");
   await put("/playlists/smoke", {
@@ -1988,7 +1988,7 @@ try {
     p2: { name: "Empty" }
   });
   const counts = await page.evaluate((db) => {
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     ftapi.uid = "smoke";
     // the real one signs the shallow read with your token; the test database is open
     ftapi.utilities.shallowKeys = (path) => fetch(db + "/" + path + ".json?ns=demo-smoke&shallow=true").then((r) => r.json()).then((k) => k || {});
@@ -2018,7 +2018,7 @@ try {
     "back on the tab, only the flagged counts are fetched again (every track's key only for a list not counted yet) (" + JSON.stringify(recount) + ")");
   // the count is the option's words only: Delete asks you to type the list's name alone (its data-name), as it did before counts
   const delName = await page.evaluate(() => {
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     const pick = document.getElementById("listpicker"), was = pick.value, box = document.getElementById("deletePromptBox");
     pick.value = "p1";
     document.getElementById("plDeleteLauncher").click();
@@ -2311,7 +2311,7 @@ try {
   console.log("-- Recent on a phone (mods): ⋮ menu, and the tag editor sits clear of the keyboard");
   await page.setViewportSize({ width: 390, height: 740 });
   const recent = await page.evaluate(async () => {
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login");
     $("body").addClass("is-mod");
     firetable.nav.view = "history";
@@ -2392,13 +2392,13 @@ try {
   });
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/recent-tag-popover.png" });
   check(desk.icons && !desk.sheet && desk.beside && desk.focused, "wide screens keep every button on the row and the editor beside its button (" + JSON.stringify(desk) + ")");
-  await page.evaluate(() => { document.getElementById("tagEditorPopover").hidePopover(); $("body").removeClass("is-mod"); firetable.$appShell = $("#appShell").detach(); });
+  await page.evaluate(() => { document.getElementById("tagEditorPopover").hidePopover(); $("body").removeClass("is-mod"); (firetable.appShell = document.getElementById("appShell")).remove(); });
 
   console.log("-- saving a song: the + becomes a lasting gold check, and the toast can undo it");
   await put("/queues/smoke", { q1: { type: 1, cid: "inlist01", name: "Have - It" } });
   const saving = await page.evaluate(async () => {
     const wait = (fn, ms = 8000) => new Promise((r) => { const t = Date.now(); (function poll() { if (fn() || Date.now() - t > ms) return r(); setTimeout(poll, 50); })(); });
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login");
     ftapi.uid = "smoke";
     ftapi.queueRef = ftapi.db().ref("queues/smoke");
@@ -2488,7 +2488,7 @@ try {
     return [firetable.utilities.shortDate(new Date(y, 10, 1).getTime()), firetable.utilities.shortDate(new Date(2011, 1, 3).getTime())];
   });
   check(dates[0] === "Nov 1" && dates[1] === "Feb 3, 2011", "one date style: \"Nov 1\" this year, \"Feb 3, 2011\" before (" + dates.join(" | ") + ")");
-  await page.evaluate(() => { firetable.$appShell = $("#appShell").detach(); });
+  await page.evaluate(() => { (firetable.appShell = document.getElementById("appShell")).remove(); });
 
   console.log("-- the waitlist's user card matches the deck's: DJ info and actions (#259)");
   await put("/users", { dj1: { username: "dj1", status: true }, dj2: { username: "dj2", status: true }, bot: { username: "hostbot", hostbot: true },
@@ -2499,7 +2499,7 @@ try {
   const wlCard = await page.evaluate(async () => {
     // the people panel is only in the page while signed in: put it back for this part
     const shellWasIn = !!document.getElementById("appShell"), loginWas = $("#mainGrid").hasClass("login");
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login");
     const realUid = ftapi.uid;
     ftapi.uid = "smokeMod";
@@ -2544,7 +2544,7 @@ try {
     // and the stage's open spots say what they do (they said "Add to DJ list", which is your DJ playlist everywhere else)
     out.openSpot = [...document.querySelectorAll("#ondeck .ondeck-slot.empty")].map((b) => b.getAttribute("aria-label")).join();
     ftapi.uid = realUid;
-    firetable.$appShell = $("#appShell").detach();
+    (firetable.appShell = document.getElementById("appShell")).remove();
     return out;
   });
   check(wlCard.wl.open && wlCard.wl.facts === "Name=wl1|Role=Member|Status=Here|DJ=Waitlist, 1 of 3", "a waitlist avatar's card shows their place in line (" + JSON.stringify(wlCard.wl) + ")");
@@ -2633,7 +2633,7 @@ try {
   console.log("-- on a phone: time left reads −m:ss, Chat comes first, the DJ playlist shows its name, removing a DJ takes two taps");
   await page.setViewportSize({ width: 390, height: 740 });
   const phoneFix = await page.evaluate(async () => {
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login");
     const realUid = ftapi.uid, realSend = ftapi.actions.sendBotCommand, sent = [];
     ftapi.actions.sendBotCommand = (t) => { sent.push(t); return Promise.resolve(); };
@@ -2682,7 +2682,7 @@ try {
     }
     ftapi.actions.sendBotCommand = realSend;
     ftapi.uid = realUid;
-    firetable.$appShell = $("#appShell").detach();
+    (firetable.appShell = document.getElementById("appShell")).remove();
     return out;
   });
   if (process.env.SHOTS) {
@@ -4703,7 +4703,7 @@ try {
   // (the header and section a member sees, kept up to date while a visitor's page sets them aside)
   const memberAud = await aPage.evaluate((data) => {
     firetable.audience.take(JSON.parse(JSON.stringify(data)));
-    const byId = (id) => document.getElementById(id) || (firetable.$appShell && firetable.$appShell.find("#" + id)[0]);
+    const byId = (id) => document.getElementById(id) || (firetable.appShell && firetable.appShell.querySelector("#" + id));
     const stats = byId("usersStats"), box = byId("pe-audience");
     const members = Object.keys(ftapi.users || {}).filter((u) => ftapi.users[u] && !ftapi.users[u].hostbot).length;
     const tip = (id) => byId(id).closest(".listenerType").getAttribute("aria-label");
@@ -4765,12 +4765,12 @@ try {
     const tPage0 = await tabCtx0.newPage();
     tPage0.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("header (tablet): " + e.message); });
     await openPage(tPage0, SITE + "#live");
-    await tPage0.waitForFunction(() => document.getElementById("modeTabs") && /smoke tests/.test(document.getElementById("themePillText").textContent) && firetable.$appShell !== undefined,
+    await tPage0.waitForFunction(() => document.getElementById("modeTabs") && /smoke tests/.test(document.getElementById("themePillText").textContent) && firetable.appShell !== undefined,
       null, { timeout: 30000 }).catch(() => {});
     await sleep(800);
     const tabletRow = (member) => tPage0.evaluate(async (member) => {
       if (member && !document.getElementById("appShell")) {
-        if (firetable.$appShell) $("#mainGrid").append(firetable.$appShell);
+        if (firetable.appShell) $("#mainGrid").append(firetable.appShell);
         $("#mainGrid").removeClass("login pre-auth");
         firetable.nav.apply(); // as signing in does: the side panel's class (chat), so People steps aside
       }
@@ -4851,7 +4851,7 @@ try {
     // inside the column and clear of the header over it, its heading drawn as the waitlist's (no gold pill),
     // the theme wrapping instead of cut; its popover opens from there. The song's card has no theme now
     await hPage.evaluate(() => {
-      if (firetable.$appShell && !document.getElementById("appShell")) $("#mainGrid").append(firetable.$appShell);
+      if (firetable.appShell && !document.getElementById("appShell")) $("#mainGrid").append(firetable.appShell);
       $("#mainGrid").removeClass("login pre-auth");
       document.querySelector('#modeTabs [data-mode="live"]').click();
     });
@@ -4922,10 +4922,10 @@ try {
     await sleep(300);
     moves.liveAgain = await where();
     // signed out (as js/users.js does it), then in again
-    await hPage.evaluate(() => { firetable.$appShell = $("#appShell").detach(); $("#mainGrid").addClass("login"); });
+    await hPage.evaluate(() => { (firetable.appShell = document.getElementById("appShell")).remove(); $("#mainGrid").addClass("login"); });
     await sleep(300);
     moves.visitor = await where();
-    await hPage.evaluate(() => { $("#mainGrid").append(firetable.$appShell).removeClass("login"); });
+    await hPage.evaluate(() => { $("#mainGrid").append(firetable.appShell).removeClass("login"); });
     await sleep(300);
     moves.member = await where();
     await hPage.evaluate(async () => {
@@ -4954,9 +4954,9 @@ try {
   await sleep(500);
   const konamiBefore = await ttLoaded(kmPage);
   // entered from the chat box, which keeps what was in it (this page is a visitor's: the room's panels in, as a member's)
-  await kmPage.waitForFunction(() => firetable.$appShell !== undefined, null, { timeout: 30000 }).catch(() => {});
+  await kmPage.waitForFunction(() => firetable.appShell !== undefined, null, { timeout: 30000 }).catch(() => {});
   await kmPage.evaluate(() => {
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login pre-auth");
     document.getElementById("newchat").focus();
   });
@@ -5102,7 +5102,7 @@ try {
   const kPage = await context.newPage();
   await kPage.setViewportSize({ width: 390, height: 844 });
   await openPage(kPage, SITE + "#live");
-  await kPage.waitForFunction(() => window.firetable && firetable.nav && document.getElementById("nav-tabs") && firetable.$appShell !== undefined, null, { timeout: 30000 });
+  await kPage.waitForFunction(() => window.firetable && firetable.nav && document.getElementById("nav-tabs") && firetable.appShell !== undefined, null, { timeout: 30000 });
   const kb = async (h) => {
     await kPage.setViewportSize({ width: 390, height: h });
     await sleep(350);
@@ -5113,7 +5113,7 @@ try {
   };
   // as a member, in Live's chat (this page is a visitor's: the room's panels in)
   await kPage.evaluate(() => {
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login pre-auth");
     firetable.nav.setMobileTab("mmchat");
     document.getElementById("newchat").focus();
@@ -5130,7 +5130,7 @@ try {
 
   // the same in the Turntable theme, whose room has a row of its own in the page's grid
   await kPage.evaluate(async () => {
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login pre-auth");
     firetable.tt.enter();
     for (let i = 0; i < 80 && !(document.body.classList.contains("tt-skin") && document.querySelector('#tt-tabs [data-tab="chat"]')); i++) await new Promise((r) => setTimeout(r, 100));
@@ -5272,7 +5272,7 @@ try {
   console.log("-- Discover: members chat with the room from Discover");
   const chatHere = await dPage.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
     $("#mainGrid").removeClass("login pre-auth");
     ftapi.uid = "smoke";
     firetable.discover.testSignedIn(true);
@@ -5433,7 +5433,7 @@ try {
     const join = document.getElementById("joinBox"), out = { asked: join.open };
     if (join.open) { join.close(); await wait(300); }
     // signed in with no reload, as firetable.actions.loggedIn does it
-    if (firetable.$appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").appendChild(firetable.$appShell[0]);
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").appendChild(firetable.appShell);
     document.getElementById("mainGrid").classList.remove("login", "pre-auth");
     ftapi.uid = "smoke";
     firetable.discover.testSignedIn(true);
@@ -5621,6 +5621,7 @@ try {
   const acct = await dPage.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const out = {};
+    await firetable.ui.loadAccount(); // what signing in does (js/lazy.js): your account's menu and dialog load
     const btn = document.getElementById("loggedInUser");
     const menu = document.getElementById("nav-accountMenu");
     out.signinHidden = document.getElementById("nav-signin").offsetParent === null;
@@ -5894,7 +5895,7 @@ try {
     out.on = { stored: await stored(), note: document.getElementById("cardFeaturedNote").textContent };
     firetable.discover.testSignedIn(false);
     firetable.nav.setView("history"); // the next pages share this browser's saved view
-    firetable.$appShell = $("#appShell").detach();
+    (firetable.appShell = document.getElementById("appShell")).remove();
     return out;
   });
   check(featured.heads.startsWith("Featured cards") && featured.cards.split(",")[0] === "cardP" && featured.cards.split(",").filter((k) => k === "cardP").length === 1 && featured.change === "Change",
@@ -6141,7 +6142,7 @@ try {
       localStorage.setItem("ft-smoke-full", "kept");
       localStorage["ft-smoke-full2"] = "kept too";
       out.kept = localStorage.getItem("ft-smoke-full") === "kept" && localStorage["ft-smoke-full2"] === "kept too" && "ft-smoke-full" in localStorage;
-      if (firetable.$appShell && !$("#appShell").length) $("#mainGrid").append(firetable.$appShell);
+      if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
       firetable.nav.setView("history");
       await wait(600);
       out.history = document.getElementById("mainGrid").classList.contains("view-history") && localStorage[STORAGE.navView] === "history";

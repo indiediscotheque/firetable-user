@@ -69,6 +69,8 @@
 	<meta name="plindex-js" content="js/playlist-index.js?v=01.12.08" />
 	<!-- the card case and a card's larger view, the first time either opens (js/lazy.js) -->
 	<meta name="cardcase-js" content="js/card-case.js?v=01.12.08" />
+	<!-- your account's menu and dialog (Profile, Account, Settings), once you're signed in (js/lazy.js) -->
+	<meta name="account-js" content="js/account.js?v=01.12.08" />
 	<!-- the mods' tools (the stage's mod menu, flagging), once you're a mod (js/lazy.js) -->
 	<meta name="modtools-js" content="js/mod-tools.js?v=01.12.08" />
 	<!-- songs the room played lately, marked in your playlist: once you're signed in -->
@@ -679,7 +681,7 @@
 	</div>
 
 	<!-- Join or log in: the site's one sign-in form, opened from anywhere
-	     (the header, You, Live's welcome, Discover) by users.js openAuth -->
+	     (the header, You, Live's welcome, Discover) by auth-forms.js openAuth -->
 	<dialog id="joinBox" aria-labelledby="joinTitle">
 		<div class="modalBox">
 			<div class="modalHeader">
@@ -1705,6 +1707,7 @@
 	<script type="text/javascript" src="js/import-songs.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/import.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/users.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/auth-forms.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/audience.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/people.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/avatar-builder.js?v=01.12.08"></script>

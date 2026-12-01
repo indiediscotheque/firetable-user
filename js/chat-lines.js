@@ -21,7 +21,7 @@ firetable.chatLines = (function () {
 
   /** An element of the page, or of the members' part while it's set aside for the sign-in screen (users.js). */
   function byId(id) {
-    return document.getElementById(id) || (firetable.$appShell && firetable.$appShell.find("#" + id)[0]) || null;
+    return document.getElementById(id) || (firetable.appShell && firetable.appShell.querySelector("#" + id)) || null;
   }
 
   /** Midnight at the start of a time's day, on this device's clock. */

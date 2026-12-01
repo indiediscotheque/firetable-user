@@ -3838,7 +3838,7 @@ firetable.discover = (function () {
 
   /**
    * Join or log in without leaving the page: the site's sign-in dialog
-   * (users.js openAuth), with a word about the visitor's crate.
+   * (auth-forms.js openAuth), with a word about the visitor's crate.
    * @param {"create"|"login"} which
    */
   function showSignIn(which) {

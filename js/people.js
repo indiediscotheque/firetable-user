@@ -25,7 +25,7 @@ firetable.people = (function () {
 
   /** An element of the page, or of the members' part while it's set aside for the sign-in screen (users.js). */
   function byId(id) {
-    return document.getElementById(id) || (firetable.$appShell && firetable.$appShell.find("#" + id)[0]) || null;
+    return document.getElementById(id) || (firetable.appShell && firetable.appShell.querySelector("#" + id)) || null;
   }
   function esc(s) { return firetable.utilities.htmlEscape(String(s)); }
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }

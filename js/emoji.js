@@ -21,7 +21,7 @@ firetable.emojis = {
 
   /** The picker's results (#pickerResults), also while the app shell is detached (the login screen). */
   results: function () {
-    return document.getElementById("pickerResults") || (firetable.$appShell && firetable.$appShell.find("#pickerResults")[0]) || null;
+    return document.getElementById("pickerResults") || (firetable.appShell && firetable.appShell.querySelector("#pickerResults")) || null;
   },
 
   /**
@@ -146,7 +146,7 @@ firetable.emojis.buildPicker = function () {
     .then(function (groups) {
       // The app shell is detached on the login screen, so look there too
       var findEl = function (id) {
-        return document.getElementById(id) || (firetable.$appShell && firetable.$appShell.find('#' + id)[0]) || null;
+        return document.getElementById(id) || (firetable.appShell && firetable.appShell.querySelector('#' + id)) || null;
       };
       var nav = findEl("pickerNav"), contents = findEl("pickerContents");
       if (!nav || !contents) throw new Error("no picker");

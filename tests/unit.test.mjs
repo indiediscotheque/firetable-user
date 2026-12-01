@@ -370,7 +370,7 @@ test("chat: a hosted image links to the page posted, shows the picture, and load
 
 test("chatImages.setEnabled: turns links already in chat into pictures and back", async () => {
   const r = await run(() => {
-    const shell = firetable.$appShell && firetable.$appShell[0]; // set aside while logged out
+    const shell = firetable.appShell; // set aside while logged out
     const box = document.getElementById("actualChat") || shell.querySelector("#actualChat");
     const line = document.createElement("div");
     line.className = "chatText";
@@ -940,7 +940,7 @@ test("the emoji picker's search: by the emoji or its words, headers hidden, all 
 
 test("the people list: DJs in deck order (playing, next, plays, leaving), then the rest by name; away times, fires, you", async () => {
   const r = await run(() => {
-    const byId = (id) => document.getElementById(id) || firetable.$appShell.find("#" + id)[0];
+    const byId = (id) => document.getElementById(id) || firetable.appShell.querySelector("#" + id);
     const was = { users: ftapi.users, table: firetable.tableData, wait: firetable.waitlistData, song: firetable.song, limit: firetable.playlimit, fires: firetable.fireReactors, uid: ftapi.uid };
     const now = Date.now() + (ftapi.serverTimeOffset || 0);
     ftapi.users = { zed: { username: "Zed" }, amy: { username: "amy", idle: { isIdle: true, since: now - 47 * 60000 } },
@@ -1021,7 +1021,7 @@ test("a playlist's name: the built-in list by the name its owner gave it, older 
 
 test("the people header and the waitlist's card say only what there is", async () => {
   const r = await run(() => {
-    const shell = firetable.$appShell[0];
+    const shell = firetable.appShell;
     document.getElementById("mainGrid").appendChild(shell); // the waitlist's card is drawn in the page
     const byId = (id) => document.getElementById(id);
     const shown = () => [...byId("usersStats").querySelectorAll(".listenerType")].filter((t) => !t.hidden).map((t) => t.querySelector("i").textContent + " " + t.querySelector("span").textContent + " (" + t.title + ")").join(", ");
@@ -1061,7 +1061,7 @@ test("the people header and the waitlist's card say only what there is", async (
 
 test("chat lines: a heading between two days, a flame on the bot's fire lines, quiet commands, the DANCE button", async () => {
   const r = await run(() => {
-    const chats = document.getElementById("chats") || firetable.$appShell.find("#chats")[0];
+    const chats = document.getElementById("chats") || firetable.appShell.querySelector("#chats");
     const kept = [...chats.childNodes];
     const was = { person: firetable.lastChatPerson, id: firetable.lastChatId };
     chats.replaceChildren();
@@ -1817,4 +1817,115 @@ test("the decks: the playing DJ in the spotlight (kept there when seats move), t
   assert.equal(r.clamped, 0);
   assert.equal(r.ondeck, "u2,u3,empty(off)", "an empty seat you can't take while you're on the decks");
   assert.equal(r.spot, "One <b>|Step down|true|2", "your own seat: Step down and your bus, the name as text");
+});
+
+test("the sign-in forms: tabs and arrow keys, show password, notes as you type, and Create account's checks before anything is sent", async () => {
+  const r = await run(async () => {
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const $ = (id) => document.getElementById(id);
+    const out = {};
+    firetable.ui.loginEventsInit(); // bound again: still one listener each (below)
+    firetable.ui.openAuth("create");
+    out.create = [$("createscreen").hidden, $("logscreen").hidden, $("signuplink").getAttribute("aria-selected"), $("joinTitle").textContent.startsWith("Join ")].join("|");
+    // the arrow key moves to Log in, and Forgot your password? to the reset form, with the email carried over
+    $("signuplink").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    out.login = [$("logscreen").hidden, $("loginlink").classList.contains("on"), document.activeElement.id, $("authBox").getAttribute("data-auth")].join("|");
+    $("loginemail").value = "amy@example.com";
+    $("resetpass").click();
+    out.reset = [$("resetscreen").hidden, $("theAddress").value, $("joinTitle").textContent].join("|");
+    // show password: once per press (bound once, however often the forms are bound)
+    firetable.ui.showAuth("create");
+    const eye = document.querySelector("#createscreen .showPass");
+    eye.click();
+    out.shown = [$("newpass").type, eye.getAttribute("aria-pressed"), eye.getAttribute("aria-label")].join("|");
+    eye.click();
+    out.hidden = $("newpass").type;
+    // notes as you type
+    const type = (id, v, ev = "input") => { $(id).value = v; $(id).dispatchEvent(new Event(ev, { bubbles: true })); };
+    type("newusername", "dj amy!");
+    out.nameNote = $("newusernameNote").getAttribute("data-state") + ":" + $("newusernameNote").textContent + ":" + $("newusername").getAttribute("aria-invalid");
+    type("newusername", "");
+    out.nameHint = String($("newusernameNote").getAttribute("data-state")) + ":" + $("newusernameNote").textContent + ":" + $("newusername").hasAttribute("aria-invalid");
+    type("newpass", "abcd");
+    out.passNote = $("newpassNote").textContent;
+    type("newpass", "abcdef");
+    out.passGood = $("newpassNote").getAttribute("data-state");
+    type("newemail", "amy@", "focusout");
+    out.emailNote = $("newemailNote").getAttribute("data-state");
+    // Create account: every field checked, the first that's wrong focused, nothing sent
+    let sent = 0;
+    const signUp = firetable.actions.signUp;
+    firetable.actions.signUp = () => { sent++; };
+    type("newemail", "");
+    type("newpass", "abc");
+    $("createAccountFormShell").requestSubmit();
+    out.checks = [$("newemailNote").textContent, $("newusernameNote").textContent, $("newpassNote").textContent, document.activeElement.id].join("|");
+    type("newemail", "amy@example.com");
+    type("newusername", "amy");
+    type("newpass", "abcdef");
+    $("agreetoterms").checked = false;
+    $("createAccountFormShell").requestSubmit();
+    out.terms = $("termsAgreement").getAttribute("data-state") + ":" + /Terms of Service/.test(document.querySelector("#createAccountFormShell .formMessage").textContent);
+    $("agreetoterms").checked = true;
+    $("createAccountFormShell").requestSubmit();
+    out.sent = sent + ":" + $("createAccountBttn").disabled + ":" + $("createAccountBttn").textContent;
+    // signed in: the forms stop listening; bound again (signed out), they start fresh
+    firetable.ui.loginEventsDestroy();
+    eye.click();
+    out.unbound = $("newpass").type;
+    firetable.ui.loginEventsInit();
+    out.fresh = [$("createAccountBttn").disabled, $("createAccountBttn").textContent, document.querySelectorAll("#authBox [aria-invalid]").length, $("newusernameNote").hasAttribute("data-state")].join("|");
+    firetable.actions.signUp = signUp;
+    ["newemail", "newusername", "newpass", "loginemail", "theAddress"].forEach((id) => { $(id).value = ""; });
+    $("agreetoterms").checked = false;
+    firetable.ui.closeAuth();
+    await wait(0);
+    return out;
+  });
+  assert.equal(r.create, "false|true|true|true");
+  assert.equal(r.login, "false|true|loginlink|login");
+  assert.equal(r.reset, "false|amy@example.com|Reset your password");
+  assert.equal(r.shown, "text|true|Hide password");
+  assert.equal(r.hidden, "password");
+  assert.equal(r.nameNote, "bad:Only letters, numbers and underscores.:true");
+  assert.equal(r.nameHint, "null:The name people see in the room. Letters, numbers and underscores.:false", "an empty box shows the hint again");
+  assert.equal(r.passNote, "2 more characters");
+  assert.equal(r.passGood, "good");
+  assert.equal(r.emailNote, "bad");
+  assert.equal(r.checks, "Enter your email.|Choose the name people see in the room.|At least 6 characters.|newemail");
+  assert.equal(r.terms, "bad:true");
+  assert.equal(r.sent, "1:true:Creating your account…");
+  assert.equal(r.unbound, "password", "no listeners once signed in");
+  assert.equal(r.fresh, "false|Create account|0|false");
+});
+
+test("a visitor's view of the room: who's here (DJs first, the bot last) and \"N people here now\"", async () => {
+  const r = await run(() => {
+    const keep = { users: ftapi.users, table: firetable.tableData };
+    ftapi.users = {
+      u1: { username: "zed" }, u2: { username: "Amy <b>" }, bot: { username: "hostbot", hostbot: true }, u3: { username: "kit", mod: true, idle: { isIdle: true } }
+    };
+    firetable.tableData = { 0: { id: "u1", name: "zed" } };
+    firetable.ui.renderRoomPulse();
+    const here = document.getElementById("pe-here"), pulse = document.getElementById("roomPulse");
+    const out = {
+      rows: [...here.querySelectorAll(".pe-row")].map((li) => li.querySelector(".pe-name").textContent + (li.classList.contains("is-dj") ? "*" : "") + (li.classList.contains("is-idle") ? "~" : "") + (li.querySelector(".pe-role") ? "(" + li.querySelector(".pe-role").getAttribute("aria-label") + ")" : "")).join(","),
+      count: here.querySelector(".pe-count").textContent,
+      faces: [...pulse.querySelectorAll(".pulse-faces .ft-avatar")].map((f) => f.title).join(","),
+      text: pulse.querySelector(".pulse-text").textContent
+    };
+    ftapi.users = {};
+    firetable.tableData = {};
+    firetable.ui.renderRoomPulse();
+    out.empty = pulse.childNodes.length + ":" + here.childNodes.length;
+    ftapi.users = keep.users;
+    firetable.tableData = keep.table;
+    firetable.ui.renderRoomPulse();
+    return out;
+  });
+  assert.equal(r.rows, "zed*,Amy <b>,kit~(Mod),hostbot(Room bot)");
+  assert.equal(r.count, "3", "the bot isn't counted");
+  assert.equal(r.faces, "zed,Amy <b>,kit");
+  assert.match(r.text, /^3 people here now(.*) · DJing: zed$/);
+  assert.equal(r.empty, "0:0");
 });
