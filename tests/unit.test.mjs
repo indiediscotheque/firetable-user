@@ -1709,7 +1709,8 @@ test("the broken-track check: flags what can't play, clears automatic flags that
 });
 
 test("the card case: filters by text and DJ, sorts by number, DJ or temp (hotter first), each card's details on its spot", async () => {
-  const r = await run(() => {
+  const r = await run(async () => {
+    await ftLazy.own("cardcase-js", "js/card-case.js"); // loaded the first time the case opens
     // the case is in the app shell, put away for a visitor: a stand-in
     const main = document.createElement("div");
     main.id = "cardsMain";

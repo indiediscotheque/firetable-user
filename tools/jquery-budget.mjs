@@ -15,9 +15,12 @@ import { execFileSync } from "child_process";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 
 const BASELINE = new URL("./jquery-baseline.json", import.meta.url);
+// Other people's code, kept as they ship it (ESLint skips these too): a `$`
+// there is their own (popover-polyfill's minified helper), not jQuery.
+const VENDORED = new Set(["js/popover-polyfill.js", "js/twemoji.js"]);
 const files = execFileSync("git", ["ls-files", "*.js"], { encoding: "utf8" })
   .split("\n")
-  .filter((f) => f && /^(js|embed)\//.test(f) && !/\.min\.js$/.test(f));
+  .filter((f) => f && /^(js|embed)\//.test(f) && !/\.min\.js$/.test(f) && !VENDORED.has(f));
 
 /** jQuery calls in a script: $(…), $.…, jQuery (comments left out). */
 export function count(src) {

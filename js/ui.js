@@ -1927,60 +1927,8 @@ firetable.ui.setupMiscEvents = function () {
     firetable.media.tapToPlay();
   });
 
-  // ── Emoji Picker ──
-  $("#pickerNav").on("click", "span", function () {
-    try {
-      firetable.emojis.sec($(this)[0].id);
-    } catch (s) { /* ignore */ }
-  });
-  $("#pickEmoji").on("click", function () {
-    if ($("#emojiPicker").is(":hidden")) {
-      $(this).addClass('on');
-      $("#emojiPicker").slideDown(function () {
-        $('#pickerSearch').focus();
-      });
-      if (!firetable.pickerInit) {
-        firetable.emojis.buildPicker().then(function (ok) {
-          if (!ok || firetable.pickerInit) return;
-          firetable.pickerInit = true;
-          twemoji.parse(document.getElementById("pickerResults"));
-        });
-      }
-    } else {
-      $(this).removeClass('on');
-      $("#emojiPicker").slideUp(function () {
-        $('#pickerSearch').val('').trigger('change');
-        $('#newchat').focus();
-      });
-    }
-  });
-  $("#pickerSearch").on("input change", function () {
-    firetable.emojis.niceSearch($("#pickerSearch").val());
-  });
-  $("#pickerResults").on("click", "span", function () {
-    try {
-      var oldval = $("#newchat").val();
-      var newval = oldval + ":" + $(this).attr("title").trim() + ":";
-      $("#newchat").focus().val(newval);
-    } catch (s) { /* ignore */ }
-  });
-
-  // Close picker on Escape or click outside
-  function closeEmojiPicker() {
-    if (!$("#emojiPicker").is(":hidden")) {
-      $("#pickEmoji").removeClass('on');
-      $("#emojiPicker").slideUp(function () {
-        $('#pickerSearch').val('').trigger('change');
-        $('#newchat').focus();
-      });
-    }
-  }
-  $(document).on("keydown.emojiPicker", function (e) {
-    if (e.key === "Escape") closeEmojiPicker();
-  });
-  $(document).on("click.emojiPicker", function (e) {
-    if (!$(e.target).closest("#emojiPicker, #pickEmoji").length) closeEmojiPicker();
-  });
+  // ── Emoji Picker (js/emoji.js) ──
+  firetable.emojis.bindPicker();
 
   // ── Settings Toggles ──
   $('#badoopToggle').change(function () {

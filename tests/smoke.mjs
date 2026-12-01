@@ -2170,7 +2170,7 @@ try {
   const grab = await page.evaluate(async () => {
     const sent = [];
     ftapi.actions.sendBotCommand = (t) => { sent.push(t); return Promise.resolve(); };
-    const add = (id) => { const $t = $('<div class="chatText"></div>').appendTo("#chats"); firetable.ui.addGrabButton($t, id); return $t.find(".chat-grab-btn"); };
+    const add = (id) => { const $t = $('<div class="chatText"></div>').appendTo("#chats"); firetable.ui.addGrabButton($t[0], id); return $t.find(".chat-grab-btn"); };
     const wait = (fn) => new Promise((r) => { const t = Date.now(); (function poll() { if (fn() || Date.now() - t > 8000) return r(); setTimeout(poll, 50); })(); });
     const $a = add("cardA");
     await wait(() => firetable.cardGrabs.cardA && firetable.cardGrabs.cardA.loaded);
@@ -2186,10 +2186,10 @@ try {
     const $a = $('.chat-grab-btn[data-card="cardA"]');
     const mine = $a.attr("data-state") + ":" + $a.text() + ":" + $a.prop("disabled");
     const $t = $('<div class="chatText"></div>').appendTo("#chats");
-    firetable.ui.addGrabButton($t, "cardB");
+    firetable.ui.addGrabButton($t[0], "cardB");
     const $t2 = $('<div class="chatText"></div>').appendTo("#chats");
     await new Promise((r) => setTimeout(r, 1500));
-    firetable.ui.addGrabButton($t2, "cardC"); // a newer card: B is gone
+    firetable.ui.addGrabButton($t2[0], "cardC"); // a newer card: B is gone
     await new Promise((r) => setTimeout(r, 300));
     const b = $('.chat-grab-btn[data-card="cardB"]');
     return { mine, b: b.attr("data-state") + ":" + b.prop("disabled"), listening: Object.keys(firetable.cardGrabs).filter((k) => firetable.cardGrabs[k].fn).join() };

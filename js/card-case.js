@@ -11,6 +11,9 @@
  * Each card's own details sit on its spot as data-* (cardkey, djname,
  * title, artist, cardnum, temp, num, search), for the filters and sorting.
  *
+ * Loaded the first time the case or a card's larger view opens (js/lazy.js:
+ * firetable.actions.cardCase and viewLargerCard stand in until then).
+ *
  * Depends on: state.js (firetable), helpers.js, cards.js
  *   (firetable.actions.displayCard draws each card), ui.js (toast,
  *   positionPopover, strip), firetable.js (ftapi)
@@ -35,6 +38,7 @@ function caseShown(el) {
   return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
 }
 
+/** A card in the case is drawn: its spinner goes (chat's cards have no spot). */
 firetable.actions.markCardRendered = function (cardid) {
   var spot = caseSpot(cardid);
   if (!spot) return;

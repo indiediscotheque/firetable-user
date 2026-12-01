@@ -11,7 +11,8 @@
 firetable.actions = firetable.actions || {};
 
 // (The card case — your collection, its filters, featured cards, the larger
-// view and gifting — is js/card-case.js.)
+// view and gifting — is js/card-case.js, loaded the first time the case or a
+// card's larger view opens: its stand-ins are in js/lazy.js.)
 
 /**
  * Fetch card data from the server and render it on a canvas.
@@ -58,7 +59,8 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   var original = scale === 1 ? JSON.parse(JSON.stringify(data)) : null; // before colours are adjusted below
 
   function finishCardRender() {
-    firetable.actions.markCardRendered(chatid);
+    // a card in the case (js/card-case.js, there once the case has opened)
+    if (firetable.actions.markCardRendered) firetable.actions.markCardRendered(chatid);
   }
 
   // ── Normalize colours ──
