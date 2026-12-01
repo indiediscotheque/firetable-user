@@ -100,7 +100,7 @@ try {
     R.start("other1");
     for (let i = 0; i < 50 && !(R.compose && R.compose.pending); i++) await new Promise((r) => setTimeout(r, 100));
     if (!R.compose || R.compose.pending !== "other1") throw new Error("the reply didn't start");
-    for (let i = 0; i < 20 && document.activeElement.id !== "newchat"; i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 50 && document.activeElement.id !== "newchat"; i++) await new Promise((r) => setTimeout(r, 100));
     if (document.activeElement.id !== "newchat") throw new Error("the chat box didn't take the focus");
     await R.send("a reply from the rules test");
   });

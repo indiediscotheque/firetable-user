@@ -31,12 +31,15 @@
     return el;
   }
 
-  /** Focus the chat box; on phones the chat can be on another tab: switch to it first. */
-  function focusBox(box) {
-    var chat = document.getElementById("actualChat");
-    if (!chat || chat.getClientRects().length) return box.focus();
-    firetable.nav.setMobileTab("mmchat");
-    setTimeout(function () { box.focus(); }, firetable.nav._fadeMs * 2 + 50);
+  /**
+   * Focus the chat box. When the chat isn't on screen (Discover, or another
+   * tab on phones: a reply from the @ inbox), Live's chat is shown first,
+   * scrolled to the message being answered (js/mention-jump.js).
+   */
+  function focusBox(box, chatID) {
+    var chat = R.byId("actualChat");
+    if (chat && chat.getClientRects().length) return box.focus();
+    firetable.mentionJump.show(chatID).then(function () { box.focus(); });
   }
 
   /** Start answering a message: the bar goes up and the chat box takes the focus. */
@@ -53,7 +56,7 @@
     });
     el.hidden = false;
     box.setAttribute("aria-describedby", "replyBar");
-    focusBox(box);
+    focusBox(box, chatID);
   };
 
   /** Drop the reply (the bar goes; what's typed stays). */
