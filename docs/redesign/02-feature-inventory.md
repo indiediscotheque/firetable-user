@@ -121,6 +121,7 @@ To re-check this list against the code, look for ids in `index.html`, `firetable
 | CH-18 | Private notices from the bot (your track can't play, swaps ready, "are you there?") | M | `notices/<uid>`, `watchNotices`, `showNextNotice` (toast) | keep |
 | CH-19 | Chat peek for visitors (read-only, Discover) | V | `discover/chat`, `#chatPeek` | ❌ retired in 2.3c (the owner's call, November 13, 2026: the chat is for members only); `#chatPeek` stays in the page, hidden. Since November 25, 2026 (Round 5) a visitor's empty crate column shows the room (DI-23), with no chat in it: no lines, no activity, no peek |
 | CH-20 | `:emoji` suggestions while typing (a colon and two letters lists matching emoji by name and search word; arrows, Tab/Enter, Esc, click) | M | `#ch-emojiSuggest`, `#ch-emojiSuggestList`, `emoji.js` `suggest` / `typedShortname`, `chat.js` | new (November 22, 2026) |
+| CH-21 | Replies to a message (↩ beside ☺+; the message it answers quoted above, pressing it goes there; a reply to yours lights up, sounds and reaches your @ inbox and push) | M | `.replyAdd`, `#replyBar`, `.chatQuote`, `chatData/<id>/replyTo`, `js/chat-reply.js`, `js/chat-reply-compose.js` (first use), the hostbot's `lib/mentions.js` | new (December 1, 2026) |
 
 ## CR · Playlists, the crate (`#queuebox`)
 

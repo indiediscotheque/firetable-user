@@ -71,6 +71,6 @@ firetable.chatCommands = {
     }
     // Regular chat message (🔥 / 🌧 typed on their own are reactions)
     if (firetable.actions.isReactionText(txt)) firetable.actions.sendReaction(txt);
-    else ftapi.actions.sendChat(txt);
+    else firetable.chatReply.send(txt); // a reply while one is started (js/chat-reply.js)
   }
 };

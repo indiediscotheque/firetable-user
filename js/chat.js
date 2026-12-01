@@ -324,16 +324,17 @@ firetable.chatView = (function () {
   };
 
   /**
-   * Does it @mention you? "@name" must be the whole name (@bob isn't
-   * @bobby); any case. Only mods, supermods and the bot can ping the whole
-   * room with @everyone. A recent one sounds (and notifies, if asked).
+   * Does it @mention you (or reply to you)? "@name" must be the whole name
+   * (@bob isn't @bobby); any case. Only mods, supermods and the bot can ping
+   * the whole room with @everyone. A recent one sounds (and notifies, if asked).
    */
   V.mentionsYou = function (chatData, senderName) {
     var you = (ftapi.users[ftapi.uid] && ftapi.users[ftapi.uid].username) || ftapi.uid;
     var nameRe = new RegExp("@" + String(you).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![A-Za-z0-9_])", "i");
     var sender = ftapi.users[chatData.id] || {};
     var canPingAll = !!(sender.mod || sender.supermod || sender.hostbot);
-    var hit = nameRe.test(chatData.txt || "") || (canPingAll && /@everyone(?![A-Za-z0-9_])/i.test(chatData.txt || ""));
+    var hit = nameRe.test(chatData.txt || "") || (canPingAll && /@everyone(?![A-Za-z0-9_])/i.test(chatData.txt || "")) ||
+      firetable.chatReply.toYou(chatData); // a reply to your message (js/chat-reply.js)
     // older messages from history are marked, but only recent ones alert
     if (hit && ftapi.now() - chatData.time < 10 * 1000) {
       firetable.utilities.playSound("sound");
@@ -465,6 +466,7 @@ firetable.chatView = (function () {
       text.insertAdjacentHTML('beforeend', '<button type="button" class="reactAdd material-symbols-outlined" title="Add reaction" aria-label="Add reaction" aria-haspopup="menu">add_reaction</button>');
       firetable.actions.watchReactions(chatData.chatID);
     }
+    firetable.chatReply.decorate(chatData, text); // its ↩, and what it answers (js/chat-reply.js)
   };
 
   /**

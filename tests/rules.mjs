@@ -95,6 +95,15 @@ try {
   fan.denied.length = 0;
 
   await step(fan, "chat: send a message (message and feed entry in one write)", () => ftapi.actions.sendChat("hello from the rules test"));
+  await step(fan, "chat: reply to a message (replyTo, js/chat-reply.js)", async () => {
+    const R = firetable.chatReply;
+    R.start("other1");
+    for (let i = 0; i < 50 && !(R.compose && R.compose.pending); i++) await new Promise((r) => setTimeout(r, 100));
+    if (!R.compose || R.compose.pending !== "other1") throw new Error("the reply didn't start");
+    for (let i = 0; i < 20 && document.activeElement.id !== "newchat"; i++) await new Promise((r) => setTimeout(r, 100));
+    if (document.activeElement.id !== "newchat") throw new Error("the chat box didn't take the focus");
+    await R.send("a reply from the rules test");
+  });
   await step(fan, "chat: a bot command", () => ftapi.actions.sendBotCommand("!rulescheck"));
   await step(fan, "chat: typing, then stop", async () => { firetable.actions.setTyping(true); await new Promise((r) => setTimeout(r, 300)); firetable.actions.setTyping(false); });
   await step(fan, "chat: still typing (just the time refreshed), then stop", async () => {
@@ -298,6 +307,7 @@ try {
   const landed = {
     chat: mine.some((m) => m.txt === "hello from the rules test" && m.feedID && db.chatFeed[m.feedID].chatID),
     botCmd: mine.some((m) => m.botCmd === true),
+    reply: mine.some((m) => m.txt === "a reply from the rules test" && m.replyTo === "other1"),
     mention: !(db.mentions && db.mentions[FAN] && db.mentions[FAN].m1),
     lists: !db.playlists || !db.playlists[FAN] || !Object.keys(db.playlists[FAN]).length,
     queue: Object.keys((db.queues || {})[FAN] || {}).length >= 1,
