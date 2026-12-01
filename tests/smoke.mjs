@@ -318,7 +318,7 @@ try {
     await cold.waitForFunction(() => firetable._chatBooted, null, { timeout: 15000 }).catch(() => {});
     // signed in (as the other checks here are), with a chat longer than the screen
     await cold.evaluate(() => {
-      if (firetable.appShell && !document.getElementById("appShell")) $("#mainGrid").append(firetable.appShell);
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
       ftapi.uid = "smoke";
       const say = (chatID, id, txt) => ftapi.events.emit("newChat", { chatID, feedID: "f" + chatID, id, name: id, txt, time: Date.now() - 60000 });
       say("smkmj0", "dj1", "evening all");
@@ -424,9 +424,9 @@ try {
     // the picker in All Playlists shows each list's setting
     firetable.plIndex.defaultTracks = {};
     firetable.ui.renderPlaylistIndex();
-    out.picker = $('#plIndexList .plx-row[data-id="scList"] .plx-format').val();
-    out.pickerNone = $('#plIndexList .plx-row[data-id="0"] .plx-format').val();
-    out.options = $('#plIndexList .plx-row[data-id="0"] .plx-format option').length;
+    out.picker = document.querySelector('#plIndexList .plx-row[data-id="scList"] .plx-format').value;
+    out.pickerNone = document.querySelector('#plIndexList .plx-row[data-id="0"] .plx-format').value;
+    out.options = document.querySelectorAll('#plIndexList .plx-row[data-id="0"] .plx-format option').length;
     // a row's headphones: on the list you already DJ from they do nothing, as the crate's switch;
     // on another they go through djFrom (saves it, says so)
     const me = ftapi.users[ftapi.uid], keepSel = me ? me.selectedList : ftapi.selectedListThing, stagePick = document.getElementById("djlistpicker"), keepStage = stagePick.value;
@@ -449,24 +449,24 @@ try {
     const plFilter = document.getElementById("cr-plFilter");
     plFilter.value = "sc f";
     plFilter.dispatchEvent(new Event("input", { bubbles: true }));
-    out.shown = $("#plIndexList .plx-row:not([hidden])").map(function () { return this.getAttribute("data-id"); }).get().join(",");
-    out.filtered = $("#plIndexList").hasClass("is-filtered") && /1 of 3/.test($("#cr-plTotal").text());
+    out.shown = [...document.querySelectorAll("#plIndexList .plx-row:not([hidden])")].map((e) => e.getAttribute("data-id")).join(",");
+    out.filtered = document.getElementById("plIndexList").classList.contains("is-filtered") && /1 of 3/.test(document.getElementById("cr-plTotal").textContent);
     const selectAll = document.getElementById("cr-plSelectAll");
     selectAll.checked = true;
     selectAll.dispatchEvent(new Event("change", { bubbles: true }));
     out.selected = Object.keys(firetable.plIndex.selected).filter(function (k) { return firetable.plIndex.selected[k]; }).join(",");
-    $("#plIndexClearSel").trigger("click");
+    document.getElementById("plIndexClearSel").click();
     plFilter.value = "";
     plFilter.dispatchEvent(new Event("input", { bubbles: true }));
     // a row's ⋮ menu: Delete asks to confirm just that list; the built-in list can't be deleted
-    $('#plIndexList .plx-row[data-id="vidList"] .plx-more').trigger("click");
+    document.querySelector('#plIndexList .plx-row[data-id="vidList"] .plx-more').click();
     const menu = document.getElementById("cr-plRowMenu");
     out.menuOpen = menu.matches(":popover-open");
-    $(menu).find('[data-act="delete"]').trigger("click");
-    out.confirm = $("#plIndexDelete").hasClass("confirming") && /Delete Videos\?/.test($("#plIndexCount").text()) && !$("#plIndexBulk").prop("hidden");
-    $("#plIndexClearSel").trigger("click");
-    $('#plIndexList .plx-row[data-id="0"] .plx-more').trigger("click");
-    out.builtInLocked = $(menu).find('[data-act="delete"]').prop("disabled");
+    menu.querySelector('[data-act="delete"]').click();
+    out.confirm = document.getElementById("plIndexDelete").classList.contains("confirming") && /Delete Videos\?/.test(document.getElementById("plIndexCount").textContent) && !document.getElementById("plIndexBulk").hidden;
+    document.getElementById("plIndexClearSel").click();
+    document.querySelector('#plIndexList .plx-row[data-id="0"] .plx-more').click();
+    out.builtInLocked = menu.querySelector('[data-act="delete"]').disabled;
     menu.hidePopover();
     firetable.plPrefs.format = keep;
     firetable.allPlaylists = keepLists;
@@ -493,7 +493,7 @@ try {
   const listNow = () => page.evaluate(() => ftapi.db().ref("queues/smoke").once("value").then((s) => s.val()));
   await page.evaluate(() => {
     // the playlist panel is only in the page while signed in: put it back for this part
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
     ftapi.queueRef = ftapi.db().ref("queues/smoke");
     return ftapi.queueRef.once("value").then((s) => ftapi.events.emit("playlistChanged", s.val(), "0"));
   });
@@ -638,8 +638,8 @@ try {
   console.log("-- the playlist's tools: two rows, a ⋮ menu for the list, Show only for the filters");
   const tools = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login");
     firetable.nav.view = "playlists";
     firetable.nav.apply();
     await wait(100);
@@ -674,11 +674,11 @@ try {
     document.getElementById("plmaker").dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true }));
     out.createEnds = !document.getElementById("queueControls").classList.contains("cr-creating") && document.getElementById("cr-listBtn").offsetParent !== null;
     await pick("merge"); await wait(300);
-    out.merge = $("#mergeContain").is(":visible");
+    out.merge = (document.getElementById("mergeContain").getClientRects().length > 0);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    out.mergeCloses = !$("#mergeContain").is(":visible");
+    out.mergeCloses = !(document.getElementById("mergeContain").getClientRects().length > 0);
     document.getElementById("cr-listBtn").click(); await wait(80);
-    out.deleteOff = $("#listpicker").val() !== "0" || menu.querySelector('[data-act="delete"]').disabled;
+    out.deleteOff = document.getElementById("listpicker").value !== "0" || menu.querySelector('[data-act="delete"]').disabled;
     menu.hidePopover();
     Object.assign(firetable.actions, { openPlaylistIndex: keep.idx, shuffleQueuePrompt: keep.shuf, checkBrokenTracks: keep.check });
     out.calls = calls.join();
@@ -697,7 +697,7 @@ try {
     "the crate's three tools each have their own glyph, and on a computer their names, with the filter box left its room (" + JSON.stringify(tools.three) + ")");
   check(tools.rows.oneRow && tools.rows.filterRow && tools.rows.height < 112 && tools.rows.oldGone,
     "the playlist, ⋮ and Find tracks share one row; the filter and Show only the next (" + JSON.stringify(tools.rows) + ")");
-  check(tools.opened === 6 && tools.calls === "all,shuffle:cr-listBtn,check:" + (await page.evaluate(() => $("#listpicker").val())) && tools.import && tools.create && tools.createEnds && tools.merge && tools.mergeCloses && tools.deleteOff,
+  check(tools.opened === 6 && tools.calls === "all,shuffle:cr-listBtn,check:" + (await page.evaluate(() => document.getElementById("listpicker").value)) && tools.import && tools.create && tools.createEnds && tools.merge && tools.mergeCloses && tools.deleteOff,
     "every ⋮ item reaches what its old button did: All playlists, Shuffle, Check, Import, New (with Cancel), Merge, Delete (" + JSON.stringify(tools) + ")");
   check(tools.showOpen && tools.badge === "1/Show only (1 on)" && tools.badgeOff, "Show only holds Remixes and Broken, and counts what's on (" + tools.badge + ")");
 
@@ -710,12 +710,12 @@ try {
   const listTools = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const until = async (fn) => { for (let i = 0; i < 40 && !fn(); i++) await wait(100); return fn(); };
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
     const realUid = ftapi.uid;
     ftapi.uid = "smoke";
     ftapi.queueRef = ftapi.db().ref("queues/smoke");
     await ftapi.queueRef.once("value").then((s) => ftapi.events.emit("playlistChanged", s.val(), "0"));
-    $("#listpicker").val("0");
+    document.getElementById("listpicker").value = "0";
     await wait(200);
     const out = {};
     const menu = document.getElementById("cr-listMenu");
@@ -741,7 +741,7 @@ try {
     await wait(100);
     out.afterPlay = document.querySelectorAll("#mainqueue .pvbar:not(.ft-filtered)").length + "|" + document.getElementById("cr-unplayedBarText").textContent + "|" + document.getElementById("mainqueue").classList.contains("overFiltered");
     document.getElementById("cr-unplayedOff").click();
-    out.unplayedOff = !$("#cr-unplayedOnly").is(":checked") && document.getElementById("cr-unplayedBar").hidden && document.querySelectorAll("#mainqueue .pvbar:not(.ft-filtered)").length;
+    out.unplayedOff = !document.getElementById("cr-unplayedOnly").checked && document.getElementById("cr-unplayedBar").hidden && document.querySelectorAll("#mainqueue .pvbar:not(.ft-filtered)").length;
     // Export: the list as "Artist - Title" lines, in play order
     const made = URL.createObjectURL;
     let file = null;
@@ -793,7 +793,7 @@ try {
 
   console.log("-- drag to reorder the playlist: mouse, Alt+arrow keys, and a finger held on a row");
   await page.evaluate(() => {
-    $("#mainGrid").removeClass("login");
+    document.getElementById("mainGrid").classList.remove("login");
     firetable.nav.view = "playlists";
     firetable.nav.apply();
     window.__saved = [];
@@ -896,11 +896,11 @@ try {
   await away();
   await page.hover('#mainqueue .pvbar[data-key="k2"] .listwords');
   await page.click('#mainqueue .pvbar[data-key="k2"] .histeal');
-  await page.waitForFunction(() => $("#stealContain").is(":visible"));
+  await page.waitForFunction(() => (document.getElementById("stealContain").getClientRects().length > 0));
   await away();
   acts.adding = (await rowActs("k2")).shown;
   await page.evaluate(() => document.querySelector('#mainqueue .pvbar[data-key="k2"] .histeal').click());
-  acts.added = (await rowActs("k2")).shown + "|" + await page.evaluate(() => $("#stealContain").is(":hidden"));
+  acts.added = (await rowActs("k2")).shown + "|" + await page.evaluate(() => (document.getElementById("stealContain").getClientRects().length === 0));
   // ...and when Grab (or G) closes that picker instead, the row's Add loses its mark and the four go
   await page.hover('#mainqueue .pvbar[data-key="k2"] .listwords');
   await page.click('#mainqueue .pvbar[data-key="k2"] .histeal');
@@ -951,12 +951,12 @@ try {
   await openPage(tPage, SITE + "#live");
   await tPage.waitForFunction(() => window.firetable && firetable.started && window.ftapi && ftapi.started, null, { timeout: 30000 });
   await tPage.evaluate(() => {
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
     ftapi.uid = "smoke";
     ftapi.queueRef = ftapi.db().ref("queues/smoke");
     window.__saved = [];
     ftapi.actions.reorderList = (keys) => window.__saved.push(keys.join());
-    $("#mainGrid").removeClass("login");
+    document.getElementById("mainGrid").classList.remove("login");
     firetable.nav.view = "playlists";
     firetable.nav.mobileSection = "view";
     firetable.nav.apply();
@@ -1209,19 +1209,19 @@ try {
   await fresh();
   const sel = {};
   await page.click("#cr-select");
-  sel.on = await page.evaluate(() => !document.getElementById("cr-bulk").hidden && $("#mainqueue").hasClass("cr-selecting") &&
-    getComputedStyle(document.querySelector("#mainqueue .q-check")).display !== "none" && $("#cr-bulkTop").prop("disabled") && $("#cr-bulkCount").text());
+  sel.on = await page.evaluate(() => !document.getElementById("cr-bulk").hidden && document.getElementById("mainqueue").classList.contains("cr-selecting") &&
+    getComputedStyle(document.querySelector("#mainqueue .q-check")).display !== "none" && document.getElementById("cr-bulkTop").disabled && document.getElementById("cr-bulkCount").textContent);
   await page.click('#mainqueue .pvbar[data-key="s2"] .q-name');
   await page.click('#mainqueue .pvbar[data-key="s4"] .q-check');
-  sel.count = await page.evaluate(() => $("#cr-bulkCount").text() + "|" + $("#mainqueue .pvbar.is-picked").map(function () { return this.getAttribute("data-key"); }).get().join());
+  sel.count = await page.evaluate(() => document.getElementById("cr-bulkCount").textContent + "|" + [...document.querySelectorAll("#mainqueue .pvbar.is-picked")].map((e) => e.getAttribute("data-key")).join());
   await page.click("#cr-bulkTop");
   sel.top = await waitDb("Bb,Dd,Aa,Cc,Ee");
-  sel.kept = await page.evaluate(() => $("#cr-bulkCount").text());
+  sel.kept = await page.evaluate(() => document.getElementById("cr-bulkCount").textContent);
   await fresh();
   sel.pickedTop = await page.evaluate(() => [...document.querySelectorAll("#mainqueue .pvbar")].slice(0, 2).every((r) => r.classList.contains("is-picked")));
   // Delete asks once, then Undo puts them back where they were
   await page.click("#cr-bulkDelete");
-  sel.ask = await page.evaluate(() => $("#cr-bulkDelete span").text().trim());
+  sel.ask = await page.evaluate(() => document.querySelector("#cr-bulkDelete span").textContent.trim());
   await page.click("#cr-bulkDelete");
   sel.deleted = await waitDb("Aa,Cc,Ee");
   sel.toast = await page.evaluate(() => document.getElementById("ft-toast")?.textContent || "");
@@ -1233,7 +1233,7 @@ try {
   await page.click('#mainqueue .pvbar[data-key="' + c3 + '"] .q-check');
   await page.click('#mainqueue .pvbar[data-key="' + a1 + '"] .q-check');
   await page.click("#cr-bulkCopy");
-  await page.waitForFunction(() => $("#stealContain").is(":visible"));
+  await page.waitForFunction(() => (document.getElementById("stealContain").getClientRects().length > 0));
   await page.evaluate(() => {
     const sel = document.getElementById("stealpicker");
     sel.append(new Option("Copy dest", "copyDest"));
@@ -1249,7 +1249,7 @@ try {
     return null;
   });
   await page.click("#cr-bulkDone");
-  sel.off = await page.evaluate(() => document.getElementById("cr-bulk").hidden && !$("#mainqueue").hasClass("cr-selecting") && !document.querySelector("#mainqueue .pvbar.is-picked") && Object.keys(firetable.queueSel || {}).length === 0);
+  sel.off = await page.evaluate(() => document.getElementById("cr-bulk").hidden && !document.getElementById("mainqueue").classList.contains("cr-selecting") && !document.querySelector("#mainqueue .pvbar.is-picked") && Object.keys(firetable.queueSel || {}).length === 0);
   check(sel.on === "0 selected" && sel.count === "2 selected|s2,s4" && sel.top === "Bb,Dd,Aa,Cc,Ee" && sel.kept === "2 selected" && sel.pickedTop,
     "Select several: tick two songs, Top puts them first in their order and they stay ticked (" + JSON.stringify(sel) + ")");
   check(sel.ask === "Delete 2 songs?" && sel.deleted === "Aa,Cc,Ee" && /Deleted 2 songs/.test(sel.toast) && sel.undone === "Bb,Dd,Aa,Cc,Ee",
@@ -1257,7 +1257,7 @@ try {
   check(sel.copied === "Aa,Cc" && sel.off, "Select several: Copy to… adds them to another playlist's top in play order; × ends it and clears the ticks (" + JSON.stringify(sel) + ")");
   await put("/queues/smoke", beforeSel);
   await fresh();
-  await page.evaluate(() => { ftapi.actions.reorderList = window.__reorder; $("#mainGrid").addClass("login"); });
+  await page.evaluate(() => { ftapi.actions.reorderList = window.__reorder; document.getElementById("mainGrid").classList.add("login"); });
 
   console.log("-- Import, step by step: see the songs first, the ones that can't play shown, into a list you have, with Undo");
   const beforeImport = await listNow();
@@ -1290,7 +1290,7 @@ try {
     out.title = document.getElementById("importTitle").textContent + "|" + document.getElementById("im-meta").textContent;
     out.toNew = document.getElementById("im-go").textContent + "|" + document.getElementById("im-newName").value;
     document.querySelector('input[name="im-dest"][value="have"]').checked = true;
-    $("#im-destList").val("0");
+    document.getElementById("im-destList").value = "0";
     const pos = document.getElementById("im-pos");
     pos.value = "top";
     pos.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1388,7 +1388,7 @@ try {
       0: { s: "room", picks: [pick("khaudio0001", { artist: "Khruangbin", title: "María También", src: "room" })] },
       1: { s: "song", picks: [pick("poolaudio01", { artist: "Poolside", title: "Harvest Moon" })] }, 2: { s: "none" }, 3: { s: "none" } } });
     await wait(() => /Import 2 songs/.test(document.getElementById("im-go").textContent));
-    $("#im-pos").val("bottom");
+    document.getElementById("im-pos").value = "bottom";
     document.getElementById("im-go").click();
     out.added = await wait(async () => { const n = await names("0"); return n.split("|").length === 3 && n; }) || await names("0");
     out.toast = document.getElementById("ft-toast").textContent;
@@ -1530,8 +1530,8 @@ try {
     const before = await count();
     // the first grab: no list yet, so the picker opens
     document.getElementById("grab").click();
-    await until(() => $("#stealContain").is(":visible"));
-    out.firstOpens = $("#stealContain").is(":visible");
+    await until(() => (document.getElementById("stealContain").getClientRects().length > 0));
+    out.firstOpens = (document.getElementById("stealContain").getClientRects().length > 0);
     const pick = document.getElementById("stealpicker");
     if (!pick.querySelector("option[value='0']")) pick.append(new Option("Default Playlist", "0"));
     pick.value = "0";
@@ -1542,7 +1542,7 @@ try {
     // the next grab goes straight there, with Undo and Change
     document.getElementById("grab").click();
     await wait(400);
-    out.noPicker = $("#stealContain").is(":hidden");
+    out.noPicker = (document.getElementById("stealContain").getClientRects().length === 0);
     out.actions = [...document.querySelectorAll("#ft-toast .ft-toast-action")].map((b) => b.textContent).join();
     const twice = await count();
     [...document.querySelectorAll("#ft-toast .ft-toast-action")].find((b) => b.textContent === "Undo").click();
@@ -1550,12 +1550,12 @@ try {
     out.counts = [before, once, twice, await count()].join();
     // the ▾ always opens the picker
     document.getElementById("st-grabPick").click();
-    await until(() => $("#stealContain").is(":visible"));
-    out.pickOpens = $("#stealContain").is(":visible");
+    await until(() => (document.getElementById("stealContain").getClientRects().length > 0));
+    out.pickOpens = (document.getElementById("stealContain").getClientRects().length > 0);
     document.getElementById("st-grabPick").click(); // a second ▾ keeps it open
-    out.pickStays = $("#stealContain").is(":visible");
+    out.pickStays = (document.getElementById("stealContain").getClientRects().length > 0);
     document.body.click(); // a click elsewhere closes it
-    out.pickCloses = $("#stealContain").is(":hidden");
+    out.pickCloses = (document.getElementById("stealContain").getClientRects().length === 0);
     ftapi.uid = realUid;
     return out;
   });
@@ -1577,7 +1577,7 @@ try {
   await page.keyboard.press("g");
   await page.keyboard.press("m");
   hotkeys.page = await page.evaluate(() => window.__pressed.join());
-  await page.evaluate(() => { $("#stealContain").hide(); const t = document.getElementById("ft-toast"); if (t) t.classList.remove("show"); });
+  await page.evaluate(() => { document.getElementById("stealContain").style.display = "none"; const t = document.getElementById("ft-toast"); if (t) t.classList.remove("show"); });
   await page.focus("#newchat").catch(() => {});
   await page.keyboard.press("h");
   hotkeys.typed = await page.evaluate(() => (document.getElementById("newchat") || {}).value + "|" + window.__pressed.length);
@@ -1668,9 +1668,9 @@ try {
     location.hash = "#live";
     await wait(300);
     // as a member (this page is a visitor's): the room's panels in, someone signed in
-    const shellWasIn = !!document.getElementById("appShell"), loginWas = $("#mainGrid").hasClass("login");
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login");
+    const shellWasIn = !!document.getElementById("appShell"), loginWas = document.getElementById("mainGrid").classList.contains("login");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login");
     const realUid = ftapi.uid;
     ftapi.uid = "smoke";
     const hadSmoke = ftapi.users.smoke ? Object.assign({}, ftapi.users.smoke) : null;
@@ -1932,7 +1932,7 @@ try {
     if (hadSmoke) ftapi.users.smoke = hadSmoke; else delete ftapi.users.smoke;
     ftapi.events.emit("usersChanged", ftapi.users);
     if (!shellWasIn) (firetable.appShell = document.getElementById("appShell")).remove();
-    $("#mainGrid").toggleClass("login", loginWas);
+    document.getElementById("mainGrid").classList.toggle("login", loginWas);
     ["firetableTurntableAvatar", "firetableTurntableLaptop", "firetableTurntableLayout"].forEach((k) => localStorage.removeItem(k));
     return out;
   });
@@ -1989,7 +1989,7 @@ try {
     p2: { name: "Empty" }
   });
   const counts = await page.evaluate((db) => {
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
     ftapi.uid = "smoke";
     // the real one signs the shallow read with your token; the test database is open
     ftapi.utilities.shallowKeys = (path) => fetch(db + "/" + path + ".json?ns=demo-smoke&shallow=true").then((r) => r.json()).then((k) => k || {});
@@ -2019,7 +2019,7 @@ try {
     "back on the tab, only the flagged counts are fetched again (every track's key only for a list not counted yet) (" + JSON.stringify(recount) + ")");
   // the count is the option's words only: Delete asks you to type the list's name alone (its data-name), as it did before counts
   const delName = await page.evaluate(() => {
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
     const pick = document.getElementById("listpicker"), was = pick.value, box = document.getElementById("deletePromptBox");
     pick.value = "p1";
     document.getElementById("plDeleteLauncher").click();
@@ -2171,34 +2171,36 @@ try {
   const grab = await page.evaluate(async () => {
     const sent = [];
     ftapi.actions.sendBotCommand = (t) => { sent.push(t); return Promise.resolve(); };
-    const add = (id) => { const $t = $('<div class="chatText"></div>').appendTo("#chats"); firetable.ui.addGrabButton($t[0], id); return $t.find(".chat-grab-btn"); };
+    const line = () => document.getElementById("chats").appendChild(Object.assign(document.createElement("div"), { className: "chatText" }));
+    const add = (id) => { const t = line(); firetable.ui.addGrabButton(t, id); return t.querySelector(".chat-grab-btn"); };
     const wait = (fn) => new Promise((r) => { const t = Date.now(); (function poll() { if (fn() || Date.now() - t > 8000) return r(); setTimeout(poll, 50); })(); });
-    const $a = add("cardA");
+    const a = add("cardA");
     await wait(() => firetable.cardGrabs.cardA && firetable.cardGrabs.cardA.loaded);
-    const first = $a.attr("data-state") + ":" + $a.text();
-    $a.trigger("click");
-    const pending = $a.attr("data-state") + ":" + $a.prop("disabled");
+    const first = a.getAttribute("data-state") + ":" + a.textContent;
+    a.click();
+    const pending = a.getAttribute("data-state") + ":" + a.disabled;
     return { first, pending, sent: sent.join() };
   });
   check(grab.first === "open:Grab" && grab.pending === "pending:true" && grab.sent === "!grab cardA", "GRAB sends \"!grab <card>\" quietly and waits (" + JSON.stringify(grab) + ")");
   await put("/cards/cardA/owner", "smoke");
-  await page.waitForFunction(() => $('.chat-grab-btn[data-card="cardA"]').attr("data-state") === "mine", null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('.chat-grab-btn[data-card="cardA"]').getAttribute("data-state") === "mine", null, { timeout: 8000 }).catch(() => {});
   const after = await page.evaluate(async () => {
-    const $a = $('.chat-grab-btn[data-card="cardA"]');
-    const mine = $a.attr("data-state") + ":" + $a.text() + ":" + $a.prop("disabled");
-    const $t = $('<div class="chatText"></div>').appendTo("#chats");
-    firetable.ui.addGrabButton($t[0], "cardB");
-    const $t2 = $('<div class="chatText"></div>').appendTo("#chats");
+    const a = document.querySelector('.chat-grab-btn[data-card="cardA"]');
+    const mine = a.getAttribute("data-state") + ":" + a.textContent + ":" + a.disabled;
+    const line = () => document.getElementById("chats").appendChild(Object.assign(document.createElement("div"), { className: "chatText" }));
+    const t = line();
+    firetable.ui.addGrabButton(t, "cardB");
+    const t2 = line();
     await new Promise((r) => setTimeout(r, 1500));
-    firetable.ui.addGrabButton($t2[0], "cardC"); // a newer card: B is gone
+    firetable.ui.addGrabButton(t2, "cardC"); // a newer card: B is gone
     await new Promise((r) => setTimeout(r, 300));
-    const b = $('.chat-grab-btn[data-card="cardB"]');
-    return { mine, b: b.attr("data-state") + ":" + b.prop("disabled"), listening: Object.keys(firetable.cardGrabs).filter((k) => firetable.cardGrabs[k].fn).join() };
+    const b = document.querySelector('.chat-grab-btn[data-card="cardB"]');
+    return { mine, b: b.getAttribute("data-state") + ":" + b.disabled, listening: Object.keys(firetable.cardGrabs).filter((k) => firetable.cardGrabs[k].fn).join() };
   });
   check(after.mine === "mine:Yours! See it:false", "the winner's button opens their card case (" + after.mine + ")");
   check(after.b === "gone:true" && after.listening === "cardC", "a newer card greys out an older one nobody grabbed, and stops following it (" + JSON.stringify(after) + ")");
   await put("/cards/cardC", { owner: "dj2", cardnum: 3 });
-  await page.waitForFunction(() => $('.chat-grab-btn[data-card="cardC"]').attr("data-state") === "taken", null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('.chat-grab-btn[data-card="cardC"]').getAttribute("data-state") === "taken", null, { timeout: 8000 }).catch(() => {});
   check(await page.$eval('.chat-grab-btn[data-card="cardC"]', (b) => b.textContent + ":" + b.disabled) === "Grabbed by dj2:true", "someone else's grab shows who got it");
 
   console.log("-- before the bot's rules are published: the old \"Type !grab\" message still gets a button");
@@ -2210,14 +2212,15 @@ try {
     firetable.actions.showCard = () => {};
     const say = (id, txt, extra) => ftapi.events.emit("newChat", Object.assign({ chatID: "smk" + Math.random().toString(36).slice(2), feedID: "f", id, name: id, txt, time: Date.now() }, extra));
     say("bot", "A new trading card has been printed. Type !grab to grab it for yourself!");
-    const $b = $('.chat-grab-btn[data-card=""]').last();
-    const shown = $b.closest(".chatText").clone().children().remove().end().text().trim();
-    const first = $b.attr("data-state");
-    $b.trigger("click");
+    const b = [...document.querySelectorAll('.chat-grab-btn[data-card=""]')].pop();
+    // the line's own words, without the button's
+    const shown = [...b.closest(".chatText").childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+    const first = b.getAttribute("data-state");
+    b.click();
     say("bot", "smoke grabbed the card!", { card: "cardL" });
     await new Promise((r) => setTimeout(r, 300));
     firetable.actions.showCard = showCard;
-    return { shown, first, sent: sent.join(), card: $b.attr("data-card") };
+    return { shown, first, sent: sent.join(), card: b.getAttribute("data-card") };
   });
   // the bot's lines are quieter than people's (1.13); the people list names each role (1.12)
   await put("/users/bot/status", true); // online, as the room's bot is
@@ -2243,7 +2246,7 @@ try {
   check(/^(Mod|Supermod|Room bot)\|\1$/.test(botLine.role), "the people list names each role icon, for a tooltip and screen readers (" + botLine.role + ")");
   check(/^[1-9]\d*\|0$/.test(botLine.plain), "only the bot, mods and supermods have a role icon: no member's row repeats one (" + botLine.plain + ")");
   await put("/cards/cardL/owner", "smoke");
-  await page.waitForFunction(() => $('.chat-grab-btn[data-card="cardL"]').attr("data-state") === "mine", null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('.chat-grab-btn[data-card="cardL"]').getAttribute("data-state") === "mine", null, { timeout: 8000 }).catch(() => {});
   legacy.after = await page.$eval('.chat-grab-btn[data-card="cardL"]', (b) => b.dataset.state).catch(() => "missing");
   check(legacy.shown === "A new trading card has been printed." && legacy.first === "open" && legacy.sent === "!grab" && legacy.card === "cardL" && legacy.after === "mine",
     "it hides \"Type !grab\", sends a plain !grab and learns the card from \"… grabbed the card!\" (" + JSON.stringify(legacy) + ")");
@@ -2312,9 +2315,9 @@ try {
   console.log("-- Recent on a phone (mods): ⋮ menu, and the tag editor sits clear of the keyboard");
   await page.setViewportSize({ width: 390, height: 740 });
   const recent = await page.evaluate(async () => {
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login");
-    $("body").addClass("is-mod");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login");
+    document.body.classList.add("is-mod");
     firetable.nav.view = "history";
     firetable.nav.mobileSection = "view";
     firetable.nav.apply();
@@ -2393,14 +2396,14 @@ try {
   });
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/recent-tag-popover.png" });
   check(desk.icons && !desk.sheet && desk.beside && desk.focused, "wide screens keep every button on the row and the editor beside its button (" + JSON.stringify(desk) + ")");
-  await page.evaluate(() => { document.getElementById("tagEditorPopover").hidePopover(); $("body").removeClass("is-mod"); (firetable.appShell = document.getElementById("appShell")).remove(); });
+  await page.evaluate(() => { document.getElementById("tagEditorPopover").hidePopover(); document.body.classList.remove("is-mod"); (firetable.appShell = document.getElementById("appShell")).remove(); });
 
   console.log("-- saving a song: the + becomes a lasting gold check, and the toast can undo it");
   await put("/queues/smoke", { q1: { type: 1, cid: "inlist01", name: "Have - It" } });
   const saving = await page.evaluate(async () => {
     const wait = (fn, ms = 8000) => new Promise((r) => { const t = Date.now(); (function poll() { if (fn() || Date.now() - t > ms) return r(); setTimeout(poll, 50); })(); });
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login");
     ftapi.uid = "smoke";
     ftapi.queueRef = ftapi.db().ref("queues/smoke");
     ftapi.selectedListThing = "0";
@@ -2499,9 +2502,9 @@ try {
   await page.waitForFunction(() => firetable.waitlistData && ftapi.users && ftapi.users.boss, null, { timeout: 10000 }).catch(() => {});
   const wlCard = await page.evaluate(async () => {
     // the people panel is only in the page while signed in: put it back for this part
-    const shellWasIn = !!document.getElementById("appShell"), loginWas = $("#mainGrid").hasClass("login");
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login");
+    const shellWasIn = !!document.getElementById("appShell"), loginWas = document.getElementById("mainGrid").classList.contains("login");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login");
     const realUid = ftapi.uid;
     ftapi.uid = "smokeMod";
     firetable.nav.setSide("people");
@@ -2635,8 +2638,8 @@ try {
   console.log("-- on a phone: time left reads −m:ss, Chat comes first, the DJ playlist shows its name, removing a DJ takes two taps");
   await page.setViewportSize({ width: 390, height: 740 });
   const phoneFix = await page.evaluate(async () => {
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login");
     const realUid = ftapi.uid, realSend = ftapi.actions.sendBotCommand, sent = [];
     ftapi.actions.sendBotCommand = (t) => { sent.push(t); return Promise.resolve(); };
     ftapi.uid = "smokeMod";
@@ -4772,8 +4775,8 @@ try {
     await sleep(800);
     const tabletRow = (member) => tPage0.evaluate(async (member) => {
       if (member && !document.getElementById("appShell")) {
-        if (firetable.appShell) $("#mainGrid").append(firetable.appShell);
-        $("#mainGrid").removeClass("login pre-auth");
+        if (firetable.appShell) document.getElementById("mainGrid").append(firetable.appShell);
+        document.getElementById("mainGrid").classList.remove("login", "pre-auth");
         firetable.nav.apply(); // as signing in does: the side panel's class (chat), so People steps aside
       }
       await new Promise((r) => setTimeout(r, 300));
@@ -4853,8 +4856,8 @@ try {
     // inside the column and clear of the header over it, its heading drawn as the waitlist's (no gold pill),
     // the theme wrapping instead of cut; its popover opens from there. The song's card has no theme now
     await hPage.evaluate(() => {
-      if (firetable.appShell && !document.getElementById("appShell")) $("#mainGrid").append(firetable.appShell);
-      $("#mainGrid").removeClass("login pre-auth");
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
       document.querySelector('#modeTabs [data-mode="live"]').click();
     });
     await sleep(800);
@@ -4924,10 +4927,10 @@ try {
     await sleep(300);
     moves.liveAgain = await where();
     // signed out (as js/users.js does it), then in again
-    await hPage.evaluate(() => { (firetable.appShell = document.getElementById("appShell")).remove(); $("#mainGrid").addClass("login"); });
+    await hPage.evaluate(() => { (firetable.appShell = document.getElementById("appShell")).remove(); document.getElementById("mainGrid").classList.add("login"); });
     await sleep(300);
     moves.visitor = await where();
-    await hPage.evaluate(() => { $("#mainGrid").append(firetable.appShell).removeClass("login"); });
+    await hPage.evaluate(() => { document.getElementById("mainGrid").append(firetable.appShell); document.getElementById("mainGrid").classList.remove("login"); });
     await sleep(300);
     moves.member = await where();
     await hPage.evaluate(async () => {
@@ -4958,8 +4961,8 @@ try {
   // entered from the chat box, which keeps what was in it (this page is a visitor's: the room's panels in, as a member's)
   await kmPage.waitForFunction(() => firetable.appShell !== undefined, null, { timeout: 30000 }).catch(() => {});
   await kmPage.evaluate(() => {
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login pre-auth");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login", "pre-auth");
     document.getElementById("newchat").focus();
   });
   await kmPage.keyboard.type("hi");
@@ -5115,8 +5118,8 @@ try {
   };
   // as a member, in Live's chat (this page is a visitor's: the room's panels in)
   await kPage.evaluate(() => {
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login pre-auth");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login", "pre-auth");
     firetable.nav.setMobileTab("mmchat");
     document.getElementById("newchat").focus();
   });
@@ -5132,8 +5135,8 @@ try {
 
   // the same in the Turntable theme, whose room has a row of its own in the page's grid
   await kPage.evaluate(async () => {
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login pre-auth");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login", "pre-auth");
     firetable.tt.enter();
     for (let i = 0; i < 80 && !(document.body.classList.contains("tt-skin") && document.querySelector('#tt-tabs [data-tab="chat"]')); i++) await new Promise((r) => setTimeout(r, 100));
     // the first time in, the theme asks for an avatar: not what this is about
@@ -5274,8 +5277,8 @@ try {
   console.log("-- Discover: members chat with the room from Discover");
   const chatHere = await dPage.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
-    $("#mainGrid").removeClass("login pre-auth");
+    if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+    document.getElementById("mainGrid").classList.remove("login", "pre-auth");
     ftapi.uid = "smoke";
     firetable.discover.testSignedIn(true);
     const home = document.getElementById("actualChat").parentElement;
@@ -6144,7 +6147,7 @@ try {
       localStorage.setItem("ft-smoke-full", "kept");
       localStorage["ft-smoke-full2"] = "kept too";
       out.kept = localStorage.getItem("ft-smoke-full") === "kept" && localStorage["ft-smoke-full2"] === "kept too" && "ft-smoke-full" in localStorage;
-      if (firetable.appShell && !$("#appShell").length) $("#mainGrid").append(firetable.appShell);
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
       firetable.nav.setView("history");
       await wait(600);
       out.history = document.getElementById("mainGrid").classList.contains("view-history") && localStorage[STORAGE.navView] === "history";

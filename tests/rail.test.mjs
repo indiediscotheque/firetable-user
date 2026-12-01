@@ -301,7 +301,7 @@ test("the desk: a wide middle puts your playlist beside Recent or Cards, under a
   // a member's Live (the page is a visitor's): the room's panels in, as smoke.mjs does
   await page.evaluate(() => {
     window.__shellWasIn = !!document.getElementById("appShell");
-    if (firetable.appShell && !window.__shellWasIn) $("#mainGrid").append(firetable.appShell);
+    if (firetable.appShell && !window.__shellWasIn) document.getElementById("mainGrid").append(firetable.appShell);
     document.getElementById("mainGrid").classList.remove("login", "pre-auth");
     firetable.nav.view = "playlists";
     firetable.nav.apply();
@@ -334,7 +334,7 @@ test("the desk: a wide middle puts your playlist beside Recent or Cards, under a
     firetable.nav.view = "playlists";
     firetable.nav.apply();
     document.getElementById("mainGrid").classList.add("login");
-    if (!window.__shellWasIn) $("#appShell").detach();
+    if (!window.__shellWasIn) document.getElementById("appShell").remove();
   });
 });
 
@@ -540,7 +540,7 @@ test("folding with Chat open goes to Playlists first, so new messages are counte
   // Playlists and Chat in the right column
   await page.evaluate(() => {
     window.__shellWasIn = !!document.getElementById("appShell");
-    if (firetable.appShell && !window.__shellWasIn) $("#mainGrid").append(firetable.appShell);
+    if (firetable.appShell && !window.__shellWasIn) document.getElementById("mainGrid").append(firetable.appShell);
     ftapi.uid = "rail-test";
     firetable.discover.testSignedIn(true);
   });
@@ -607,7 +607,7 @@ test("folding with Chat open goes to Playlists first, so new messages are counte
   await page.evaluate(() => {
     ftapi.uid = null;
     firetable.discover.testSignedIn(false);
-    if (!window.__shellWasIn) $("#appShell").detach();
+    if (!window.__shellWasIn) document.getElementById("appShell").remove();
   });
 });
 

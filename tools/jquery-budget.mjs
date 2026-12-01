@@ -1,8 +1,7 @@
-// jQuery only shrinks. The site's scripts use jQuery in about 1,000 places;
-// new code uses the browser's own DOM (querySelector, classList,
-// addEventListener, fetch), and code that's being changed anyway drops its
-// jQuery as it goes (CLAUDE.md, "jQuery"). There's no rewrite: this check
-// just keeps the count from growing.
+// No jQuery. The site's scripts used it in about 1,000 places; it was taken
+// out a script at a time (CLAUDE.md, "jQuery"), the last on December 1,
+// 2026, and the library is no longer loaded. This check keeps it out: the
+// baseline says zero.
 //
 //   node tools/jquery-budget.mjs           check every script against tools/jquery-baseline.json
 //   node tools/jquery-budget.mjs --write   record today's counts (after taking jQuery out)
