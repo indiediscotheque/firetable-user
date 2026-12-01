@@ -1,14 +1,10 @@
 {
   "//": "jQuery calls per script; may only go down (node tools/jquery-budget.mjs, --write after taking some out)",
-  "total": 994,
-  "js/avatar-builder.js": 35,
-  "js/cards.js": 49,
+  "total": 766,
   "js/chat.js": 97,
-  "js/playlist.js": 233,
-  "js/playlists.js": 71,
+  "js/playlist.js": 214,
   "js/popover-polyfill.js": 3,
   "js/room.js": 121,
-  "js/search.js": 54,
   "js/ui.js": 154,
   "js/users.js": 177
 }

@@ -1548,3 +1548,131 @@ test("the mute button shows its state: pressed, named, its glyph and tooltip", a
   assert.deepEqual(r.muted, [true, "true", "Unmute", "e04e", "Unmute"]);
   assert.deepEqual(r.on, [false, "false", "Mute", "e050", "Mute"]);
 });
+
+test("SoundCloud through the site's proxy: search and links; a missing proxy falls back to the legacy one for links", async () => {
+  const asked = [];
+  await page.route("**/api/soundcloud.php*", (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    asked.push(q.get("action"));
+    if (q.get("action") === "search") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ collection: [{ id: 1, title: "A" }] }) });
+    if (q.get("action") === "resolve") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ item: { id: 2, kind: "track" } }) });
+    return route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "Slow down" }) });
+  });
+  const up = await run(async () => {
+    firetable.scProxyDown = false;
+    const found = await firetable.actions.scSearch("tracks", "x");
+    let called = null;
+    const item = await firetable.actions.resolveSCLink("https://soundcloud.com/a/b", (i) => { called = i.id; });
+    const busy = await firetable.actions.scPlaylist(7).then(() => "resolved", (e) => e);
+    return { found: found.map((t) => t.id), item: item.id, called, busy, down: firetable.scProxyDown };
+  });
+  await page.unroute("**/api/soundcloud.php*");
+  assert.deepEqual(up, { found: [1], item: 2, called: 2, busy: { status: 429, message: "Slow down", unavailable: false }, down: false });
+  assert.deepEqual(asked, ["search", "resolve", "playlist"]);
+
+  await page.route("**/api/soundcloud.php*", (route) => route.fulfill({ status: 404, contentType: "text/html", body: "<p>no</p>" }));
+  await page.route("https://thompsn.com/resolvesc/**", (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" },
+    body: JSON.stringify({ response: { id: 3, kind: "track", path: route.request().url().split("?q=")[1] } }) }));
+  const down = await run(async () => {
+    firetable.scProxyDown = false;
+    const search = await firetable.actions.scSearch("tracks", "x").then(() => "found", (e) => e);
+    const wasDown = firetable.scProxyDown;
+    const item = await firetable.actions.resolveSCLink("https://soundcloud.com/some%20one/a-song/");
+    const short = await firetable.actions.resolveSCLink("https://on.soundcloud.com/abc").then(() => "found", (e) => e.status);
+    firetable.scProxyDown = false;
+    return { search, wasDown, item, short };
+  });
+  await page.unroute("**/api/soundcloud.php*");
+  await page.unroute("https://thompsn.com/resolvesc/**");
+  assert.equal(down.wasDown, true, "a 404 marks the proxy down for this visit");
+  assert.equal(down.search.unavailable, true);
+  assert.match(down.search.message, /keyword search isn't available/);
+  assert.deepEqual(down.item, { id: 3, kind: "track", path: "some%20one/a-song" }, "the legacy resolver gets the path, slashes intact");
+  assert.equal(down.short, 400, "a short on.soundcloud.com link can't go to the legacy resolver");
+});
+
+test("the broken-track check: flags what can't play, clears automatic flags that play again, keeps manual ones, counts what it couldn't check", async () => {
+  await page.route("**/api/soundcloud.php*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ collection: [
+    { id: 11, access: "playable" }, { id: 13, access: "playable" }, { id: 14, access: "blocked" }, { id: 15, access: "preview" }] }) }));
+  await page.route("https://www.googleapis.com/youtube/v3/videos**", (route) => route.fulfill({ status: 200, contentType: "application/json",
+    headers: { "Access-Control-Allow-Origin": "*" },
+    body: JSON.stringify({ items: [{ id: "yOK", status: { embeddable: true, privacyStatus: "public" } }, { id: "yPriv", status: { privacyStatus: "private" } }] }) }));
+  const r = await run(async () => {
+    const tracks = {
+      k1: { type: 1, cid: "yOK" }, k2: { type: 1, cid: "yPriv" }, k3: { type: 1, cid: "yGone", flagged: { date: 1, code: 9 } },
+      k11: { type: 2, cid: 11 }, k12: { type: 2, cid: 12 }, k13: { type: 2, cid: 13, flagged: { date: 1, code: 5 }, swap: { cid: "s" } },
+      k14: { type: 2, cid: 14, flagged: { date: 1, code: 8 } }, k15: { type: 2, cid: 15 }
+    };
+    const saved = [];
+    const ref = { once: () => Promise.resolve({ val: () => tracks }), update: (u) => { saved.push(u); return Promise.resolve(); } };
+    const keep = { listRef: ftapi.lookup.listRef, key: ftconfigs.youtubeKey, now: ftapi.now };
+    ftapi.lookup.listRef = () => ref;
+    ftapi.now = () => 42;
+    const progress = [];
+    const noKey = await firetable.actions.checkBrokenTracks("t1", { onProgress: (d, t) => progress.push(d + "/" + t) });
+    ftconfigs.youtubeKey = "test-key";
+    firetable.brokenCheck.running = true;
+    const busy = await firetable.actions.checkBrokenTracks("t1").then(() => "ran", (e) => e.message);
+    firetable.brokenCheck.running = false;
+    saved.length = 0;
+    const withKey = await firetable.actions.checkBrokenTracks("t1");
+    Object.assign(ftapi.lookup, { listRef: keep.listRef });
+    ftapi.now = keep.now;
+    ftconfigs.youtubeKey = keep.key;
+    try { Object.keys(localStorage).filter((k) => k.indexOf(STORAGE.brokenCheck) === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* none */ }
+    return { noKey, progress, busy, withKey, saved, running: firetable.brokenCheck.running, summary: firetable.utilities.brokenSummary(withKey) };
+  });
+  await page.unroute("**/api/soundcloud.php*");
+  await page.unroute("https://www.googleapis.com/youtube/v3/videos**");
+  assert.equal(r.noKey.error, "YouTube checks need an API key.");
+  assert.equal(r.noKey.skipped, 3, "the YouTube songs are counted as not checked");
+  assert.equal(r.progress[r.progress.length - 1], "8/8", "progress reaches every song");
+  assert.equal(r.busy, "A check is already running.");
+  assert.deepEqual({ checked: r.withKey.checked, broken: r.withKey.broken, newlyBroken: r.withKey.newlyBroken, fixed: r.withKey.fixed, skipped: r.withKey.skipped },
+    { checked: 8, broken: 5, newlyBroken: 3, fixed: 1, skipped: 0 }, "k3 and k14 were flagged already");
+  assert.deepEqual(r.saved, [{
+    "k2/flagged": { date: 42, code: 2 }, "k12/flagged": { date: 42, code: 5 }, "k15/flagged": { date: 42, code: 5 },
+    "k13/flagged": null, "k13/swap": null
+  }], "a manual flag (k3's 9, k14's 8) is never touched; the gone video (k3) has one already");
+  assert.equal(r.running, false);
+  assert.match(r.summary, /^5 tracks can't play and are flagged ⚠ 1 old flag cleared\.$/);
+});
+
+test("the card case: filters by text and DJ, sorts by number, DJ or temp (hotter first), each card's details on its spot", async () => {
+  const r = await run(() => {
+    // the case is in the app shell, put away for a visitor: a stand-in
+    const main = document.createElement("div");
+    main.id = "cardsMain";
+    document.body.appendChild(main);
+    const data = {
+      ka: { djname: "Zed", title: "Alpha", artist: "Band", cardnum: 2, temp: 120, num: 5 },
+      kb: { djname: "Amy", title: "Beta", artist: "Other", cardnum: 9, temp: 300, num: 1 },
+      kc: { djname: "Amy", title: "Gamma", artist: "Band", cardnum: "?", temp: 110, num: 3 }
+    };
+    main.insertAdjacentHTML("beforeend", firetable.actions.renderCardStats(data));
+    Object.keys(data).forEach((k) => main.appendChild(caseCardSpot(k, data[k])));
+    const order = () => [...main.querySelectorAll(".caseCardSpot")].filter((s) => s.style.display !== "none").map((s) => s.dataset.cardkey).join(",");
+    const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
+    const out = { details: Object.assign({}, main.querySelector("#caseCardSpotkc").dataset) };
+    firetable.actions.applyCardFilters();
+    out.byNumber = order();
+    set("cardSortBy", "temp");
+    out.byTemp = order();
+    set("cardSortBy", "djname");
+    out.byDj = order();
+    set("cardFilterText", "band");
+    out.band = order();
+    set("cardFilterDj", "Amy");
+    out.bandAmy = order();
+    out.djs = [...document.querySelectorAll("#cardFilterDj option")].map((o) => o.value).join(",");
+    main.remove();
+    return out;
+  });
+  assert.deepEqual(r.details, { cardkey: "kc", djname: "Amy", title: "Gamma", artist: "Band", cardnum: "Infinity", temp: "110", num: "3", search: "amy gamma band ? 3 110" });
+  assert.equal(r.byNumber, "kc,kb,ka", "no number counts as the highest");
+  assert.equal(r.byTemp, "kb,ka,kc");
+  assert.equal(r.byDj, "kc,kb,ka", "by DJ, then the newest key first");
+  assert.equal(r.band, "kc,ka");
+  assert.equal(r.bandAmy, "kc");
+  assert.equal(r.djs, ",Amy,Zed");
+});

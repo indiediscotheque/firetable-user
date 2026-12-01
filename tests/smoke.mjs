@@ -399,7 +399,8 @@ try {
   check(cast.steps >= 14 && cast.label === "Play on a speaker or TV" && cast.popup === "dialog", "the guide has its steps and the button says what it does");
 
   console.log("-- what a playlist is kept to");
-  const formats = await page.evaluate(() => {
+  const formats = await page.evaluate(async () => {
+    await ftLazy.own("plindex-js", "js/playlist-index.js"); // All Playlists loads the first time it opens
     const keep = firetable.plPrefs.format;
     const keepLists = firetable.allPlaylists;
     firetable.plPrefs.format = { scList: "sc", vidList: "video" };
@@ -445,13 +446,18 @@ try {
     stagePick.value = keepStage;
     firetable.ui.renderPlaylistIndex();
     // Find a playlist narrows the rows and stops reordering; select-all takes the rows shown
-    $("#cr-plFilter").val("sc f").trigger("input");
+    const plFilter = document.getElementById("cr-plFilter");
+    plFilter.value = "sc f";
+    plFilter.dispatchEvent(new Event("input", { bubbles: true }));
     out.shown = $("#plIndexList .plx-row:not([hidden])").map(function () { return this.getAttribute("data-id"); }).get().join(",");
     out.filtered = $("#plIndexList").hasClass("is-filtered") && /1 of 3/.test($("#cr-plTotal").text());
-    $("#cr-plSelectAll").prop("checked", true).trigger("change");
+    const selectAll = document.getElementById("cr-plSelectAll");
+    selectAll.checked = true;
+    selectAll.dispatchEvent(new Event("change", { bubbles: true }));
     out.selected = Object.keys(firetable.plIndex.selected).filter(function (k) { return firetable.plIndex.selected[k]; }).join(",");
     $("#plIndexClearSel").trigger("click");
-    $("#cr-plFilter").val("").trigger("input");
+    plFilter.value = "";
+    plFilter.dispatchEvent(new Event("input", { bubbles: true }));
     // a row's ⋮ menu: Delete asks to confirm just that list; the built-in list can't be deleted
     $('#plIndexList .plx-row[data-id="vidList"] .plx-more').trigger("click");
     const menu = document.getElementById("cr-plRowMenu");
@@ -655,7 +661,7 @@ try {
     const keep = { idx: firetable.actions.openPlaylistIndex, shuf: firetable.actions.shuffleQueuePrompt, check: firetable.actions.checkBrokenTracks };
     firetable.actions.openPlaylistIndex = () => calls.push("all");
     firetable.actions.shuffleQueuePrompt = (a) => calls.push("shuffle:" + (a && a.id));
-    firetable.actions.checkBrokenTracks = (id) => { calls.push("check:" + id); return $.Deferred().resolve({ checked: 0, total: 0, broken: 0, newlyBroken: 0, fixed: 0, skipped: 0 }).promise(); };
+    firetable.actions.checkBrokenTracks = (id) => { calls.push("check:" + id); return Promise.resolve({ checked: 0, total: 0, broken: 0, newlyBroken: 0, fixed: 0, skipped: 0 }); };
     const imp = document.getElementById("importPromptBox");
     const menu = document.getElementById("cr-listMenu");
     const pick = async (act) => { document.getElementById("cr-listBtn").click(); await wait(80); out.opened = (out.opened || 0) + (menu.matches(":popover-open") ? 1 : 0); menu.querySelector('[data-act="' + act + '"]').click(); await wait(80); };
@@ -1277,7 +1283,7 @@ try {
     out.step1 = !document.getElementById("im-step1").hidden && document.getElementById("im-step2").hidden && document.getElementById("importTitle").textContent;
     const input = document.getElementById("plMachine");
     input.value = "https://www.youtube.com/playlist?list=PLsmokeImport01";
-    $(input).trigger($.Event("keyup", { which: 13 }));
+    input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
     out.rows = await wait(() => document.querySelectorAll("#im-songs li").length === 4 && !document.getElementById("im-step2").hidden &&
       [...document.querySelectorAll("#im-songs li")].map((li) => li.querySelector(".im-title").textContent + (li.querySelector(".im-tag") ? "(" + li.querySelector(".im-tag").textContent + ")" : "")).join("|"));
     out.title = document.getElementById("importTitle").textContent + "|" + document.getElementById("im-meta").textContent;
@@ -1301,13 +1307,15 @@ try {
     await firetable.importer.undo(r);
     out.newGone = await wait(async () => !(await ftapi.lookup.listRef(r.listID).once("value")).val() && !firetable.allPlaylists[r.listID]);
     // a playlist link pasted in Find tracks offers the import
-    $("#qsearch").val("https://www.youtube.com/playlist?list=PLsmokeImport01").trigger($.Event("keyup", { which: 13 }));
+    const find = document.getElementById("qsearch");
+    find.value = "https://www.youtube.com/playlist?list=PLsmokeImport01";
+    find.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
     out.offer = await wait(() => document.querySelector("#searchResults .im-offerGo") && document.querySelector("#searchResults .im-offer").textContent);
     document.querySelector("#searchResults .im-offerGo").click();
     out.offerOpens = await wait(() => document.getElementById("importPromptBox").open && !document.getElementById("im-step2").hidden && document.querySelectorAll("#im-songs li").length === 4);
     document.getElementById("importPromptBox").close();
-    $("#qsearch").val("");
-    $("#searchResults").empty();
+    find.value = "";
+    document.getElementById("searchResults").replaceChildren();
     window.ytAPI = window.__ytAPI;
     ftapi.uid = realUid;
     return out;
