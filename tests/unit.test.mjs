@@ -1747,3 +1747,74 @@ test("the card case: filters by text and DJ, sorts by number, DJ or temp (hotter
   assert.equal(r.bandAmy, "kc");
   assert.equal(r.djs, ",Amy,Zed");
 });
+
+test("Recent: plays by day and hour (a marker where the hour changes), older ones below, and the filter keeps the timeline's shape", async () => {
+  const r = await run(() => {
+    // the list is in the app shell, put away for a visitor: a stand-in
+    const list = document.createElement("div");
+    list.id = "thehistory";
+    document.body.appendChild(list);
+    const at = (h, m) => new Date(2026, 10, 30, h, m).getTime();
+    const play = (id, h, m, artist, title, dj) => ({ histID: id, cid: "c" + id, type: 1, artist, title, dj, djid: "u" + id, when: at(h, m), img: "img/x.png", url: "https://youtu.be/c" + id });
+    firetable.recent.render(play("a", 9, 5, "Khruangbin", "María", "amy"));
+    firetable.recent.render(play("b", 9, 40, "Poolside", "Harvest Moon", "zed"));
+    firetable.recent.render(play("c", 10, 2, "Men I Trust", "Show Me How", "amy"));
+    firetable.recent.render(play("z", 8, 15, "Old", "Song", "kit"), true); // an older page
+    const shape = () => [...list.querySelectorAll(".hist-entry, .hist-hour-marker")].map((el) => el.classList.contains("hist-hour-marker") ? "|" : el.querySelector(".pvbar").getAttribute("data-histid")).join("");
+    const out = { groups: list.querySelectorAll(".hist-day-group").length, shape: shape() };
+    const row = list.querySelector('.pvbar[data-histid="b"]');
+    out.row = [row.id, row.getAttribute("data-tag"), row.querySelector(".hist-track-title").textContent, row.querySelector(".hist-track-artist").textContent,
+      row.querySelector(".tracklink-btn").getAttribute("aria-label"), row.closest(".hist-entry").querySelector(".pv-dj-avatar").getAttribute("aria-label")].join("|");
+    const filter = document.createElement("input");
+    filter.id = "histFilter";
+    document.body.appendChild(filter);
+    filter.value = "amy";
+    firetable.recent.filter();
+    out.amy = [...list.querySelectorAll(".hist-entry:not(.ft-filtered) .pvbar")].map((p) => p.getAttribute("data-histid")).join();
+    filter.value = "nobody";
+    firetable.recent.filter();
+    out.none = list.classList.contains("overFiltered") + "|" + list.querySelectorAll(".hist-hour-marker").length;
+    filter.value = "";
+    firetable.recent.filter();
+    out.back = list.querySelectorAll(".hist-entry.ft-filtered").length;
+    list.remove();
+    filter.remove();
+    return out;
+  });
+  assert.equal(r.groups, 1);
+  assert.equal(r.shape, "c|ba|z", "newest first; a marker between 10 and 9, and between 9 and the older 8");
+  assert.equal(r.row, "pvbarytcidcb|Poolside - Harvest Moon|Harvest Moon|Poolside|Open on YouTube|zed");
+  assert.equal(r.amy, "c,a", "by the DJ's name too");
+  assert.equal(r.none, "true|2", "no match says so; the markers stay");
+  assert.equal(r.back, 0);
+});
+
+test("the decks: the playing DJ in the spotlight (kept there when seats move), the next three in rotation, empty seats to Hop on", async () => {
+  const r = await run(() => {
+    const D = firetable.deck;
+    const keep = { shown: firetable.displayedDjId, timer: firetable._djActiveTimer, song: firetable.song, uid: ftapi.uid };
+    const all = D.djs({ a: { id: "u1", name: "One", plays: 2 }, b: { id: "u2", name: "Two" }, c: { id: "u3", name: "Three" } });
+    firetable._djActiveTimer = undefined;
+    firetable.song = { djid: "u3" };
+    const out = { songDj: D.activeSeat(all, 0, false) };
+    firetable.displayedDjId = "u2";
+    out.anchored = D.activeSeat(all, 0, true);
+    firetable.song = null;
+    out.clamped = D.activeSeat(all, 7, false);
+    const box = document.createElement("div");
+    box.innerHTML = D.ondeckHtml([all[1], all[2]], true);
+    out.ondeck = [...box.querySelectorAll(".ondeck-slot")].map((s) => s.classList.contains("empty") ? "empty" + (s.disabled ? "(off)" : "") : s.getAttribute("data-djid")).join();
+    ftapi.uid = "u1";
+    const spot = document.createElement("div");
+    spot.innerHTML = D.spotHtml(Object.assign({}, all[0], { name: "One <b>" }));
+    out.spot = [spot.querySelector(".djname").textContent, spot.querySelector(".deckRemoveBtn").title, !!spot.querySelector(".deckDepartureBtn"), spot.querySelector(".playcount").getAttribute("data-plays")].join("|");
+    Object.assign(firetable, { displayedDjId: keep.shown, _djActiveTimer: keep.timer, song: keep.song });
+    ftapi.uid = keep.uid;
+    return out;
+  });
+  assert.equal(r.songDj, 2, "the DJ whose song is playing, wherever the seat number points");
+  assert.equal(r.anchored, 1, "the DJ already shown stays in the spotlight when seats move");
+  assert.equal(r.clamped, 0);
+  assert.equal(r.ondeck, "u2,u3,empty(off)", "an empty seat you can't take while you're on the decks");
+  assert.equal(r.spot, "One <b>|Step down|true|2", "your own seat: Step down and your bus, the name as text");
+});

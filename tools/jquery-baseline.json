@@ -1,8 +1,7 @@
 {
   "//": "jQuery calls per script; may only go down (node tools/jquery-budget.mjs, --write after taking some out)",
-  "total": 641,
-  "js/playlist.js": 214,
-  "js/room.js": 121,
+  "total": 516,
+  "js/playlist.js": 210,
   "js/ui.js": 129,
   "js/users.js": 177
 }

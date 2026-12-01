@@ -30,8 +30,7 @@
     "longFunctions": 1
   },
   "js/room.js": {
-    "lines": 1245,
-    "longFunctions": 5
+    "longFunctions": 2
   },
   "js/ttskin.js": {
     "lines": 1329,
