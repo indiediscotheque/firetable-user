@@ -113,7 +113,7 @@ firetable.chatImages = (function () {
     firetable.showImages = !!on;
     try { localStorage[STORAGE.showImages] = firetable.showImages; } catch (e) { /* private mode */ }
     // The chat may be set aside with the members' part for the sign-in screen (users.js)
-    var shell = firetable.$appShell && firetable.$appShell[0];
+    var shell = firetable.appShell;
     var box = document.getElementById("actualChat") || (shell && shell.querySelector("#actualChat"));
     if (!box) return;
     if (on) {

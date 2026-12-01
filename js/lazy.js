@@ -382,3 +382,35 @@ firetable.ui.loadModTools = function () {
     });
   };
 })();
+
+/*
+ * Your account's menu and dialog (js/account.js): Profile, Account and
+ * sign-in, Settings and Mod. Loaded once you're signed in (a visitor has no
+ * account to show); opening the dialog before it's here loads it first.
+ */
+firetable.ui.loadAccount = function () {
+  return ftLazy.own("account-js", "js/account.js");
+};
+(function () {
+  var stub = firetable.ui.openAccount = function (tab) {
+    return firetable.ui.loadAccount().then(function () {
+      if (firetable.ui.openAccount !== stub) firetable.ui.openAccount(tab);
+    }, function () {
+      firetable.ui.toast("Couldn't load your account. Check your connection and try again.", "error");
+    });
+  };
+  // the avatar's menu pressed in the moment before it's here: it opens once it is
+  var menu = document.getElementById("nav-accountMenu");
+  if (menu) {
+    menu.addEventListener("beforetoggle", function (e) {
+      if (e.newState !== "open" || firetable.ui.openAccount !== stub || !window.ftapi || !ftapi.uid) return;
+      e.preventDefault();
+      firetable.ui.loadAccount().then(function () { if (ftapi.uid) menu.showPopover(); }, function () {});
+    });
+  }
+  if (window.ftapi && ftapi.events) {
+    ftapi.events.on("loggedIn", function () {
+      firetable.ui.loadAccount().catch(function (err) { console.error("[firetable] your account:", err); });
+    });
+  }
+})();

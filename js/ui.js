@@ -5,7 +5,7 @@
  * - firetable.ui.hidePlayerControls / showPlayerControls
  * - firetable.ui.LinkGrabber (drag-and-drop link detection)
  * - firetable.ui.toast / formMessage (in-app feedback instead of alert())
- * - firetable.ui.loginEventsInit / loginEventsDestroy / showAuth (users.js)
+ * - firetable.ui.loginEventsInit / loginEventsDestroy / showAuth (auth-forms.js)
  * - firetable.ui.initSettings(): restore settings from localStorage
  * - firetable.ui.setupMiscEvents(): modals, sortable, volume, settings toggles, etc.
  *   (Grab and the add-to-playlist picker are js/steal-picker.js.)
@@ -2122,7 +2122,7 @@ firetable.ui.init = function () {
   firetable.ui.setupPlaylistIndex();
   firetable.ui.setupPickName();
   firetable.ui.setupProviderSignIn();
-  firetable.ui.setupAccount();
+  firetable.ui.setupAuthOpeners();
   firetable.ui.setupAvatarBuilder();
   firetable.ui.setupUserEvents();
   firetable.ui.setupRoomEvents();

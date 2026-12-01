@@ -22,7 +22,7 @@ firetable.audience = (function () {
 
   /** An element of the page, or of the members' part while it's set aside for the sign-in screen (users.js). */
   function byId(id) {
-    return document.getElementById(id) || (firetable.$appShell && firetable.$appShell.find("#" + id)[0]) || null;
+    return document.getElementById(id) || (firetable.appShell && firetable.appShell.querySelector("#" + id)) || null;
   }
   /** The device's time zone ("Europe/Berlin"), for the guest's country; "" if the browser won't say. */
   function timeZone() {
