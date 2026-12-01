@@ -277,6 +277,14 @@ async function onScreen(page, sel, timeout = 3000) {
   // a person taps once the page has stopped moving: let the scroll's own events
   // (Discover closes an open ⋮ menu on a scroll) arrive before the tap, not after it
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // ...and once what's moving has landed: the full-screen player takes 320ms to close, and on a
+  // slow runner its header still covered what was under it (DI-17). Finite animations only (the
+  // DJs bob forever), and never more than a second
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => a.playState === "running" && a.effect && a.effect.getComputedTiming().endTime !== Infinity)
+      .map((a) => a.finished.catch(() => {}))),
+    new Promise((r) => setTimeout(r, 1000))
+  ]));
   return loc.evaluate((el) => {
     const r = el.getBoundingClientRect();
     if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return "off screen";
