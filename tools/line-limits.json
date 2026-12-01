@@ -4,10 +4,6 @@
     "lines": 528,
     "longFunctions": 1
   },
-  "js/chat.js": {
-    "lines": 1038,
-    "longFunctions": 3
-  },
   "js/discover.js": {
     "lines": 3672,
     "longFunctions": 5
@@ -42,7 +38,7 @@
     "longFunctions": 3
   },
   "js/ui.js": {
-    "lines": 1714,
+    "lines": 1664,
     "longFunctions": 4
   },
   "js/users.js": {

@@ -342,3 +342,20 @@ firetable.rail = (function () {
   });
   return stub;
 })();
+
+/*
+ * The card case and a card's larger view (js/card-case.js), loaded the first
+ * time either opens: the Cards view, a card shared in chat, a DJ page's
+ * featured cards. Until then these stand in, and load it first.
+ */
+firetable.actions = firetable.actions || {};
+["cardCase", "viewLargerCard"].forEach(function (name) {
+  var stub = firetable.actions[name] = function () {
+    var args = arguments;
+    return ftLazy.own("cardcase-js", "js/card-case.js").then(function () {
+      if (firetable.actions[name] !== stub) firetable.actions[name].apply(null, args);
+    }, function () {
+      firetable.ui.toast("Couldn't load your cards. Check your connection and try again.", "error");
+    });
+  };
+});

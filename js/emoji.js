@@ -315,3 +315,102 @@ firetable.utilities.emojiShortnamestoUnicode = function (str) {
     return match; // unknown shortname — leave as-is
   });
 };
+
+// ─── The picker's box (#emojiPicker), from ☺ beside the chat box ─────────────
+
+/** Whether the picker is open (it has a box on the page). */
+firetable.emojis.isOpen = function () {
+  var p = document.getElementById("emojiPicker");
+  return !!(p && (p.offsetWidth || p.offsetHeight || p.getClientRects().length));
+};
+
+/**
+ * Slide an element open (as tall as it is) or shut, then call `done`. At
+ * once where motion is reduced. A slide already going is cut short.
+ * @param {Element} el - hidden by the stylesheet (display: none), shown as a block
+ * @param {boolean} open
+ * @param {Function} [done]
+ */
+firetable.emojis.slide = function (el, open, done) {
+  if (el._ftSlide) el._ftSlide.cancel();
+  el.style.display = "block";
+  var finish = function () {
+    el._ftSlide = null;
+    if (!open) el.style.display = "none";
+    if (done) done();
+  };
+  if (!el.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+  var cs = getComputedStyle(el);
+  var shut = { height: "0px", paddingTop: "0px", paddingBottom: "0px", overflow: "hidden" };
+  var full = { height: el.getBoundingClientRect().height + "px", paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, overflow: "hidden" };
+  var anim = el._ftSlide = el.animate(open ? [shut, full] : [full, shut], { duration: 400, easing: "ease-in-out" });
+  anim.onfinish = finish;
+};
+
+/** Open the picker (built the first time), its search ready to type in. */
+firetable.emojis.open = function () {
+  var picker = document.getElementById("emojiPicker"), btn = document.getElementById("pickEmoji");
+  if (!picker) return;
+  if (btn) btn.classList.add("on");
+  firetable.emojis.slide(picker, true, function () {
+    var search = document.getElementById("pickerSearch");
+    if (search) search.focus();
+  });
+  if (!firetable.pickerInit) {
+    firetable.emojis.buildPicker().then(function (ok) {
+      if (!ok || firetable.pickerInit) return;
+      firetable.pickerInit = true;
+      twemoji.parse(document.getElementById("pickerResults"));
+    });
+  }
+};
+
+/**
+ * Close the picker. Its search empties and the chat box gets the focus back,
+ * except `quiet` (sending a message closes it so).
+ * @param {boolean} [quiet]
+ */
+firetable.emojis.close = function (quiet) {
+  var picker = document.getElementById("emojiPicker"), btn = document.getElementById("pickEmoji");
+  if (btn) btn.classList.remove("on");
+  if (!picker || !firetable.emojis.isOpen()) return;
+  firetable.emojis.slide(picker, false, quiet ? null : function () {
+    var search = document.getElementById("pickerSearch"), box = document.getElementById("newchat");
+    if (search) search.value = "";
+    firetable.emojis.niceSearch("");
+    if (box) box.focus();
+  });
+};
+
+/** ☺, the sections, the search, a pick into the chat box; Escape or a click elsewhere closes it. */
+firetable.emojis.bindPicker = function () {
+  var on = function (id, type, fn) { var el = document.getElementById(id); if (el) el.addEventListener(type, fn); };
+  on("pickerNav", "click", function (e) {
+    var tab = e.target.closest("#pickerNav span");
+    if (!tab) return;
+    try { firetable.emojis.sec(tab.id); } catch (s) { /* ignore */ }
+  });
+  on("pickEmoji", "click", function () {
+    if (firetable.emojis.isOpen()) firetable.emojis.close();
+    else firetable.emojis.open();
+  });
+  var search = function () { firetable.emojis.niceSearch(this.value); };
+  on("pickerSearch", "input", search);
+  on("pickerSearch", "change", search);
+  on("pickerResults", "click", function (e) {
+    var pick = e.target.closest("#pickerResults span");
+    var box = document.getElementById("newchat");
+    if (!pick || !box) return;
+    try {
+      var add = ":" + pick.getAttribute("title").trim() + ":";
+      box.focus();
+      box.value = box.value + add;
+    } catch (s) { /* ignore */ }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") firetable.emojis.close();
+  });
+  document.addEventListener("click", function (e) {
+    if (!(e.target.closest && e.target.closest("#emojiPicker, #pickEmoji"))) firetable.emojis.close();
+  });
+};
