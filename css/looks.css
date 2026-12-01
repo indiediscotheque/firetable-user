@@ -8212,6 +8212,83 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
     .chatText.show-react > .reactAdd { opacity: 1; pointer-events: auto; }
 }
 .chatReactions { display: none; flex-wrap: wrap; gap: 0.25rem; margin: 0.15rem 0 0.25rem; }
+
+/* ─── Chat replies (js/chat-reply.js) ──────────────────────────────────────── */
+/* a message's ↩, beside its ☺+ */
+.replyAdd {
+    position: absolute;
+    top: -0.2rem;
+    right: 1.6rem;
+    padding: 0.15rem;
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--color-text-w70);
+    background: var(--color-bg-t2);
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+.chatText:hover > .replyAdd,
+.replyAdd:focus-visible { opacity: 1; }
+@media (hover: none) {
+    .replyAdd { pointer-events: none; }
+    .chatText.show-react > .replyAdd { opacity: 1; pointer-events: auto; }
+}
+/* above a reply: who and what it answers (pressing it goes there) */
+.chatQuote {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    max-width: 100%;
+    margin: 0.2rem 0 0.05rem;
+    padding: 0.05rem 0.45rem;
+    font: inherit;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    text-align: left;
+    color: var(--color-text-w60);
+    background: none;
+    border: none;
+    border-left: 2px solid color-mix(in srgb, var(--color-accent) 60%, transparent);
+    border-radius: 0;
+    cursor: pointer;
+}
+.chatQuote:hover { color: var(--color-text-light); }
+.chatQuote > i { font-size: 0.9rem; transform: scaleX(-1); }
+.chatQuote > b { flex: none; font-weight: 600; color: var(--color-text-light); }
+.chatQuote > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.chatQuote img.emoji { width: 1em; height: 1em; vertical-align: -0.1em; }
+/* over the chat box while you're replying */
+#replyBar {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 var(--pad3) 0.3rem;
+    padding: 0.25rem 0.25rem 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    color: var(--color-text-w60);
+    background: var(--color-bg-t2);
+    border-left: 2px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+}
+#replyBar[hidden] { display: none; }
+#replyBar > i { font-size: 1rem; color: var(--color-accent); }
+.replyBarText { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.replyBarText b { color: var(--color-text-light); }
+.replyBarX {
+    flex: none;
+    padding: 0.15rem;
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--color-text-w70);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.replyBarX:hover { color: var(--color-text-light); }
 .chatReactions.has-reactions { display: flex; }
 .reactChip {
     display: inline-flex;

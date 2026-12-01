@@ -2106,3 +2106,79 @@ test("media.noCaptions: unloads YouTube's captions (which it turns on by itself)
   assert.deepEqual(r.calls, [["setOption", "captions", "track", {}], ["unloadModule", "captions"], ["unloadModule", "cc"]]);
   assert.equal(r.threw, false);
 });
+
+// ─── Chat replies (js/chat-reply.js, js/chat-reply-compose.js) ───────────────
+
+test("chatReply: a reply shows what it answers, lights up when it's to you, and follows a removal", async () => {
+  const r = await run(async () => {
+    const R = firetable.chatReply, wasUid = ftapi.uid, shell = firetable.appShell, inPage = !shell || shell.isConnected;
+    if (!inPage) document.getElementById("mainGrid").append(shell); // a visitor's page: the room's panels in
+    const tick = () => new Promise((res) => setTimeout(res, 50));
+    ftapi.uid = "replyme";
+    const emit = (chatID, extra) => ftapi.events.emit("newChat", Object.assign({ chatID, feedID: "-Frep", txt: "x", time: Date.now() }, extra));
+    emit("-Nrep1", { id: "replyme", name: "Mia", txt: "**first** <b>tag</b>   line\nnext" });
+    emit("-Nrep2", { id: "replybob", name: "Bob", txt: "agreed", replyTo: "-Nrep1" });
+    emit("-Nrep3", { id: "replybob", name: "Bob", txt: "a stray", replyTo: 'x"><b id="pwnr">' });
+    await tick();
+    const line = document.getElementById("chattxt-Nrep2"), q = line && line.previousElementSibling;
+    const out = {
+      quote: q && q.classList.contains("chatQuote") ? q.querySelector("b").textContent + "|" + q.querySelector("span").textContent + "|" + q.getAttribute("data-reply") : "",
+      label: q ? q.getAttribute("aria-label") : "",
+      lit: document.getElementById("chat-Nrep2").classList.contains("badoop"),
+      buttons: document.querySelectorAll("#chattxt-Nrep1 > .replyAdd, #chattxt-Nrep2 > .replyAdd").length,
+      stray: !!document.getElementById("pwnr") || !!(document.getElementById("chattxt-Nrep3").previousElementSibling || {}).classList?.contains("chatQuote"),
+      toYou: [R.toYou({ id: "replybob", replyTo: "-Nrep1" }), R.toYou({ id: "replyme", replyTo: "-Nrep1" }), R.toYou({ id: "replybob", replyTo: "-Nrep2" })].join(),
+      snips: [R.snippet(null), R.snippet({ hidden: true, txt: "x" }), R.snippet({ txt: "a".repeat(200) }).length].join("|")
+    };
+    ftapi.events.emit("chatRemoved", { chatID: "-Nrep1", feedID: "-Frep", hidden: true });
+    out.afterRemoval = q.querySelector("span").textContent;
+    ftapi.events.emit("chatRemoved", { chatID: "-Nrep2", feedID: "-Frep", hidden: true });
+    out.replyQuoteGone = !line.previousElementSibling || !line.previousElementSibling.classList.contains("chatQuote");
+    ftapi.uid = wasUid;
+    if (!inPage) shell.remove();
+    return out;
+  });
+  assert.equal(r.quote, "Mia|first tag line next|-Nrep1");
+  assert.equal(r.label, "In reply to Mia: first tag line next. Show that message");
+  assert.equal(r.lit, true, "a reply to your message lights up as a mention");
+  assert.equal(r.buttons, 2);
+  assert.equal(r.stray, false, "a hand-made replyTo draws no quote and injects nothing");
+  assert.equal(r.toYou, "true,false,false");
+  assert.equal(r.snips, "a message no longer in the chat|[message removed]|90");
+  assert.equal(r.afterRemoval, "[message removed]");
+  assert.equal(r.replyQuoteGone, true);
+});
+
+// (the chat box taking the focus is checked signed in, in tests/rules.mjs: a visitor's page has no chat on screen)
+test("chatReply: ↩ opens the reply bar over the chat box (loaded on first use); × and Escape drop it", async () => {
+  const r = await run(async () => {
+    const R = firetable.chatReply, wasUid = ftapi.uid, shell = firetable.appShell, inPage = !shell || shell.isConnected;
+    if (!inPage) document.getElementById("mainGrid").append(shell); // a visitor's page: the room's panels in
+    const box = document.getElementById("newchat"), wasDisabled = box.disabled;
+    const wait = async (fn) => { for (let i = 0; i < 60 && !fn(); i++) await new Promise((res) => setTimeout(res, 50)); return fn(); };
+    ftapi.uid = "replyme";
+    box.disabled = false;
+    ftapi.events.emit("newChat", { chatID: "-Nrep9", feedID: "-Frep", id: "replybob", name: "Bob", txt: "pick me", time: Date.now() });
+    document.querySelector("#chattxt-Nrep9 > .replyAdd").click();
+    const bar = await wait(() => { const b = document.getElementById("replyBar"); return b && !b.hidden && b.querySelector("b").textContent === "Bob" && b; });
+    const out = {
+      shown: bar ? bar.querySelector(".replyBarText").textContent : "",
+      pending: R.compose && R.compose.pending, described: box.getAttribute("aria-describedby")
+    };
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    out.escaped = bar && bar.hidden && R.compose.pending === null && !box.hasAttribute("aria-describedby");
+    R.start("-Nrep9");
+    await wait(() => R.compose.pending);
+    bar.querySelector(".replyBarX").click();
+    out.closed = bar.hidden && R.compose.pending === null;
+    box.disabled = wasDisabled;
+    ftapi.uid = wasUid;
+    if (!inPage) shell.remove();
+    return out;
+  });
+  assert.equal(r.shown, "Replying to Bob pick me");
+  assert.equal(r.pending, "-Nrep9");
+  assert.equal(r.described, "replyBar");
+  assert.equal(r.escaped, true);
+  assert.equal(r.closed, true);
+});

@@ -62,7 +62,7 @@ firetable.inbox.row = function (m) {
   avatar.setAttribute("data-avatar-uid", m.fromId);
   avatar.style.backgroundImage = "url(" + firetable.utilities.avatarURL(m.fromId, m.from, "40x40") + ")";
   row.querySelector(".inboxMeta b").textContent = m.from;
-  row.querySelector(".inboxMeta span").textContent = " · " + firetable.utilities.format_date(m.time) + " " + firetable.utilities.format_time(m.time);
+  row.querySelector(".inboxMeta span").textContent = (m.reply ? " replied to you" : "") + " · " + firetable.utilities.format_date(m.time) + " " + firetable.utilities.format_time(m.time);
   row.querySelector(".inboxText").innerHTML = firetable.ui.formatChatText(String(m.txt || "")); // escaped and linked there
   return row;
 };
@@ -123,7 +123,7 @@ firetable.inbox.init = function () {
     if (e.target.closest(".inboxReply")) {
       var m = firetable.inbox.items.filter(function (x) { return x.id === id; })[0];
       pop.hidePopover();
-      if (m) firetable.ui.mentionInChat(m.from);
+      if (m) firetable.chatReply.start(id); // a reply to it (js/chat-reply.js)
     } else if (e.target.closest(".inboxDelete")) {
       ftapi.db().ref("mentions/" + ftapi.uid + "/" + id).remove().catch(function () {});
     }
