@@ -42,11 +42,11 @@ firetable.overlayPreview = (function () {
     pv = new YT.Player("pvOverPlayer", {
       width: 320,
       height: 180,
-      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1 },
+      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0, rel: 0, playsinline: 1 },
       events: {
         onReady: function () { ready = true; keepFocusOut("pvOverPlayer"); var f = pending; pending = null; if (f) f(); },
         onStateChange: function (e) {
-          if (e.data === YT.PlayerState.PLAYING) firetable.media.toQuarter(pv, state.id);
+          if (e.data === YT.PlayerState.PLAYING) { firetable.media.noCaptions(pv); firetable.media.toQuarter(pv, state.id); }
           if (e.data === YT.PlayerState.ENDED) stop();
         },
         onError: function () { stop(); firetable.ui.toast("That song can't be previewed here."); }

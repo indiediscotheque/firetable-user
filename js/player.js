@@ -33,6 +33,7 @@ function onYouTubeIframeAPIReady() {
       disablekb: 1,
       fs: 0,
       iv_load_policy: 3, // no annotations / cards over the video
+      cc_load_policy: 0, // captions off (firetable.media.noCaptions keeps them off)
       rel: 0,            // related videos only from the same channel
       playsinline: 1     // iPhone: play inside the stage instead of going full screen
     },
@@ -498,10 +499,27 @@ firetable.media = {
     m._poster.then(function () { firetable.screenPoster.sync(); }, function () { m._poster = null; });
   },
 
+  /**
+   * Captions off. YouTube turns them on by itself: for a viewer who once
+   * switched them on anywhere (it remembers that per browser and account), and
+   * for some videos whose uploader set them to show. cc_load_policy 0 doesn't
+   * stop either, and with controls hidden nobody here could turn them off, so
+   * each video, once it plays, has its captions unloaded.
+   * @param {YT.Player} p - the room's player or the preview player
+   */
+  noCaptions: function (p) {
+    if (!p) return;
+    try {
+      if (p.setOption) p.setOption('captions', 'track', {});
+      if (p.unloadModule) { p.unloadModule('captions'); p.unloadModule('cc'); } // 'cc': older players' name
+    } catch (e) { /* the player isn't ready for it: the next state change tries again */ }
+  },
+
   /** YouTube player state changed. */
   onYouTubeState: function (state) {
     var m = firetable.media;
     m.ytState = state;
+    if (state === 1 || state === 5) m.noCaptions(player); // playing, or a video cued
     m.poster();
     if (state === 0 && firetable.preview === "discover" && firetable.discover) firetable.discover.onEnded();
     clearTimeout(m._stallTimer);
