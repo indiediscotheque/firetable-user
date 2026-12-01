@@ -53,7 +53,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "script",
-      globals: { ...globals.browser, $: "readonly", jQuery: "readonly", ...appGlobals }
+      globals: { ...globals.browser, ...appGlobals }
     },
     rules: {
       "no-undef": "error",

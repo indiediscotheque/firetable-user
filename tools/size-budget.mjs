@@ -10,7 +10,7 @@
 //
 // Counted: index.html, the site's own <script src> and stylesheets it links,
 // and what it preloads (fonts, emoji data). Not counted: other sites' scripts
-// (Firebase, jQuery, the players: pinned versions, cached across sites), what
+// (Firebase, Floating UI, the players: pinned versions, cached across sites), what
 // loads later on first use (js/lazy.js), pictures, and config.js (server-only).
 // Never deployed (tools/).
 import { readFileSync, writeFileSync } from "fs";

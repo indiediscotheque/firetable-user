@@ -19,11 +19,10 @@ Lint fails when what the home page loads first grows past `tools/size-budget.jso
 `music/` (the library's plain pages) isn't in git: the deploy builds it with `tools/plain-pages.mjs` and uploads it in its own step, deleting pages no longer built. The main upload skips it.
 
 ## jQuery
-The site's scripts use jQuery in about 1,000 places (`tools/jquery-baseline.json` has the count). It stays until that's zero, but only shrinks:
-- New code uses the browser's own DOM: `document.querySelector`/`querySelectorAll`, `classList`, `addEventListener`, `element.hidden`, `textContent`, `insertAdjacentHTML` with escaped values (`firetable.utilities.htmlEscape`), `fetch`. No new `$(…)`, `$.…` or jQuery plugins, in new files or old ones.
-- A function you're changing anyway drops its jQuery in the same change when that's straightforward and the tests cover it. Don't convert code you aren't otherwise touching, and never in a sweeping rewrite.
-- Lint enforces it (`tools/jquery-budget.mjs` against `tools/jquery-baseline.json`): a script with more jQuery than its baseline fails, and so does one with less until the baseline is lowered with it (`node tools/jquery-budget.mjs --write`, committed in the same pull request).
-- When the count reaches zero, take jQuery's `<script>` out of `index.html` and its address out of the CSP in `.htaccess`.
+jQuery is gone (December 1, 2026): no script uses it, `index.html` doesn't load it and the CSP doesn't allow it. Don't bring it back, or a library like it:
+- Code uses the browser's own DOM: `document.querySelector`/`querySelectorAll`, `classList`, `addEventListener`, `element.hidden`, `textContent`, `insertAdjacentHTML` with escaped values (`firetable.utilities.htmlEscape`), `fetch`. Events from code are real ones (`dispatchEvent(new Event("change", { bubbles: true }))`, `el.click()`).
+- Tests too: what they run in the page has no `$` either.
+- Lint enforces it: ESLint knows no `$` or `jQuery` global, and `tools/jquery-budget.mjs` fails on any jQuery-shaped call (`tools/jquery-baseline.json` says zero).
 
 ## File size
 New code stays small, and the big files only shrink. The limit is ESLint's `max-lines`: 500 lines of code a file and 80 a function (comments and blank lines don't count, so keep writing them).
