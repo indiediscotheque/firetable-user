@@ -2581,6 +2581,7 @@ try {
     firetable.displayedDjId = "dj1";
     ftapi.events.emit("tableChanged", firetable.tableData);
     document.body.classList.add("is-mod");
+    await firetable.ui.loadModTools(); // what a mod's sign-in does (modCheck): the mods' tools load
     const modMenu = document.getElementById("npModMenu");
     modMenu.showPopover();
     await wait(100);

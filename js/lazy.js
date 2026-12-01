@@ -359,3 +359,26 @@ firetable.actions = firetable.actions || {};
     });
   };
 });
+
+/*
+ * The mods' tools (js/mod-tools.js): the stage's mod menu and flagging,
+ * loaded once you turn out to be a mod (modCheck, room.js). A flag pressed
+ * before they're here loads them first.
+ */
+firetable.ui = firetable.ui || {};
+firetable.ui.loadModTools = function () {
+  return ftLazy.own("modtools-js", "js/mod-tools.js").then(function () {
+    if (firetable.modTools.ready) return;
+    firetable.modTools.ready = true;
+    firetable.modTools.init();
+  });
+};
+(function () {
+  var stub = firetable.ui.openFlagMenu = function (btn, target) {
+    return firetable.ui.loadModTools().then(function () {
+      if (firetable.ui.openFlagMenu !== stub) firetable.ui.openFlagMenu(btn, target);
+    }, function () {
+      firetable.ui.toast("Couldn't load the mod tools. Check your connection and try again.", "error");
+    });
+  };
+})();

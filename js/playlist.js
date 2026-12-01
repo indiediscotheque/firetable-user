@@ -667,12 +667,12 @@ firetable.actions.queueFromLink = function (link) {
 
 /**
  * Rename a track in the playlist on show, with Undo.
- * @param {jQuery} $p - its row in #mainqueue
+ * @param {Element} row - its row in #mainqueue
  * @param {string} name - "Artist - Title"
  */
-firetable.actions.renameQueueTrack = function ($p, name) {
-  var key = $p.attr('data-key');
-  var cid = $p.attr('data-cid');
+firetable.actions.renameQueueTrack = function (row, name) {
+  var key = row.getAttribute('data-key');
+  var cid = row.getAttribute('data-cid');
   ftapi.actions.renameTrack(key, name, cid).then(function (old) {
     if (old === null) {
       firetable.ui.toast("That track has moved or gone. Nothing changed.", "error");
@@ -689,7 +689,7 @@ firetable.actions.swapTrackTags = function ($p) {
   var tag = String($p.attr('data-tags') || '');
   var sep = tag.indexOf(' - ');
   if (sep < 1) return;
-  firetable.actions.renameQueueTrack($p, tag.slice(sep + 3).trim() + ' - ' + tag.slice(0, sep).trim());
+  firetable.actions.renameQueueTrack($p[0], tag.slice(sep + 3).trim() + ' - ' + tag.slice(0, sep).trim());
 };
 
 /**
@@ -702,13 +702,13 @@ firetable.actions.editTagsPrompt = function (songid, tag, anchorEl) {
   if (popoverEl.matches(':popover-open')) popoverEl.hidePopover();
   firetable.tagEditNowPlaying = null;
   firetable.tagEditTarget = null;
-  $('.pvbar.editing').removeClass('editing');
+  document.querySelectorAll('.pvbar.editing').forEach(function (r) { r.classList.remove('editing'); });
   // anchorEl's own row first: the same track can be in Recent more than once
-  var $pvbar = anchorEl ? $(anchorEl).closest('.pvbar') : $();
-  if (!$pvbar.length) $pvbar = $('.pvbar[data-key="' + songid + '"]').first();
-  $pvbar.addClass('editing');
-  firetable.editingPvbar = $pvbar;
-  firetable.ui.openTagEditor(anchorEl || $pvbar.find('.edittags')[0], tag, 'bottom');
+  var row = anchorEl ? anchorEl.closest('.pvbar') : null;
+  if (!row) row = Array.prototype.find.call(document.querySelectorAll('.pvbar'), function (r) { return r.getAttribute('data-key') === songid; }) || null;
+  if (row) row.classList.add('editing');
+  firetable.editingPvbar = row; // the row being edited (an Element), or null
+  firetable.ui.openTagEditor(anchorEl || (row && row.querySelector('.edittags')), tag, 'bottom');
   firetable.debug && console.log('edit tags song id:', songid);
 };
 
@@ -919,7 +919,7 @@ firetable.ui.setupPlaylistEvents = function () {
     .on('click', '.edittags', function () {
       var popoverEl = document.getElementById('tagEditorPopover');
       var $p = $(this).closest('.pvbar');
-      if (popoverEl.matches(':popover-open') && firetable.editingPvbar && firetable.editingPvbar.is($p)) {
+      if (popoverEl.matches(':popover-open') && firetable.editingPvbar && firetable.editingPvbar === $p[0]) {
         popoverEl.hidePopover();
       } else {
         firetable.actions.editTagsPrompt($p.attr('data-key'), $p.attr('data-tags') || $p.find('.listwords').text(), this);
@@ -1735,27 +1735,27 @@ firetable.ui.setupPlaylistEvents = function () {
       popoverEl.hidePopover();
       return;
     }
-    var $pvbar = firetable.editingPvbar;
-    if (!$pvbar || !$pvbar.length) { popoverEl.hidePopover(); return; }
+    var row = firetable.editingPvbar;
+    if (!row) { popoverEl.hidePopover(); return; }
     // a track in your playlist: its name, before it's played (the hostbot
     // plays it under that name, and its first play here saves those tags)
-    if ($pvbar.closest('#mainqueue').length) {
-      if (tag !== $pvbar.attr('data-tags')) firetable.actions.renameQueueTrack($pvbar, tag);
+    if (row.closest('#mainqueue')) {
+      if (tag !== row.getAttribute('data-tags')) firetable.actions.renameQueueTrack(row, tag);
       popoverEl.hidePopover();
       return;
     }
-    if (tag !== $pvbar.attr('data-tag')) {
+    if (tag !== row.getAttribute('data-tag')) {
       ftapi.actions.editTag(
-        $pvbar.attr('data-type'),
-        $pvbar.attr('data-cid'),
+        row.getAttribute('data-type'),
+        row.getAttribute('data-cid'),
         tag,
-        $pvbar.attr('data-histid'),
-        $pvbar.attr('data-list'),
+        row.getAttribute('data-histid'),
+        row.getAttribute('data-list'),
         function (error) {
           if (error) firetable.ui.toast("Couldn't save those tags. Please try again.", "error");
         }
       );
-      $pvbar.attr('data-tag', tag);
+      row.setAttribute('data-tag', tag);
     }
     popoverEl.hidePopover();
   });
@@ -1788,7 +1788,7 @@ firetable.ui.setupPlaylistEvents = function () {
   document.getElementById('tagEditorPopover').addEventListener('toggle', function (e) {
     if (e.newState === 'closed') firetable.tagEditNowPlaying = firetable.tagEditTarget = null;
     if (e.newState === 'closed' && firetable.editingPvbar) {
-      firetable.editingPvbar.removeClass('editing');
+      firetable.editingPvbar.classList.remove('editing');
       firetable.editingPvbar = null;
     }
   });
