@@ -1475,8 +1475,8 @@ test("a link dropped on Your playlists: a playlist or a Spotify album opens Impo
     const saved = { showSpotify: I.showSpotify, show: I.show, peek: I.peek, shownList: U.shownList, toast: U.toast, yt: A.queueYoutubeWithFallback, sc: A.resolveSCLink,
       queueTrack: A.queueTrack, uid: ftapi.uid, db: ftapi.db };
     const seen = [];
-    const tab = document.getElementById("spimportchoice"), box = document.getElementById("importPromptBox");
-    const tabWas = tab.hidden;
+    const box = document.getElementById("importPromptBox");
+    const spotifyWas = I.spotifyOn;
     I.showSpotify = (id, kind) => seen.push("spotify:" + id + (kind ? "/" + kind : ""));
     I.show = (meta) => seen.push("show:" + meta.name);
     I.peek = (p) => Promise.resolve(p.id === "PLgone00000" ? null : p.url && /on\.soundcloud/.test(p.url) ? null : { type: p.type, id: p.id || "1", name: p.id ? "YT list" : "SC set" });
@@ -1500,12 +1500,12 @@ test("a link dropped on Your playlists: a playlist or a Spotify album opens Impo
     try {
       out.grabbed = U.LinkGrabber.extractFromRawText(["spotify:playlist:" + P, "<a href=\"https://open.spotify.com/playlist/" + P + "?si=x\">x</a>"]).join(" ");
       // the bot can't read Spotify: says so, opens nothing
-      tab.hidden = true;
+      I.spotifyOn = false;
       A.queueFromLink("https://open.spotify.com/playlist/" + P + "?si=x");
       await settle();
       out.noBot = seen.splice(0).join("|") + "|" + box.open;
       // it can: one drop carrying both its address and URI opens it once, aimed at the list on screen
-      tab.hidden = false;
+      I.spotifyOn = true;
       A.queueFromLink("https://open.spotify.com/playlist/" + P + "?si=y");
       A.queueFromLink("spotify:playlist:" + P);
       await settle();
@@ -1567,7 +1567,7 @@ test("a link dropped on Your playlists: a playlist or a Spotify album opens Impo
       Object.assign(A, { queueYoutubeWithFallback: saved.yt, resolveSCLink: saved.sc, queueTrack: saved.queueTrack });
       ftapi.uid = saved.uid;
       ftapi.db = saved.db;
-      tab.hidden = tabWas;
+      I.spotifyOn = spotifyWas;
       I.destNext = null;
       if (box.open) box.close();
     }

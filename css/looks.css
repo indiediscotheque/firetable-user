@@ -6837,15 +6837,13 @@ input.tagMachine,
 }
 
 /* A list of songs (1.20): paste or a CSV, then what the bot found for each */
-#importContent[hidden],
+#importPromptBox #importContent[hidden],
 #im-listPane[hidden],
-#im-spPane[hidden],
 #importSources .tab[hidden] {
     display: none;
 }
 
-#im-listPane,
-#im-spPane {
+#im-listPane {
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -6875,13 +6873,7 @@ input.tagMachine,
     cursor: pointer;
 }
 
-#im-spLink {
-    font-size: var(--fs-body);
-    border-radius: var(--radius-row);
-}
-
-#im-listPane .im-actions,
-#im-spPane .im-actions {
+#im-listPane .im-actions {
     margin: var(--space-1) 0 0;
     padding: 0;
 }

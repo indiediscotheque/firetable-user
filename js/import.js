@@ -17,13 +17,15 @@
  * was found (Played here, Song, Video, SoundCloud), with a pick where there's
  * more than one, or Not found. Importing then works as for a playlist.
  *
- * A Spotify playlist (1.21, #im-spPane): its link; the bot reads the
- * playlist (importJobs/<uid>/<job> with spotify: <id>), writes its songs,
- * name and owner into the job, and then it goes as for a list of songs.
- * Spotify shares a playlist's first 100 songs (its embed page; its Web API
- * no longer gives them at all), and the list says so when it reaches that.
- * The Spotify tab shows only while the bot says it can read Spotify
- * (discover/caps/spotify).
+ * A Spotify playlist (1.21): its link in the same box as YouTube's and
+ * SoundCloud's (#plMachine, js/search.js); an album's or one song's too. The
+ * bot reads it (importJobs/<uid>/<job> with spotify: <id>, and spotifyKind
+ * for an album or a song), writes its songs, name and owner into the job,
+ * and then it goes as for a list of songs. Spotify shares a playlist's first
+ * 100 songs (its embed page; its Web API no longer gives them at all), and
+ * the list says so when it reaches that. Spotify links are taken only while
+ * the bot says it can read Spotify (discover/caps/spotify: I.spotifyOn), and
+ * the box says it takes them then.
  *
  * Also: firetable.importer.parseLink / peek for "That's a playlist: … Import it"
  * in Find tracks and Discover search, and for a playlist's link dropped on
@@ -431,12 +433,13 @@ firetable.importer = (function () {
     el("im-meta").textContent = [plural(S.list.length, "song"), val.by ? "by " + val.by : "", "Spotify"].concat(notes).filter(Boolean).join(" \u00b7 ");
   };
 
-  /** Step 2 for a Spotify playlist: the bot reads it, then finds each song. */
-  I.showSpotify = function (id, kind) { // kind: "album" for an album (a dropped link: js/import-drop.js), else a playlist
+  var SPOTIFY_NAMES = { album: "Spotify album", track: "Spotify song" };
+  /** Step 2 for a Spotify playlist (or kind "album" or "track"): the bot reads it, then finds each song. */
+  I.showSpotify = function (id, kind) {
     S.token++;
     S.list = [];
     S.songs = [];
-    S.meta = { list: true, spotify: id, spotifyKind: kind === "album" ? "album" : null, name: kind === "album" ? "Spotify album" : "Spotify playlist", by: "", count: null, type: MEDIA_YOUTUBE };
+    S.meta = { list: true, spotify: id, spotifyKind: SPOTIFY_NAMES[kind] ? kind : null, name: SPOTIFY_NAMES[kind] || "Spotify playlist", by: "", count: null, type: MEDIA_YOUTUBE };
     el("im-step1").hidden = true;
     el("im-step2").hidden = false;
     el("im-back").hidden = false;
@@ -466,14 +469,17 @@ firetable.importer = (function () {
     return m ? m[1] : null;
   };
 
-  var spInput = function () {
-    var text = el("im-spLink").value.trim();
-    var id = I.parseSpotify(text);
-    el("im-spFind").disabled = !id;
-    el("im-spMsg").textContent = text && !id
-      ? (/spotify\.com\/(album|track|artist|show|episode)\//i.test(text) ? "That's not a playlist. Paste a playlist's link." : "That doesn't look like a Spotify playlist's link.")
-      : "";
-    return id;
+  /**
+   * Any Spotify link's kind and id ({kind: "playlist"|"album"|"track"|"artist"|"show"|"episode", id}), or null.
+   * @param {string} text
+   */
+  I.parseSpotifyLink = function (text) {
+    text = String(text || "").trim();
+    var list = I.parseSpotify(text);
+    if (list) return { kind: "playlist", id: list };
+    var m = text.match(/^https?:\/\/(?:open|play)\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|artist|show|episode)\/([A-Za-z0-9]{22})(?:[/?#]|$)/i) ||
+      text.match(/^spotify:(track|album|artist|show|episode):([A-Za-z0-9]{22})$/i);
+    return m ? { kind: m[1].toLowerCase(), id: m[2] } : null;
   };
 
   /** Step 2 for a list of songs: what the bot finds for each, where they go. */
@@ -770,28 +776,23 @@ firetable.importer = (function () {
 
   I.init = function () {
     if (!box()) return;
-    // the source tabs: a playlist (YouTube, SoundCloud) or a list of songs
+    // the source tabs: a playlist (YouTube, SoundCloud: its link, Spotify's too, or its name) or a list of songs
     document.querySelectorAll("#importSources .tab").forEach(function (tab) { tab.addEventListener("click", function () {
-      var list = this.id === "listimportchoice", sp = this.id === "spimportchoice";
-      el("importContent").hidden = list || sp;
+      var list = this.id === "listimportchoice";
+      el("importContent").hidden = list;
       el("im-listPane").hidden = !list;
-      el("im-spPane").hidden = !sp;
-      el("importTitle").textContent = list ? "Import a list of songs" : sp ? "Import a Spotify playlist" : "Import a playlist";
-      if (list || sp) setTimeout(function () { el(list ? "im-listText" : "im-spLink").focus(); }, 0);
+      el("importTitle").textContent = list ? "Import a list of songs" : "Import a playlist";
+      if (list) setTimeout(function () { el("im-listText").focus(); }, 0);
     }); });
-    // Spotify, while the room's bot can read it
+    // Spotify links in the box, while the room's bot can read Spotify
+    I.spotifyOn = false;
     try {
       ftapi.db().ref("discover/caps/spotify").on("value", function (snap) {
-        var on = snap.val() === true;
-        el("spimportchoice").hidden = !on;
-        if (!on && !el("im-spPane").hidden) el("ytimportchoice").click();
+        I.spotifyOn = snap.val() === true;
+        el("plMachine").placeholder = I.spotifyOn ? "Paste a YouTube, SoundCloud or Spotify link, or search by name" : "Paste a playlist link or search by name";
+        el("im-boxHint").textContent = (I.spotifyOn ? "A playlist's link (a Spotify album's or song's too) or its name. " : "") + "Then see its songs before anything is added.";
       }, function () { /* rules without it: no Spotify */ });
     } catch (e) { /* no database yet: no Spotify */ }
-    listen("im-spLink", "input", spInput);
-    listen("im-spLink", "keydown", function (e) {
-      if (e.key === "Enter" && spInput()) { e.preventDefault(); I.showSpotify(spInput()); }
-    });
-    listen("im-spFind", "click", function () { var id = spInput(); if (id) I.showSpotify(id); });
     listen("im-listText", "input", listInput);
     listen("im-listFile", "change", function () {
       var file = this.files && this.files[0];

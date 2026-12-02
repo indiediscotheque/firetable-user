@@ -1422,7 +1422,7 @@ try {
     "Import adds the found songs to the playlist; the job is cleared after, and when the dialog closes; Undo takes them back (" + JSON.stringify(lst) + ")");
   await put("/queues/smoke", beforeImport);
 
-  console.log("-- Import a Spotify playlist (1.21): offered when the bot can, read by the bot, then found like a list");
+  console.log("-- Import a Spotify playlist (1.21): its link in Import's one box while the bot can read Spotify, read by the bot, then found like a list");
   await put("/queues/smoke", { i1: { type: 1, cid: "impvideo00a", name: "Aa - Old" } });
   await put("/importJobs", null);
   await put("/discover/caps/spotify", null);
@@ -1431,25 +1431,27 @@ try {
     ftapi.uid = "smoke";
     const wait = async (fn) => { for (let i = 0; i < 60; i++) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 100)); } return null; };
     const I = firetable.importer;
-    const tab = document.getElementById("spimportchoice");
+    const box = document.getElementById("plMachine");
+    // Import's one box: a link (YouTube, SoundCloud, Spotify) and Enter
+    const enter = (text) => { box.value = text; box.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true })); };
+    const said = () => document.getElementById("importResults").textContent;
     const out = {};
-    out.hiddenFirst = tab.hidden;
+    out.hiddenFirst = !I.spotifyOn && !/Spotify/.test(box.placeholder);
     await ftapi.db().ref("discover/caps/spotify").set(true);
-    out.shown = await wait(() => !tab.hidden);
+    out.shown = await wait(() => I.spotifyOn && /Spotify/.test(box.placeholder) && /Spotify album/.test(document.getElementById("im-boxHint").textContent));
     const P = "6rqhFgbbKwnb9MLmUQDhG6";
     out.ids = ["https://open.spotify.com/playlist/" + P + "?si=abc", "https://open.spotify.com/intl-de/playlist/" + P, "spotify:playlist:" + P,
       "https://open.spotify.com/album/" + P, "night drive"].map((t) => I.parseSpotify(t) || "-").join(",");
     const jobs = async () => (await ftapi.db().ref("importJobs/smoke").once("value")).val() || {};
     I.open();
-    tab.click();
-    out.pane = !document.getElementById("im-spPane").hidden && document.getElementById("importTitle").textContent;
-    const link = document.getElementById("im-spLink");
-    link.value = "https://open.spotify.com/album/" + P;
-    link.dispatchEvent(new Event("input"));
-    out.album = document.getElementById("im-spMsg").textContent + "|" + document.getElementById("im-spFind").disabled;
-    link.value = "https://open.spotify.com/playlist/" + P + "?si=x1";
-    link.dispatchEvent(new Event("input"));
-    document.getElementById("im-spFind").click();
+    // the other tabs hide the box; YouTube's shows it again
+    document.getElementById("listimportchoice").click();
+    out.pane = getComputedStyle(document.getElementById("importContent")).display === "none" && !document.getElementById("im-listPane").hidden;
+    document.getElementById("ytimportchoice").click();
+    out.pane = out.pane && getComputedStyle(document.getElementById("importContent")).display !== "none" && document.getElementById("im-listPane").hidden;
+    enter("https://open.spotify.com/artist/" + P);
+    out.album = said();
+    enter("https://open.spotify.com/playlist/" + P + "?si=x1");
     const asked = await wait(async () => { const j = await jobs(); const ids = Object.keys(j); return ids.length === 1 && Object.assign({ id: ids[0] }, j[ids[0]]); });
     out.job = asked && asked.spotify + "|" + asked.format + "|" + (asked.items === undefined);
     out.reading = await wait(() => /Reading the playlist on Spotify/.test(document.getElementById("im-status").textContent) && document.getElementById("im-go").disabled);
@@ -1472,24 +1474,25 @@ try {
     if (undo) undo.click();
     // one Spotify won't share: the bot's note
     I.open();
-    tab.click();
-    link.value = "spotify:playlist:" + P;
-    link.dispatchEvent(new Event("input"));
-    document.getElementById("im-spFind").click();
+    enter("spotify:playlist:" + P);
     const second = await wait(async () => { const j = await jobs(); const ids = Object.keys(j); return ids.length === 1 && ids[0]; });
     await ftapi.db().ref("importJobs/smoke/" + second).update({ status: "failed", note: "Spotify won't share that playlist: it's private, or it's gone." });
     out.failed = await wait(() => /won't share that playlist/.test(document.getElementById("im-status").textContent) && document.getElementById("im-status").className);
     document.getElementById("importPromptBox").close();
     // the bot can't read Spotify any more: Spotify is no longer offered
     await ftapi.db().ref("discover/caps/spotify").remove();
-    out.hiddenAfter = await wait(() => tab.hidden);
-    document.getElementById("ytimportchoice").click();
+    out.hiddenAfter = await wait(() => !I.spotifyOn && !/Spotify/.test(box.placeholder));
+    I.open();
+    enter("https://open.spotify.com/album/" + P);
+    out.offNote = /can't read Spotify right now/.test(said()) && !document.getElementById("im-step1").hidden;
+    document.getElementById("importPromptBox").close();
+    box.value = "";
     ftapi.uid = realUid;
     return out;
   });
-  check(spo.hiddenFirst && spo.shown && spo.hiddenAfter, "the Spotify source shows only while the bot says Spotify works (" + JSON.stringify([spo.hiddenFirst, spo.shown, spo.hiddenAfter]) + ")");
-  check(spo.ids === "6rqhFgbbKwnb9MLmUQDhG6,6rqhFgbbKwnb9MLmUQDhG6,6rqhFgbbKwnb9MLmUQDhG6,-,-" && spo.pane === "Import a Spotify playlist" && /not a playlist.*\|true$/.test(spo.album),
-    "a Spotify playlist's link is read (with ?si=, /intl-xx/, a spotify: URI); an album's link says it isn't a playlist (" + JSON.stringify(spo) + ")");
+  check(spo.hiddenFirst && spo.shown && spo.hiddenAfter && spo.offNote, "Import's box takes Spotify links only while the bot says Spotify works, and says so (" + JSON.stringify([spo.hiddenFirst, spo.shown, spo.hiddenAfter, spo.offNote]) + ")");
+  check(spo.ids === "6rqhFgbbKwnb9MLmUQDhG6,6rqhFgbbKwnb9MLmUQDhG6,6rqhFgbbKwnb9MLmUQDhG6,-,-" && spo.pane === true && /Spotify artist or podcast/.test(spo.album),
+    "a Spotify playlist's link is read (with ?si=, /intl-xx/, a spotify: URI); A list of songs hides the box; an artist's link says what it takes (" + JSON.stringify(spo) + ")");
   check(spo.job === "6rqhFgbbKwnb9MLmUQDhG6|ytm|true" && spo.reading && spo.listed === "Night Drive|2 songs · by Chris · Spotify · 1 local file or episode left out|Night Drive",
     "the job asks the bot to read the playlist; its name, owner and songs show when the bot has (" + JSON.stringify([spo.job, spo.listed]) + ")");
   check(spo.found === "María También(Played here)|Knows This(Not found)" && spo.added === "Khruangbin - María También" && spo.cleared,
