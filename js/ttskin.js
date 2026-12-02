@@ -38,7 +38,7 @@ firetable.tt = (function () {
   var SEATS = 4; // the bot's deck
   var AV = firetable.ttAvatars; // who may wear which avatar, and when (js/ttavatars.js, loaded first)
   var CAT = firetable.ttCat; // the cat, for DJs with the plays (js/ttcat.js, loaded first)
-  var CROWD = firetable.ttFloor; // the floor's spots, and who stands where, guests too (js/ttfloor.js, loaded first)
+  var CROWD = firetable.ttFloor; // the floor's spots, and who stands where, guests and radio listeners too (js/ttfloor.js, loaded first)
   var picker = null; // the avatar picker (js/ttpicker.js, loaded first), made in build()
   // Laptops and their stickers: the format they're kept in (js/ttlaptop.js, loaded first)
   var LAP = firetable.ttLaptop;
@@ -511,7 +511,7 @@ firetable.tt = (function () {
   function renderCrowd() {
     var crowd = $id("tt-crowd");
     var fired = firetable.fireReactors || {};
-    // the members by their own spots, then the guests (js/ttfloor.js)
+    // the members by their own spots, then the guests and the radio's listeners (js/ttfloor.js)
     var floor = CROWD.place(S.seats), placed = floor.placed, overflow = floor.overflow;
     var more = $id("tt-more");
     more.hidden = overflow <= 0;
@@ -520,14 +520,14 @@ firetable.tt = (function () {
     var existing = {};
     Array.prototype.forEach.call(crowd.children, function (el) { existing[el.dataset.uid] = el; });
     Object.keys(placed).forEach(function (u) {
-      var spot = CROWD.spots()[placed[u]], av = avatarOf(u), el = existing[u], guest = CROWD.isGuest(u), you = u === ftapi.uid || u === CROWD.YOU;
+      var spot = CROWD.spots()[placed[u]], av = avatarOf(u), el = existing[u], guest = CROWD.isGuest(u), radio = CROWD.isRadio(u), you = u === ftapi.uid || u === CROWD.YOU;
       delete existing[u];
-      var name = nameOf(u, guest ? "Guest" : null);
+      var name = nameOf(u, radio ? "Radio listener" : guest ? "Guest" : null);
       if (!el) {
         // a guest is only a figure: there's no card to open for them
         el = document.createElement(guest ? "span" : "button");
         if (guest) el.setAttribute("role", "img"); else el.type = "button";
-        el.className = "tt-person tt-listener";
+        el.className = "tt-person tt-listener" + (radio ? " tt-radio" : ""); // a radio listener: headphones at their feet (css)
         el.dataset.uid = u;
         el.style.animationDelay = (-(hash(u) % 1200) / 1000) + "s";
         crowd.appendChild(el);
