@@ -642,10 +642,9 @@ firetable.ui.LinkGrabber = {
     finalize();
   },
 
+  // one drop's links together: each song once, a song before its album or playlist
   queueLinks: function (links) {
-    links.forEach(function (link) {
-      firetable.actions.queueFromLink(link);
-    });
+    firetable.actions.queueFromLinks(links);
   },
 
   isEventInQueueBox: function (event) {
