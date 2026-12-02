@@ -1468,6 +1468,71 @@ test("a list of songs: a CSV export by its columns, else one song per line (js/i
   assert.equal(r.notCsv, null);
 });
 
+test("a playlist's link dropped on Your playlists opens Import at its songs, for the list on screen: Spotify, YouTube, SoundCloud (js/import-drop.js)", async () => {
+  const r = await run(async () => {
+    const I = firetable.importer, A = firetable.actions, U = firetable.ui;
+    const P = "6rqhFgbbKwnb9MLmUQDhG6";
+    const saved = { showSpotify: I.showSpotify, show: I.show, peek: I.peek, shownList: U.shownList, toast: U.toast, yt: A.queueYoutubeWithFallback, sc: A.resolveSCLink };
+    const seen = [];
+    const tab = document.getElementById("spimportchoice"), box = document.getElementById("importPromptBox");
+    const tabWas = tab.hidden;
+    I.showSpotify = (id) => seen.push("spotify:" + id);
+    I.show = (meta) => seen.push("show:" + meta.name);
+    I.peek = (p) => Promise.resolve(p.id === "PLgone00000" ? null : p.url && /on\.soundcloud/.test(p.url) ? null : { type: p.type, id: p.id || "1", name: p.id ? "YT list" : "SC set" });
+    U.shownList = () => "L7";
+    U.toast = (msg, kind) => seen.push(kind + ":" + msg.split(":")[0]);
+    A.queueYoutubeWithFallback = (id) => seen.push("song:" + id);
+    A.resolveSCLink = (url) => { seen.push("sc-song:" + url); };
+    const settle = () => new Promise((res) => setTimeout(res, 50));
+    const out = {};
+    try {
+      out.grabbed = U.LinkGrabber.extractFromRawText(["spotify:playlist:" + P, "<a href=\"https://open.spotify.com/playlist/" + P + "?si=x\">x</a>"]).join(" ");
+      // the bot can't read Spotify: says so, opens nothing
+      tab.hidden = true;
+      A.queueFromLink("https://open.spotify.com/playlist/" + P + "?si=x");
+      await settle();
+      out.noBot = seen.splice(0).join("|") + "|" + box.open;
+      // it can: one drop carrying both its address and URI opens it once, aimed at the list on screen
+      tab.hidden = false;
+      A.queueFromLink("https://open.spotify.com/playlist/" + P + "?si=y");
+      A.queueFromLink("spotify:playlist:" + P);
+      await settle();
+      out.spotify = seen.splice(0).join("|") + "|" + box.open + "|" + document.querySelector('input[name="im-dest"]:checked').value + "|" + I.destNext;
+      box.close();
+      I.destNext = null;
+      A.queueFromLink("https://open.spotify.com/album/" + P);
+      await settle();
+      out.album = seen.splice(0).join("|");
+      // YouTube and SoundCloud playlists, as Import shows them; a song still goes straight in
+      A.queueFromLink("https://www.youtube.com/playlist?list=PLdrop00001");
+      await settle();
+      box.close();
+      A.queueFromLink("https://soundcloud.com/someone/sets/night-drive");
+      await settle();
+      box.close();
+      A.queueFromLink("https://www.youtube.com/playlist?list=PLgone00000");
+      A.queueFromLink("https://www.youtube.com/watch?v=abcdefghijk&list=PLdrop00001");
+      A.queueFromLink("https://on.soundcloud.com/abc123");
+      await settle();
+      out.others = seen.splice(0).sort().join("|") + "|" + box.open;
+    } finally {
+      Object.assign(I, { showSpotify: saved.showSpotify, show: saved.show, peek: saved.peek });
+      Object.assign(U, { shownList: saved.shownList, toast: saved.toast });
+      Object.assign(A, { queueYoutubeWithFallback: saved.yt, resolveSCLink: saved.sc });
+      tab.hidden = tabWas;
+      I.destNext = null;
+      if (box.open) box.close();
+    }
+    return out;
+  });
+  assert.equal(r.grabbed, "spotify:playlist:6rqhFgbbKwnb9MLmUQDhG6 https://open.spotify.com/playlist/6rqhFgbbKwnb9MLmUQDhG6?si=x", "a Spotify drag's links are picked up, its spotify: URI too");
+  assert.equal(r.noBot, "error:Spotify playlists can't be imported right now|false", "without the bot, a Spotify playlist says it can't be imported now");
+  assert.equal(r.spotify, "spotify:6rqhFgbbKwnb9MLmUQDhG6|true|have|L7", "a Spotify playlist opens Import once, into the list on screen");
+  assert.match(r.album, /^error:That's a Spotify song, album or artist/, "a Spotify album isn't a playlist: it says so");
+  assert.equal(r.others, "error:That playlist isn't public, or it's gone.|sc-song:https://on.soundcloud.com/abc123|show:SC set|show:YT list|song:abcdefghijk|false",
+    "YouTube and SoundCloud playlists open Import; a gone one says so; a song (with a list, or a short link) goes straight in");
+});
+
 test("fillPlaylistSelect: the lead options, then your lists in order with their counts, keeping what was chosen", async () => {
   const r = await run(() => {
     const sel = document.createElement("select");

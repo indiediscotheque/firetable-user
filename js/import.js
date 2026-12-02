@@ -26,7 +26,8 @@
  * (discover/caps/spotify).
  *
  * Also: firetable.importer.parseLink / peek for "That's a playlist: … Import it"
- * in Find tracks and Discover search.
+ * in Find tracks and Discover search, and for a playlist's link dropped on
+ * Your playlists (js/import-drop.js, all three kinds).
  */
 
 firetable.importer = (function () {
@@ -577,7 +578,7 @@ firetable.importer = (function () {
 
   var fillDest = function () {
     var sel = el("im-destList");
-    var keep = sel.value;
+    var keep = I.destNext || sel.value; I.destNext = null; // destNext: a dropped link's list (js/import-drop.js)
     sel.innerHTML = "";
     firetable.utilities.sortedLists(firetable.allPlaylists).forEach(function (l) {
       var o = document.createElement("option");
