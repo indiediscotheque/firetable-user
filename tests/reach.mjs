@@ -184,7 +184,7 @@ const FEATURES = [
   { row: "CR-12", name: "New playlist", who: IN, via: [...listMenu, '#cr-listMenu [data-act="new"]'], target: "#plmaker", close: ["#plAddLauncher"] },
   { row: "CR-12", name: "Import a playlist", who: IN, via: [...listMenu, '#cr-listMenu [data-act="import"]'], target: "#importPromptBox #importSources" },
   { row: "IM-04", name: "Import a list of songs", who: IN, via: [...listMenu, '#cr-listMenu [data-act="import"]', "#listimportchoice"], target: "#im-listText" },
-  { row: "IM-05", name: "Import a Spotify playlist: its link in Import's box (while the bot reads Spotify)", who: IN, via: [...listMenu, '#cr-listMenu [data-act="import"]'], target: "#plMachine" },
+  { row: "IM-05", name: "Import a Spotify playlist: its link in Import's box (while the bot reads Spotify)", who: IN, via: [...listMenu, '#cr-listMenu [data-act="import"]', "#ytimportchoice"], target: "#plMachine" },
   // (off for the built-in list, which the test views)
   { row: "CR-13", name: "Delete this playlist", who: IN, via: listMenu, target: '#cr-listMenu [data-act="delete"]' },
   { row: "CR-14", name: "All playlists", who: IN, via: [...listMenu, '#cr-listMenu [data-act="all"]'], target: "#plIndexList" },
