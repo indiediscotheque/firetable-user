@@ -6,11 +6,13 @@
  * js/audience.js): each guest is a random one of the basic avatars
  * (js/ttavatars.js DEFAULTS), drawn again on each visit, as nobody knows who
  * they are. A guest looking at the room is one of them: "Guest (you)", as
- * the avatar they picked on this device, else a random basic one.
+ * the avatar they picked on this device, else a random basic one. The radio
+ * stream's listeners stand there too, the same way, as "Radio listener"
+ * with headphones at their feet.
  *
  * Each member has a favourite spot from their id and takes the next free one
  * when it's taken, so their place stays put between visits; the guests fill
- * in after them. Rows further back stand smaller.
+ * in after them, then the radio's listeners. Rows further back stand smaller.
  *
  * Not in the page's scripts: js/lazy.js loads it just before js/ttskin.js.
  */
@@ -20,6 +22,7 @@ firetable.ttFloor = (function () {
   var W = 1468; // the stage art's width (js/ttskin.js W): spots are in its units
   var GUEST = "guest:"; // a guest's place on the floor, "guest:1", "guest:2"…
   var YOU = "guest:you"; // you, a guest
+  var RADIO = "guest:radio:"; // a radio listener's place, "guest:radio:1"… (a guest too: random, no card)
 
   function hash(s) { return firetable.ttAvatars.hash(s); }
 
@@ -45,16 +48,20 @@ firetable.ttFloor = (function () {
   }
 
   function isGuest(id) { return typeof id === "string" && id.indexOf(GUEST) === 0; }
+  function isRadio(id) { return typeof id === "string" && id.indexOf(RADIO) === 0; }
 
   /**
    * The guests on the floor: as many as the site counts (a guest looking is
-   * among them, first, even before their own count comes back).
+   * among them, first, even before their own count comes back), then the
+   * radio stream's listeners.
    */
   function guests() {
     var d = firetable.audience && firetable.audience.data && firetable.audience.data();
     var n = d ? d.guests | 0 : 0, out = [];
     if (!ftapi.uid) { out.push(YOU); n--; }
     for (var k = 1; k <= n; k++) out.push(GUEST + k);
+    var radio = d && d.stream ? d.stream.listeners | 0 : 0;
+    for (var r = 1; r <= radio; r++) out.push(RADIO + r);
     return out;
   }
 
@@ -79,5 +86,5 @@ firetable.ttFloor = (function () {
     return { placed: placed, overflow: all.length - Object.keys(placed).length };
   }
 
-  return { spots: spots, YOU: YOU, isGuest: isGuest, guests: guests, place: place };
+  return { spots: spots, YOU: YOU, isGuest: isGuest, isRadio: isRadio, guests: guests, place: place };
 })();

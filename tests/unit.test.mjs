@@ -2410,7 +2410,7 @@ test("ttCat: head.body.visor kept and checked, more than 1,000 plays (by id, els
   assert.equal(r.heard, 1);
 });
 
-test("ttFloor: members by their own spots, then the guests (a guest looking is one of them); a guest is a random basic avatar", async () => {
+test("ttFloor: members by their own spots, then the guests (a guest looking is one of them), then radio listeners; each a random basic avatar", async () => {
   const r = await run(async () => {
     await Promise.all([ftLazy.own("tt-avatars-js", "js/ttavatars.js"), ftLazy.own("tt-floor-js", "js/ttfloor.js")]);
     const F = firetable.ttFloor, A = firetable.ttAvatars;
@@ -2429,12 +2429,19 @@ test("ttFloor: members by their own spots, then the guests (a guest looking is o
       ftapi.uid = "m1";
       const full = F.place({});
       const picks = Array.from({ length: 300 }, (_, i) => A.fallback("guest:" + i));
+      // the radio's listeners stand after the guests, as guests do
+      firetable.audience.data = () => ({ guests: 1, stream: { listeners: 2, countries: [] } });
+      const radio = F.guests(), radioPlace = F.place({});
+      const radioPicks = Array.from({ length: 50 }, (_, i) => A.fallback("guest:radio:" + i));
       return {
         member: member.guests, placedIds: Object.keys(member.place.placed).sort(), overflow: member.place.overflow,
         guest, early, fullMembers: "m1" in full.placed && "m2" in full.placed && "dj" in full.placed,
         fullCount: Object.keys(full.placed).length, spots: F.spots().length, fullOverflow: full.overflow,
         guestsBasic: picks.every((p) => A.DEFAULTS.includes(p)), guestsSpread: new Set(picks).size,
-        isGuest: [F.isGuest("guest:3"), F.isGuest(F.YOU), F.isGuest("m1"), F.isGuest(null)]
+        isGuest: [F.isGuest("guest:3"), F.isGuest(F.YOU), F.isGuest("m1"), F.isGuest(null)],
+        radio, radioPlaced: ["guest:radio:1", "guest:radio:2"].every((u) => u in radioPlace.placed),
+        radioBasic: radioPicks.every((p) => A.DEFAULTS.includes(p)),
+        isRadio: [F.isRadio("guest:radio:1"), F.isGuest("guest:radio:1"), F.isRadio("guest:1"), F.isRadio(F.YOU), F.isRadio(null)]
       };
     } finally { ftapi.users = realUsers; ftapi.uid = realUid; firetable.audience.data = realData; }
   });
@@ -2449,4 +2456,8 @@ test("ttFloor: members by their own spots, then the guests (a guest looking is o
   assert.ok(r.guestsBasic, "guests are basic avatars");
   assert.equal(r.guestsSpread, 12, "spread over all twelve");
   assert.deepEqual(r.isGuest, [true, true, false, false]);
+  assert.deepEqual(r.radio, ["guest:1", "guest:radio:1", "guest:radio:2"], "radio listeners stand after the guests");
+  assert.ok(r.radioPlaced, "radio listeners are on the floor");
+  assert.ok(r.radioBasic, "radio listeners are basic avatars");
+  assert.deepEqual(r.isRadio, [true, true, false, false, false], "a radio listener is a guest (no card), and only they are radio");
 });
