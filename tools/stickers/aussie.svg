@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 260 210">
-  <!-- An Australian Shepherd from the side, bobtailed, in a wavy coat: mostly black, its face and snout too,
+  <!-- An Australian Shepherd from the side, bobtailed, in a wavy coat with butt feathers: mostly black, its face and snout too,
        frosted grey-white round the mouth, drop ears; a white neck ring (narrow at the back) and bib,
        white front legs feathered behind with black down to the elbow, a white fringe under the belly,
        copper on its rear legs and white rear paws.
@@ -35,12 +35,8 @@
     </g>
     <!-- body, neck and head, all in the black coat -->
     <path d="M58 92 C56 80 64 70 80 69 C90 68 100 70 110 70 C130 71 144 66 152 58 C160 48 168 38 180 34 C194 30 208 36 212 46 C218 50 228 52 234 58 C238 64 237 72 231 75 C223 78 214 78 208 80 C205 90 203 100 198 108 C188 122 172 132 158 132 C150 134 142 128 132 128 C122 128 112 124 102 128 C92 132 82 132 74 128 C62 122 56 108 58 92 Z" fill="url(#coat)"/>
-    <!-- the wavy coat's tufts along the topline and round the rump -->
+    <!-- the butt feathers: wisps round the rump -->
     <g fill="url(#coat)">
-      <path d="M94 71 C90 66 85 64 78 64 C82 67 82 69 80 71 Z"/>
-      <path d="M114 72 C110 67 105 65 98 65 C102 68 102 70 100 72 Z"/>
-      <path d="M134 70 C130 65 125 63 118 63 C122 66 122 68 120 71 Z"/>
-      <path d="M150 62 C146 58 142 56 136 57 C139 59 139 62 138 64 Z"/>
       <path d="M66 74 C60 72 54 74 50 79 C55 79 57 81 58 84 Z"/>
       <path d="M60 96 C54 96 49 100 47 105 C52 103 55 104 57 107 Z"/>
       <path d="M64 116 C58 118 55 123 55 128 C59 125 62 125 66 126 Z"/>
