@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 260 210">
-  <!-- An Australian Shepherd from the side, bobtailed: mostly black (its face and snout too), with white under its mouth,
-       white front legs, neck ring and chest,
-       copper on its rear legs and white rear paws.
+  <!-- An Australian Shepherd from the side, bobtailed: mostly black (its face and snout too, frosted grey),
+       with white under its mouth, a fluffy white neck ring and bib, white front legs feathered behind
+       with black down to the elbow, copper on its rear legs and white rear paws.
        A laptop sticker (tools/tt-art.py renders it into img/tt/stickers.webp). -->
   <defs>
     <!-- the sticker's white die-cut edge, round the whole dog -->
@@ -26,6 +26,7 @@
   <g filter="url(#edge)">
     <!-- the far legs, a shade darker -->
     <use xlink:href="#legFrontFar" fill="#d6d1c8"/>
+    <path d="M165 110 L186 112 C182 118 176 124 172 130 C170 134 168 136 167 138 C166 128 165 120 165 110 Z" fill="#0e0d11"/>
     <use xlink:href="#legBackFar" fill="#0e0d11"/>
     <g clip-path="url(#farLegs)">
       <rect x="0" y="146" width="260" height="30" fill="#8f4f22"/>
@@ -42,17 +43,17 @@
     <!-- white blaze, muzzle, collar and ruff -->
     <g fill="#f7f5f1">
       <!-- the ring round the neck, running down into the chest -->
-      <path d="M146 66 C151 60 156 54 162 48 C168 58 178 68 194 72 C202 75 209 78 207 86 C205 96 203 102 198 108 C188 122 174 132 162 132 C160 122 161 112 164 104 C160 90 154 78 146 66 Z"/>
-      <path d="M160 120 C162 126 170 130 176 128 C170 134 162 132 158 128 Z"/>
+      <path d="M146 66 C151 60 156 54 162 48 C168 58 178 68 194 72 C202 75 209 78 207 86 C205 96 203 102 198 108 C190 120 180 128 172 132 C174 138 170 142 166 138 C166 144 160 146 158 140 C156 134 158 128 160 124 C156 122 158 118 162 116 C158 112 160 108 164 106 C158 104 158 100 160 96 C154 94 156 90 156 86 C150 84 152 80 152 76 C146 74 148 70 146 66 Z"/>
     </g>
     <!-- the ring's and ruff's fluffy edges -->
     <g fill="none" stroke="#cfcac2" stroke-width="2" stroke-linecap="round">
-      <path d="M152 68 Q156 74 154 80"/>
-      <path d="M158 58 Q163 64 161 70"/>
+      <path d="M156 64 Q160 70 158 76"/>
+      <path d="M162 56 Q167 62 165 68"/>
     </g>
     <g fill="none" stroke="#cfcac2" stroke-width="2" stroke-linecap="round">
       <path d="M192 96 Q196 102 192 108"/>
-      <path d="M180 108 Q184 114 180 120"/>
+      <path d="M182 106 Q186 112 182 118"/>
+      <path d="M170 112 Q174 118 170 124"/>
       <path d="M201 84 Q205 90 201 96"/>
     </g>
     <!-- the head, drawn a size up so it reads on a small sticker -->
@@ -69,6 +70,9 @@
       <path d="M208 46 C218 49 228 52 233 57 C237 63 236 71 230 74 C222 77 213 77 206 76 C202 68 203 56 208 46 Z" fill="url(#coat)"/>
       <path d="M213 50 C221 52 228 55 231 59" fill="none" stroke="#4a4852" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
       <path d="M204 72 C212 74 221 74.5 228 70 C232 72 232 77 227 79 C219 83 208 86 196 86 C194 80 198 74 204 72 Z" fill="#f7f5f1"/>
+      <path d="M214 75 C220 75 225 73.5 228 71 C231 73 230 76 227 77.5 C222 79 217 79.5 213 79 Z" fill="#cfccd3" opacity=".7"/>
+      <!-- grey frosting along the snout and round the mouth -->
+      <path d="M214 66 C220 67.5 227 67 233 64 C234 68 232 71 229 72 C221 74 214 74 209 73 C209 70 211 67 214 66 Z" fill="#8d8a94" opacity=".35"/>
       <!-- nose, mouth and eye -->
       <ellipse cx="232" cy="61" rx="5" ry="4.2" fill="#050505" stroke="#5a5862" stroke-width=".8"/>
       <ellipse cx="231" cy="59.6" rx="2" ry="1" fill="#fff" opacity=".5"/>
@@ -80,6 +84,11 @@
     </g>
     <!-- the near legs -->
     <use xlink:href="#legFrontNear" fill="#f7f5f1"/>
+    <path d="M147 112 L169 116 C166 126 160 136 154 144 C152 148 150 152 149 154 C148 140 147 126 147 112 Z" fill="url(#coat)"/>
+    <path d="M149 150 C143 154 141 160 144 166 C145 161 147 158 149 157 C146 163 146 169 149 172 C149 166 150 160 150 156 Z" fill="#f7f5f1"/>
+    <g fill="none" stroke="#cfcac2" stroke-width="1.4" stroke-linecap="round">
+      <path d="M147 156 Q145 161 146 165"/>
+    </g>
     <use xlink:href="#legBackNear" fill="url(#coat)"/>
     <g clip-path="url(#nearLegs)">
       <rect x="0" y="148" width="260" height="30" fill="#a65d29"/>
