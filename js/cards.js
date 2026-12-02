@@ -516,15 +516,6 @@ firetable.actions.displayCard = function (data, chatid, opts) {
       ctx.restore();
     });
 
-    ctx.save();
-    ctx.strokeStyle = "rgba(255,255,255,0.14)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(heroX + 18, heroY + heroH - 24);
-    ctx.lineTo(heroX + heroW - 18, heroY + heroH - 24);
-    ctx.stroke();
-    ctx.restore();
-
     onDone && onDone();
   }
 
