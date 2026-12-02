@@ -98,9 +98,11 @@
 
   // ─── The room's data: Firebase REST streaming ───────────────────────────
 
-  function dbHref(path) {
+  /** The REST address of `path`, with an optional query ({orderBy: '"status"', equalTo: "true"}). */
+  function dbHref(path, query) {
     var url = new URL(dbUrl);
     url.pathname = url.pathname.replace(/\/$/, "") + "/" + path + ".json";
+    Object.keys(query || {}).forEach(function (k) { url.searchParams.set(k, query[k]); });
     return url;
   }
   /** Put `val` at `path` ("/a/b") inside `obj`, as a stream's put does. */
@@ -117,13 +119,14 @@
   /**
    * Follow one node; `cb` gets its whole value after every change, `onFail`
    * (optional) hears when the stream is refused or lost (it's tried again).
+   * `query` (optional) narrows it, as dbHref's does.
    * @returns {{close: function()}}
    */
-  function watch(path, cb, onFail) {
+  function watch(path, cb, onFail, query) {
     var data = null, es = null, wait = 1000, closed = false;
     function open() {
       if (closed) return;
-      es = new EventSource(dbHref(path).href);
+      es = new EventSource(dbHref(path, query).href);
       es.addEventListener("put", function (e) {
         var m = JSON.parse(e.data);
         data = place(data, m.path, m.data);
@@ -185,7 +188,8 @@
     old = {
       streams: [
         watch("table", function (t) { if (!S.staged) { S.table = t || []; renderDeck(); } }),
-        watch("users", function (u) { if (!S.staged) { S.users = u || {}; renderCount(); renderDeck(); } }),
+        // who's here only: the rules refuse every member's record at once, and it would cost the room for each viewer
+        watch("users", function (u) { if (!S.staged) { S.users = u || {}; renderCount(); renderDeck(); } }, null, { orderBy: '"status"', equalTo: "true" }),
         watch("songFires", function (f) { if (!S.staged) { S.firesData = f; fire(); } })
       ],
       poll: setInterval(function () { if (S.song && !S.staged) readLooks(); }, 60000)
