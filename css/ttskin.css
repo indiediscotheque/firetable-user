@@ -931,21 +931,6 @@ body.tt-skin #screenover { display: none; }
 span.tt-person { cursor: default; }
 .tt-listener { top: calc(715px + var(--f, 0) * var(--tt-fh, 400px)); animation: tt-arrive 0.5s ease-out both; }
 .tt-listener.tt-leaving { opacity: 0; }
-/* a radio listener (js/ttfloor.js): headphones at their feet, the font's own icon (the figure's label says who) */
-.tt-listener.tt-radio::after {
-    content: "headphones";
-    position: absolute;
-    right: 6%;
-    bottom: -4px;
-    z-index: 1;
-    padding: 3px;
-    border-radius: 50%;
-    background: rgba(17, 17, 17, 0.8);
-    color: var(--tt-gold);
-    font: 400 18px/1 'Material Symbols Outlined';
-    font-feature-settings: 'liga';
-    pointer-events: none;
-}
 .tt-listener.tt-self::after {
     content: "";
     position: absolute;
