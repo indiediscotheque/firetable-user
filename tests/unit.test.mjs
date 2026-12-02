@@ -1468,19 +1468,31 @@ test("a list of songs: a CSV export by its columns, else one song per line (js/i
   assert.equal(r.notCsv, null);
 });
 
-test("a playlist's link dropped on Your playlists opens Import at its songs, for the list on screen: Spotify, YouTube, SoundCloud (js/import-drop.js)", async () => {
+test("a link dropped on Your playlists: a playlist or a Spotify album opens Import for the list on screen, a Spotify song goes straight in (js/import-drop.js)", async () => {
   const r = await run(async () => {
     const I = firetable.importer, A = firetable.actions, U = firetable.ui;
     const P = "6rqhFgbbKwnb9MLmUQDhG6";
-    const saved = { showSpotify: I.showSpotify, show: I.show, peek: I.peek, shownList: U.shownList, toast: U.toast, yt: A.queueYoutubeWithFallback, sc: A.resolveSCLink };
+    const saved = { showSpotify: I.showSpotify, show: I.show, peek: I.peek, shownList: U.shownList, toast: U.toast, yt: A.queueYoutubeWithFallback, sc: A.resolveSCLink,
+      queueTrack: A.queueTrack, uid: ftapi.uid, db: ftapi.db };
     const seen = [];
     const tab = document.getElementById("spimportchoice"), box = document.getElementById("importPromptBox");
     const tabWas = tab.hidden;
-    I.showSpotify = (id) => seen.push("spotify:" + id);
+    I.showSpotify = (id, kind) => seen.push("spotify:" + id + (kind ? "/" + kind : ""));
     I.show = (meta) => seen.push("show:" + meta.name);
     I.peek = (p) => Promise.resolve(p.id === "PLgone00000" ? null : p.url && /on\.soundcloud/.test(p.url) ? null : { type: p.type, id: p.id || "1", name: p.id ? "YT list" : "SC set" });
     U.shownList = () => "L7";
-    U.toast = (msg, kind) => seen.push(kind + ":" + msg.split(":")[0]);
+    U.toast = (msg, kind) => { if (kind) seen.push(kind + ":" + msg.split(":")[0]); };
+    A.queueTrack = (cid, name, type, bottom, extra) => seen.push("added:" + [cid, name, type, extra.img].join(","));
+    // the room's bot, for a dropped song: its job, then its answer
+    const jobs = [];
+    ftapi.uid = "u1";
+    ftapi.db = () => ({ ref: (path) => ({ push: () => {
+      const job = { path, val: null, fn: null, removed: false };
+      jobs.push(job);
+      return { key: "j" + jobs.length, set: (v) => { job.val = v; return Promise.resolve(); }, on: (e, fn) => { job.fn = fn; return fn; }, off: () => { job.fn = null; },
+        remove: () => { job.removed = true; return Promise.resolve(); } };
+    } }) });
+    const answer = (job, val) => job.fn && job.fn({ val: () => val });
     A.queueYoutubeWithFallback = (id) => seen.push("song:" + id);
     A.resolveSCLink = (url) => { seen.push("sc-song:" + url); };
     const settle = () => new Promise((res) => setTimeout(res, 50));
@@ -1502,7 +1514,27 @@ test("a playlist's link dropped on Your playlists opens Import at its songs, for
       I.destNext = null;
       A.queueFromLink("https://open.spotify.com/album/" + P);
       await settle();
-      out.album = seen.splice(0).join("|");
+      out.album = seen.splice(0).join("|") + "|" + box.open;
+      box.close();
+      A.queueFromLink("https://open.spotify.com/artist/" + P);
+      await settle();
+      out.artist = seen.splice(0).join("|");
+      // a Spotify song: the bot reads it and finds it, and its best match goes in
+      A.queueFromLink("https://open.spotify.com/intl-fr/track/4uLU6hMCjMI75M1A2tKUQC?si=z");
+      A.queueFromLink("spotify:track:4uLU6hMCjMI75M1A2tKUQC");
+      await settle();
+      out.asked = jobs.length + "|" + jobs[0].path + "|" + [jobs[0].val.spotify, jobs[0].val.spotifyKind, jobs[0].val.format, jobs[0].val.status].join(",");
+      answer(jobs[0], { status: "working" });
+      answer(jobs[0], { status: "done", items: [{ a: "Rick Astley", t: "Never Gonna Give You Up" }],
+        results: [{ s: "song", picks: [{ type: 1, cid: "dQw4w9WgXcQ", artist: "Rick Astley", title: "Never Gonna Give You Up", img: "i.jpg" }, { type: 1, cid: "other000000" }] }] });
+      out.song = seen.splice(0).join("|") + "|" + jobs[0].removed;
+      A.queueFromLink("spotify:track:0000000000000000000000");
+      await settle();
+      answer(jobs[1], { status: "done", items: [{ a: "Nobody", t: "Knows This" }], results: [{ s: "none", picks: [] }] });
+      A.queueFromLink("spotify:track:1111111111111111111111");
+      await settle();
+      answer(jobs[2], { status: "failed", note: "Spotify won't share that song: it's gone." });
+      out.notFound = seen.splice(0).join("|") + "|" + jobs[1].removed + "|" + jobs[2].removed;
       // YouTube and SoundCloud playlists, as Import shows them; a song still goes straight in
       A.queueFromLink("https://www.youtube.com/playlist?list=PLdrop00001");
       await settle();
@@ -1518,7 +1550,9 @@ test("a playlist's link dropped on Your playlists opens Import at its songs, for
     } finally {
       Object.assign(I, { showSpotify: saved.showSpotify, show: saved.show, peek: saved.peek });
       Object.assign(U, { shownList: saved.shownList, toast: saved.toast });
-      Object.assign(A, { queueYoutubeWithFallback: saved.yt, resolveSCLink: saved.sc });
+      Object.assign(A, { queueYoutubeWithFallback: saved.yt, resolveSCLink: saved.sc, queueTrack: saved.queueTrack });
+      ftapi.uid = saved.uid;
+      ftapi.db = saved.db;
       tab.hidden = tabWas;
       I.destNext = null;
       if (box.open) box.close();
@@ -1526,9 +1560,14 @@ test("a playlist's link dropped on Your playlists opens Import at its songs, for
     return out;
   });
   assert.equal(r.grabbed, "spotify:playlist:6rqhFgbbKwnb9MLmUQDhG6 https://open.spotify.com/playlist/6rqhFgbbKwnb9MLmUQDhG6?si=x", "a Spotify drag's links are picked up, its spotify: URI too");
-  assert.equal(r.noBot, "error:Spotify playlists can't be imported right now|false", "without the bot, a Spotify playlist says it can't be imported now");
+  assert.equal(r.noBot, "error:Spotify can't be read right now|false", "without the bot, a Spotify link says it can't be read now");
   assert.equal(r.spotify, "spotify:6rqhFgbbKwnb9MLmUQDhG6|true|have|L7", "a Spotify playlist opens Import once, into the list on screen");
-  assert.match(r.album, /^error:That's a Spotify song, album or artist/, "a Spotify album isn't a playlist: it says so");
+  assert.equal(r.album, "spotify:6rqhFgbbKwnb9MLmUQDhG6/album|true", "a Spotify album opens Import too");
+  assert.equal(r.artist, "error:That's a Spotify artist or podcast. Drop a Spotify song, album or playlist.", "an artist's link says what can be dropped");
+  assert.equal(r.asked, "1|importJobs/u1|4uLU6hMCjMI75M1A2tKUQC,track,ytm,new", "a Spotify song (dropped as its link and its URI) asks the bot once");
+  assert.equal(r.song, "added:dQw4w9WgXcQ,Rick Astley - Never Gonna Give You Up,1,i.jpg|true", "its best match goes into the list, and the job is cleared");
+  assert.equal(r.notFound, "error:Couldn\u2019t find \u201cNobody - Knows This\u201d to play here.|error:Spotify won't share that song|true|true".replace("Couldn\u2019t", "Couldn't"),
+    "a song nobody has, or one Spotify won't share, says so");
   assert.equal(r.others, "error:That playlist isn't public, or it's gone.|sc-song:https://on.soundcloud.com/abc123|show:SC set|show:YT list|song:abcdefghijk|false",
     "YouTube and SoundCloud playlists open Import; a gone one says so; a song (with a list, or a short link) goes straight in");
 });
