@@ -1716,6 +1716,8 @@ try {
     const inDec = of("ttSeason");
     out.wear = { inOct, inDec, staff: of("ttStaff"), notStaff: of("ttNotStaff") };
     out.wearOk = inOct === "65" && A.DEFAULTS.includes(inDec) && inDec === A.fallback("ttSeason") && out.wear.staff === "26" && out.wear.notStaff === A.fallback("ttNotStaff");
+    // the Cat tab needs the room's history (js/ttcat.js, read through js/discover-lib.js): there before the tabs are counted
+    await until(() => { firetable.tt.openPicker(false); return document.querySelector('#tt-pickTiers [data-tier="cat"]'); }, 8000);
     out.tabs = { oct: tabsIn(10), dec: tabsIn(12), mar: tabsIn(3), grid: document.querySelectorAll("#tt-pickGrid .tt-pickCell").length };
     document.getElementById("tt-picker").close();
     A.today = realToday;
