@@ -6376,6 +6376,8 @@ console.log("-- the empty stage: Nothing playing, what played last, then the son
 console.log("-- the live stage for other sites (embed/stage/)");
 {
   const NS2 = NS + "-stage", put2 = putAs(NS2);
+  // its own namespace gets the tests' rules too, with the database's indexes: the stage asks for who's online by status, as the live database allows
+  await fetch(DB + "/.settings/rules.json?ns=" + NS2, { method: "PUT", headers: { Authorization: "Bearer owner" }, body: readFileSync(new URL("./database.rules.json", import.meta.url)) });
   const htaccess = readFileSync(join(ROOT, ".htaccess"), "utf8");
   const stageBlock = (htaccess.match(/<If "%\{REQUEST_URI\} =~ m#\^\/embed\/stage\/#">([\s\S]*?)<\/If>/) || ["", ""])[1];
   const stagePolicy = (stageBlock.match(/Content-Security-Policy "([^"]+)"/) || ["", ""])[1];
