@@ -1059,6 +1059,21 @@ test("the people header and the waitlist's card say only what there is", async (
   assert.equal(r.full, "The decks are full. Nobody is waiting yet.|on", "four DJs: the note doesn't say there's no wait");
 });
 
+test("audience: one country reads the same on the radio and among the guests, whatever name the radio's geo-IP gave it", async () => {
+  const r = await run(() => {
+    const was = firetable.audience.data();
+    firetable.audience.take({ guests: 2, guestsLive: 0, guestsUnplaced: 0,
+      guestCountries: [{ code: "RU", name: "Russia", n: 1 }, { code: "KR", name: "", n: 1 }],
+      stream: { listeners: 4, unplaced: 0, countries: [{ code: "RU", name: "Russian Federation", n: 2 }, { code: "KR", name: "Korea, Republic of", n: 1 }, { code: "", name: "Atlantis", n: 1 }] } });
+    const d = firetable.audience.data();
+    const out = { radio: d.stream.countries.map((c) => c.name).join(), guests: d.guestCountries.map((c) => c.name).join() };
+    if (was) firetable.audience.take(was);
+    return out;
+  });
+  assert.equal(r.radio, "Russia,South Korea,Atlantis", "the radio's countries are named from their codes, as the guests' are; a place without a code keeps its name");
+  assert.equal(r.guests, "Russia,South Korea", "the guests' countries are named the same way");
+});
+
 test("chat lines: a heading between two days, a flame on the bot's fire lines, quiet commands, the DANCE button", async () => {
   const r = await run(() => {
     const chats = document.getElementById("chats") || firetable.appShell.querySelector("#chats");

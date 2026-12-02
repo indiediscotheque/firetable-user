@@ -49,6 +49,33 @@ const AUD_TZ_ALIASES = [
     'US/Eastern' => 'America/New_York', 'US/Central' => 'America/Chicago', 'US/Mountain' => 'America/Denver',
     'US/Pacific' => 'America/Los_Angeles', 'Europe/Uzhgorod' => 'Europe/Kyiv', 'Europe/Zaporozhye' => 'Europe/Kyiv',
 ];
+// Geo-IP databases' long or older country names (ISO 3166's "Russian Federation"),
+// for a stream place that came without a code, so it joins its country's row
+const AUD_COUNTRY_ALIASES = [
+    'russian federation' => 'RU', 'korea, republic of' => 'KR', 'republic of korea' => 'KR',
+    "korea, democratic people's republic of" => 'KP', 'iran, islamic republic of' => 'IR',
+    'syrian arab republic' => 'SY', 'viet nam' => 'VN', "lao people's democratic republic" => 'LA',
+    'moldova, republic of' => 'MD', 'republic of moldova' => 'MD', 'tanzania, united republic of' => 'TZ',
+    'bolivia, plurinational state of' => 'BO', 'venezuela, bolivarian republic of' => 'VE',
+    'taiwan, province of china' => 'TW', 'macedonia, the former yugoslav republic of' => 'MK',
+    'macedonia' => 'MK', 'republic of north macedonia' => 'MK', 'czech republic' => 'CZ',
+    'turkey' => 'TR', 'turkiye' => 'TR', 'united states of america' => 'US', 'usa' => 'US',
+    'united kingdom of great britain and northern ireland' => 'GB', 'great britain' => 'GB', 'uk' => 'GB',
+    'micronesia, federated states of' => 'FM', 'palestine, state of' => 'PS', 'palestinian territory' => 'PS',
+    'congo, the democratic republic of the' => 'CD', 'democratic republic of the congo' => 'CD',
+    'republic of the congo' => 'CG', 'brunei darussalam' => 'BN', 'holy see (vatican city state)' => 'VA',
+    'swaziland' => 'SZ', 'cape verde' => 'CV', 'ivory coast' => 'CI', "cote d'ivoire" => 'CI',
+    'burma' => 'MM', 'east timor' => 'TL', 'hong kong sar' => 'HK', 'macao' => 'MO', 'macau' => 'MO',
+    'virgin islands, british' => 'VG', 'virgin islands, u.s.' => 'VI', 'saint martin (french part)' => 'MF',
+    'sint maarten (dutch part)' => 'SX', 'falkland islands (malvinas)' => 'FK', 'reunion' => 'RE',
+    'curacao' => 'CW', 'aland islands' => 'AX', 'saint barthelemy' => 'BL', 'netherlands, the' => 'NL',
+];
+// Geo-IP stand-ins that aren't a country (legacy GeoIP's A1 "Anonymous Proxy",
+// EU "Europe"): those listeners count as unplaced
+const AUD_NOT_COUNTRIES = [
+    'A1', 'A2', 'O1', 'AP', 'EU', 'XX', 'ZZ', 'anonymous proxy', 'satellite provider', 'europe',
+    'asia/pacific region', 'other', 'unknown', 'unknown region',
+];
 const AUD_BOT_AGENTS = '/(bot|crawl|spider|slurp|preview|headless|lighthouse|pagespeed|monitor|uptime|curl|wget|python|java\/|go-http|okhttp|axios|node-fetch|undici)/i';
 
 require __DIR__ . '/common.php';
@@ -159,7 +186,11 @@ function tz_country(string $tz): string
     return preg_match('/^[A-Z]{2}$/', $cc) ? $cc : '';
 }
 
-/** "Germany" for "DE" (PHP's intl when the server has it; the page names it otherwise). */
+/**
+ * "Germany" for "DE" (PHP's intl when the server has it; the page names it otherwise).
+ * The one naming both lists use, so the radio's "Russian Federation" and a
+ * guest's "Russia" are the same country, named the same way.
+ */
 function country_name(string $cc): string
 {
     if (class_exists('Locale')) {
@@ -167,6 +198,39 @@ function country_name(string $cc): string
         if ($name !== '' && $name !== $cc) return $name;
     }
     return '';
+}
+
+/**
+ * "RU" for a country's name in any form a geo-IP database gives it ("Russian
+ * Federation", "Russia", "Côte d'Ivoire"), "" when it isn't one.
+ */
+function country_code(string $name): string
+{
+    static $byName = null;
+    $key = country_key($name);
+    if ($key === '') return '';
+    if (isset(AUD_COUNTRY_ALIASES[$key])) return AUD_COUNTRY_ALIASES[$key];
+    if ($byName === null) {
+        // every country the time zone data knows (so retired codes like DD never stand in for DE)
+        $byName = $seen = [];
+        foreach (DateTimeZone::listIdentifiers() as $tz) {
+            $cc = (string)((new DateTimeZone($tz))->getLocation()['country_code'] ?? '');
+            if (!preg_match('/^[A-Z]{2}$/', $cc) || isset($seen[$cc])) continue;
+            $seen[$cc] = true;
+            if (($n = country_name($cc)) !== '') $byName[country_key($n)] = $cc;
+        }
+    }
+    return $byName[$key] ?? '';
+}
+
+/** A country name folded for matching: lower case, accents and "the " dropped, one space. */
+function country_key(string $name): string
+{
+    if (class_exists('Normalizer')) {
+        $name = preg_replace('/\p{Mn}+/u', '', (string)Normalizer::normalize($name, Normalizer::FORM_D)) ?? $name;
+    }
+    $name = preg_replace(['/[\x{2018}\x{2019}`]/u', '/\s+/u'], ["'", ' '], mb_strtolower(trim($name))) ?? '';
+    return preg_replace('/^the /', '', $name) ?? '';
 }
 
 function read_guests(): array
@@ -265,12 +329,16 @@ function merge_countries(array $j): array
     $by = [];
     foreach ((array)($j['places'] ?? []) as $p) {
         if (!is_array($p)) continue;
-        $code = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string)($p['countryCode'] ?? '')), 0, 2));
+        $raw = strtoupper(trim((string)($p['countryCode'] ?? '')));
         $name = trim((string)($p['country'] ?? ''));
         $n = max(0, (int)($p['listeners'] ?? 0));
-        if ($n === 0 || ($code === '' && $name === '')) continue;
-        $key = $code !== '' ? $code : $name;
-        $by[$key] = $by[$key] ?? ['code' => strlen($code) === 2 ? $code : '', 'name' => mb_substr($name !== '' ? $name : $code, 0, 60), 'n' => 0];
+        if ($n === 0 || ($raw === '' && $name === '')) continue;
+        if (in_array($raw, AUD_NOT_COUNTRIES, true) || in_array(country_key($name), AUD_NOT_COUNTRIES, true)) continue;
+        $code = preg_match('/^[A-Z]{2}$/', $raw) ? $raw : country_code($name);
+        // named as the guests are ("Russia", not the database's "Russian Federation")
+        if ($code !== '') $name = country_name($code) ?: $name;
+        $key = $code !== '' ? $code : country_key($name);
+        $by[$key] ??= ['code' => $code, 'name' => mb_substr($name !== '' ? $name : $code, 0, 60), 'n' => 0];
         $by[$key]['n'] += $n;
     }
     $countries = array_values($by);
