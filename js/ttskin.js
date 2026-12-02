@@ -215,7 +215,8 @@ firetable.tt = (function () {
    * place, drawn in the order Turntable drew them (the head over the body,
    * or under it for the few with `u`), so the whole head, and only the head,
    * rocks and bobs on a body that stays put, as on Turntable and deepcut
-   * (tools/tt-avatars.py).
+   * (tools/tt-avatars.py). The few whose art moves as they bob have their
+   * dance's frames first (js/ttavatars.js reel).
    */
   function figure(id, side) {
     if (CAT.isCat(id)) return CAT.figure(id, side);
@@ -231,7 +232,7 @@ firetable.tt = (function () {
       var p = s[name];
       return '<span class="tt-' + name + '" style="left:' + p[3] + "px;top:" + p[4] + "px;width:" + p[1] + "px;height:" + p[2] + "px;background-position:-" + p[0] + 'px 0"></span>';
     };
-    el.innerHTML = s.u ? part("head") + part("body") : part("body") + part("head");
+    el.innerHTML = AV.reel(s) + (s.u ? part("head") + part("body") : part("body") + part("head"));
     return el;
   }
 
