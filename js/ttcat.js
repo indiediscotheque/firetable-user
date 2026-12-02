@@ -68,8 +68,9 @@ firetable.ttCat = (function () {
   function readDjs() {
     if (C.asked || !ftapi.db) return;
     C.asked = true;
-    ftapi.db().ref("discover/lib/djs").once("value").then(function (s) {
-      C.djs = s.val() || {};
+    // from the web host's copy when it's current (js/discover-lib.js), else the database
+    ftLazy.own("lib-js", "js/discover-lib.js").then(function () { return firetable.discoverLib.read("djs"); }).then(function (djs) {
+      C.djs = djs || {};
       C.heard.forEach(function (fn) { fn(); });
     }, function () { C.asked = false; }); // can't be read now: asked again next time
   }

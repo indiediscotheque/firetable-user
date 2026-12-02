@@ -71,10 +71,12 @@
 # robots.txt on the server gets a line pointing at music/sitemap.xml. The same
 # build fills the home page (index.html) with what's new, this week's chart
 # and links into the library, writes two feeds, and draws each page's share
-# image (card.jpg, what a pasted link shows), and music/find/, Discover's song
+# image (card.jpg, what a pasted link shows), music/find/, Discover's song
 # search (tools/song-search.mjs: it reads the bot's song list from the database
 # only in a week it changed; the library's pages too, from a copy kept between
-# runs). They're rebuilt on every
+# runs), and music/lib/, the library's pages as files, which Discover reads
+# instead of the database (tools/lib-copies.mjs, js/discover-lib.js; its
+# meta.json is uploaded last). They're rebuilt on every
 # publish and once a day (new releases and the chart change daily; on Mondays
 # that's after firetable-hostbot's weekly Play history job, which is when new
 # artists, DJs and genres get their pages). The addresses whose pages changed
@@ -424,10 +426,22 @@ jobs:
           fi
           flags=""
           [ "$DRY_RUN" = "true" ] && flags="--dry-run"
-          # --delete: pages that weren't built this time go from the server too
-          lftp -c "open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; \
-            mirror --reverse --delete --no-perms --parallel=8 $flags --exclude-glob .built --exclude-glob .changed ./music/ \"$DEST/music/\""
-          echo "Plain pages: $(find music -name index.html | wc -l) pages."
+          # --delete: pages that weren't built this time go from the server too.
+          # music/lib/meta.json goes last, after the library's pages it names
+          # (js/discover-lib.js uses them only while it matches the database).
+          # When it names a new build, the old one comes down first, so while
+          # the new pages go up browsers read the library from the database.
+          first=""
+          live=$(curl -fsS -m 30 "${PAGES_SITE%/}/music/lib/meta.json" 2>/dev/null || true)
+          if [ "$DRY_RUN" != "true" ] && [ "$live" != "$(cat music/lib/meta.json 2>/dev/null)" ]; then
+            first="rm -f \"$DEST/music/lib/meta.json\";"
+          fi
+          lftp -c "open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; $first \
+            mirror --reverse --delete --no-perms --parallel=8 $flags --exclude-glob .built --exclude-glob .changed --exclude-glob lib/meta.json ./music/ \"$DEST/music/\""
+          if [ -f music/lib/meta.json ] && [ "$DRY_RUN" != "true" ]; then
+            lftp -c "open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; put music/lib/meta.json -o \"$DEST/music/lib/meta.json\""
+          fi
+          echo "Plain pages: $(find music -name index.html | wc -l) pages, $(find music/lib -name '*.json' 2>/dev/null | wc -l) library copies."
 
       - name: Point robots.txt at the plain pages' sitemap
         if: env.DRY_RUN != 'true'
