@@ -11,7 +11,7 @@
  * hostbot's lib/imports.js), and the best match is added. Spotify links come
  * as open.spotify.com addresses or spotify: URIs (Spotify's app and web player
  * drag both); Spotify is read only while the bot says it can
- * (discover/caps/spotify, which shows Import's Spotify tab).
+ * (discover/caps/spotify, firetable.importer.spotifyOn).
  *
  * A drop is taken whole (firetable.actions.queueFromLinks → I.dropLinks): a
  * drag from Spotify carries a song several ways (its address, its spotify:
@@ -55,19 +55,9 @@
 
   // ─── Spotify ──────────────────────────────────────────────────────────────
 
-  /** A Spotify link's kind and id ({kind: "track", id}), or null. */
-  var spotifyLink = function (text) {
-    var list = I.parseSpotify(text);
-    if (list) return { kind: "playlist", id: list };
-    var m = text.match(/^https?:\/\/(?:open|play)\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|artist|show|episode)\/([A-Za-z0-9]{22})(?:[/?#]|$)/i) ||
-      text.match(/^spotify:(track|album|artist|show|episode):([A-Za-z0-9]{22})$/i);
-    return m ? { kind: m[1].toLowerCase(), id: m[2] } : null;
-  };
-
-  /** Whether the room's bot reads Spotify now (Import's Spotify tab shows then); says so when it doesn't. */
+  /** Whether the room's bot reads Spotify now (discover/caps/spotify); says so when it doesn't. */
   var botReadsSpotify = function (key) {
-    var tab = el("spimportchoice");
-    if (tab && !tab.hidden) return true;
+    if (I.spotifyOn) return true;
     if (!again("sp-off:" + key)) say("Spotify can't be read right now: the room's bot can't reach it. Try again later, or search for the song in Find tracks.");
     return false;
   };
@@ -143,7 +133,7 @@
    * a list is a playlist's or a Spotify album's; other, a Spotify artist or podcast.
    */
   var sortLink = function (text) {
-    var sp = spotifyLink(text);
+    var sp = I.parseSpotifyLink(text);
     if (sp) return { what: sp.kind === "track" ? "song" : /^(playlist|album)$/.test(sp.kind) ? "list" : "other", key: "sp:" + sp.kind + ":" + sp.id, sp: sp };
     if (/^(?:https?:\/\/(?:open|play)\.spotify\.com\/|spotify:)/i.test(text)) return { what: "other", key: text };
     var p = I.parseLink(text);

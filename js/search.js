@@ -386,11 +386,20 @@ var YT_KIND_LABELS = { audio: "YouTube Music", video: "Official video", artist: 
     });
   };
 
-  /** Import's box: a playlist's link opens it; anything else searches the chosen source. */
+  /** A Spotify link in Import's box: a playlist, album or song the room's bot reads (firetable.importer.showSpotify). */
+  var importSpotify = function (sp) {
+    if (!/^(playlist|album|track)$/.test(sp.kind)) return showStatus("#importResults", "That's a Spotify artist or podcast. Paste a Spotify playlist's, album's or song's link.");
+    if (!firetable.importer.spotifyOn) return showStatus("#importResults", "The room's bot can't read Spotify right now. Try again later, or export the playlist from Spotify as a CSV and use A list of songs.");
+    firetable.importer.showSpotify(sp.id, sp.kind);
+  };
+
+  /** Import's box: a playlist's link (YouTube, SoundCloud, Spotify) opens it; anything else searches the chosen source. */
   var searchImports = function (text) {
     var val = String(text || "").trim();
     if (!val) return;
     byId("importResults").replaceChildren();
+    var sp = firetable.importer.parseSpotifyLink(val);
+    if (sp) return importSpotify(sp);
     var link = firetable.importer.parseLink(val);
     if (link) return importFromLink(link);
     if (firetable.importSelectsChoice === MEDIA_YOUTUBE) importSearchYouTube(val);
