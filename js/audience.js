@@ -29,14 +29,22 @@ firetable.audience = (function () {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; }
   }
 
-  /** "Germany" for "DE", in the page's language when the server didn't name it. */
+  /**
+   * "Germany" for "DE", in the page's language. Every country with a code is named
+   * here, the radio's and the guests' alike, so one country always reads the same
+   * in both lists (never the radio's "Russian Federation" beside a guest's "Russia");
+   * the server's name is for a browser that can't, or a place without a code.
+   */
   var regionNames = null;
   function countryName(code, name) {
-    if (name) return name;
-    try {
-      regionNames = regionNames || new Intl.DisplayNames([document.documentElement.lang || "en"], { type: "region" });
-      return regionNames.of(code) || code;
-    } catch (e) { return code; }
+    if (code) {
+      try {
+        regionNames = regionNames || new Intl.DisplayNames([document.documentElement.lang || "en"], { type: "region" });
+        var named = regionNames.of(code);
+        if (named && named !== code) return named;
+      } catch (e) { /* no Intl.DisplayNames: the server's name */ }
+    }
+    return name || code;
   }
 
   function esc(s) { return firetable.utilities.htmlEscape(String(s)); }
