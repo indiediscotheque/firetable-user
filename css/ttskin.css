@@ -1110,7 +1110,7 @@ body.has-beat #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-head { animation-dur
 .tt-pickBody { padding: 1rem 1.25rem 1.25rem; }
 .tt-pickHello { margin: 0 0 0.9rem; text-align: center; font-size: 0.95rem; color: #ddd; }
 .tt-pickHello b { color: #fff; }
-.tt-pickTiers { display: flex; justify-content: center; gap: 0.4rem; margin-bottom: 0.75rem; }
+.tt-pickTiers { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin-bottom: 0.75rem; }
 .tt-pickTier {
     padding: 0.4rem 0.9rem;
     border: 1px solid #4a4a4a;
@@ -1163,6 +1163,32 @@ body.has-beat #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-head { animation-dur
 .tt-dot::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #666; }
 .tt-dot.on::before { background: var(--tt-gold); }
 .tt-pickFoot { display: flex; justify-content: space-between; margin-top: 1rem; }
+/* the Cat tab: deepcut's cat maker, a part's arrows on each side of the cat (js/ttcat.js) */
+.tt-pickCat { min-height: 20rem; }
+.tt-pickCat[hidden], .tt-pickGrid[hidden], .tt-pickNav[hidden] { display: none; }
+.tt-catMaker { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
+/* the arrows line up with the part they change: the head, the visor, the body */
+.tt-catStage { display: grid; grid-template-columns: 3rem 12rem 3rem; grid-template-rows: 5rem 3.5rem 7rem; align-items: center; justify-items: center; }
+.tt-catPreview { grid-column: 2; grid-row: 1 / span 3; align-self: end; pointer-events: none; }
+.tt-catPreview .tt-fig { transform: scale(1.3); transform-origin: 50% 100%; }
+.tt-catParts { margin: 0; font-size: 0.8rem; color: #aaa; font-variant-numeric: tabular-nums; }
+.tt-catArrow {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #ddd;
+    cursor: pointer;
+}
+.tt-catArrow i { font-size: 2.2rem; }
+.tt-catArrow:hover, .tt-catArrow:focus-visible { color: var(--tt-gold); background: rgba(255, 255, 255, 0.06); outline: 2px solid var(--tt-gold); outline-offset: -2px; }
+.tt-catSave { padding: 0.55rem 2rem; font-weight: 800; }
+/* a cat's visor sits in its head, so it turns with it */
+.tt-catvisor { position: absolute; background-repeat: no-repeat; }
 
 .tt-lapBody { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem; }
 .tt-lapStage { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }

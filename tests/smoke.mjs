@@ -1678,7 +1678,10 @@ try {
     ftapi.events.emit("usersChanged", ftapi.users);
     await wait(200);
     localStorage.removeItem("firetableTurntableAvatar");
+    localStorage.removeItem("firetableTurntableCat");
     delete ftapi.users.smoke.ttAvatar;
+    // in the room's history with more than 1,000 plays: the cat is theirs to build (js/ttcat.js)
+    await ftapi.db().ref("discover/lib/djs/smokecat").set({ name: "smoke", djid: "smoke", plays: 1500 });
     out.cssBefore = { inPage: !!document.getElementById("tt-css"), fetched: performance.getEntriesByType("resource").some((e) => /ttskin\.(css|js)|ttlaptop\.js|img\/tt\/|Doto-/.test(e.name)), stub: firetable.tt.isOn() === false && typeof firetable.tt._coverBox === "undefined" };
     const player = document.getElementById("playerArea"), src = player.getAttribute("src");
     ftapi.events.emit("newChat", { chatID: "smktt" + Date.now(), feedID: "f", id: "dj1", name: "dj1", txt: "tt test", time: Date.now() });
@@ -1697,6 +1700,54 @@ try {
     const pick = document.querySelectorAll("#tt-pickGrid .tt-pickCell")[3].dataset.av;
     document.querySelectorAll("#tt-pickGrid .tt-pickCell")[3].click();
     out.chosen = !document.getElementById("tt-picker").open && localStorage.getItem("firetableTurntableAvatar") === pick;
+    // who wears what (js/ttavatars.js): a seasonal pick only in its months, the supermods' two only by
+    // supermods, a default otherwise; and someone gone from the room keeps theirs (read once)
+    const A = firetable.ttAvatars, of = firetable.tt._avatarOf, realToday = A.today;
+    const tabsIn = (month) => { A.today = () => new Date(2026, month - 1, 15); firetable.tt.openPicker(false); return [...document.querySelectorAll("#tt-pickTiers .tt-pickTier")].map((b) => b.dataset.tier).join(","); };
+    ftapi.users.ttSeason = { username: "ttSeason", status: true, ttAvatar: "65" };
+    ftapi.users.ttStaff = { username: "ttStaff", status: true, ttAvatar: "26", supermod: true };
+    ftapi.users.ttNotStaff = { username: "ttNotStaff", status: true, ttAvatar: "35" };
+    A.today = () => new Date(2026, 9, 31);
+    const inOct = of("ttSeason");
+    A.today = () => new Date(2026, 11, 1);
+    const inDec = of("ttSeason");
+    out.wear = { inOct, inDec, staff: of("ttStaff"), notStaff: of("ttNotStaff") };
+    out.wearOk = inOct === "65" && A.DEFAULTS.includes(inDec) && inDec === A.fallback("ttSeason") && out.wear.staff === "26" && out.wear.notStaff === A.fallback("ttNotStaff");
+    out.tabs = { oct: tabsIn(10), dec: tabsIn(12), mar: tabsIn(3), grid: document.querySelectorAll("#tt-pickGrid .tt-pickCell").length };
+    document.getElementById("tt-picker").close();
+    A.today = realToday;
+    ["ttSeason", "ttStaff", "ttNotStaff"].forEach((u) => delete ftapi.users[u]);
+    await ftapi.db().ref("users/ttGone").set({ username: "ttGone", status: false, ttAvatar: "2001" });
+    const goneFirst = of("ttGone");
+    out.gone = await until(() => of("ttGone") === "2001", 4000) && goneFirst === A.fallback("ttGone");
+    await ftapi.db().ref("users/ttGone").remove();
+    // the cat: its tab, deepcut's maker (a part changes with nothing fetched), saved and worn
+    firetable.tt.openPicker();
+    out.catTab = await until(() => document.querySelector('#tt-pickTiers [data-tier="cat"]'), 4000);
+    document.querySelector('#tt-pickTiers [data-tier="cat"]').click();
+    out.maker = await until(() => document.querySelectorAll("#tt-catFig > span").length === 2 && !document.getElementById("tt-pickCat").hidden && document.getElementById("tt-pickGrid").hidden, 2000);
+    await wait(300);
+    const catFetches = () => performance.getEntriesByType("resource").filter((e) => /img\/tt\/cat\//.test(e.name)).length;
+    const fetchedBefore = catFetches();
+    const catNext = (part) => document.querySelector('.tt-catArrow[data-cat="' + part + '"][data-step="1"]').click();
+    catNext("head"); catNext("head"); catNext("screen");
+    document.querySelector('.tt-catArrow[data-cat="body"][data-step="-1"]').click();
+    await wait(300);
+    out.makerInfo = document.getElementById("tt-catParts").textContent + "|" + document.getElementById("tt-catSay").textContent + "|" + (catFetches() - fetchedBefore);
+    out.makerOk = out.makerInfo === "Head 3 · Visor 2 · Body 32|Body 32 of 32|0";
+    document.getElementById("tt-catSave").click();
+    out.catSaved = !document.getElementById("tt-picker").open && localStorage.getItem("firetableTurntableCat") === "3.32.2" &&
+      localStorage.getItem("firetableTurntableAvatar") === "3000" && of("smoke") === "cat.3.32.2";
+    // on the floor, facing the stage: the cat's back, its head and body, each the one part it wears
+    out.catDrawn = await until(() => {
+      const fig = document.querySelector('#tt-room [data-uid="smoke"] .tt-fig.tt-cat[data-av="cat.3.32.2"]');
+      return fig && /headback\/3\.webp/.test(fig.querySelector(".tt-head").style.backgroundImage) && /bodyback\/32\.webp/.test(fig.querySelector(".tt-body").style.backgroundImage);
+    }, 3000);
+    // someone who saved a cat without the plays stands as their default
+    ftapi.users.ttNoCat = { username: "ttNoCat", status: true, ttAvatar: "3000", ttCat: "1.1.1" };
+    out.noCat = of("ttNoCat") === A.fallback("ttNoCat");
+    delete ftapi.users.ttNoCat;
+    await ftapi.db().ref("discover/lib/djs/smokecat").remove();
     await wait(300);
     out.seats = document.querySelectorAll("#tt-table .tt-seat").length;
     out.dj = !!document.querySelector("#tt-table .tt-dj .tt-fig[data-av]");
@@ -1933,12 +1984,19 @@ try {
     ftapi.events.emit("usersChanged", ftapi.users);
     if (!shellWasIn) (firetable.appShell = document.getElementById("appShell")).remove();
     document.getElementById("mainGrid").classList.toggle("login", loginWas);
-    ["firetableTurntableAvatar", "firetableTurntableLaptop", "firetableTurntableLayout"].forEach((k) => localStorage.removeItem(k));
+    ["firetableTurntableAvatar", "firetableTurntableCat", "firetableTurntableLaptop", "firetableTurntableLayout"].forEach((k) => localStorage.removeItem(k));
     return out;
   });
   check(!tt.cssBefore.inPage && !tt.cssBefore.fetched && tt.cssBefore.stub, "nothing of the theme (its script, stylesheet, pictures or font) is fetched until someone goes in (" + JSON.stringify(tt.cssBefore) + ")");
   check(tt.on && tt.room, "/turntable in chat turns the Turntable theme on, and the room fills the stage");
-  check(tt.picker && tt.required && tt.chosen, "the first time in, an avatar is picked (every one unlocked), and kept");
+  check(tt.picker && tt.required && tt.chosen, "the first time in, an avatar is picked, and kept");
+  check(tt.wearOk, "a Halloween avatar is worn in October and a default after; the supermods' avatars only by supermods (" + JSON.stringify(tt.wear) + ")");
+  check(tt.tabs.oct === "classic,halloween,gold,special,cat" && tt.tabs.dec === "classic,holiday,winter,gold,special,cat" && tt.tabs.mar === "classic,gold,special,cat" && tt.tabs.grid > 0,
+    "the picker shows each season's avatars only in its months, and Supermod only to supermods (" + JSON.stringify(tt.tabs) + ")");
+  check(tt.gone, "someone gone from the room still stands as the avatar they picked");
+  check(tt.catTab && tt.maker, "a DJ with more than 1,000 plays gets the Cat tab: deepcut's cat maker");
+  check(tt.makerOk, "the cat maker's arrows change a part, round from the first to the last, with nothing fetched (" + tt.makerInfo + ")");
+  check(tt.catSaved && tt.catDrawn && tt.noCat, "a saved cat is worn on the floor (its own parts, nothing more); without the plays, a default (" + JSON.stringify({ s: tt.catSaved, d: !!tt.catDrawn, n: tt.noCat }) + ")");
   check(tt.seats === 4 && tt.dj && tt.crowd > 0, "the DJs stand at their laptops and everyone else on the floor (" + tt.seats + " seats, " + tt.crowd + " on the floor)");
   check(tt.screen && tt.after, "going in and out never touches the room's player (the same frame, the same video)");
   check(tt.faces, "chat shows Turntable faces in the theme (" + tt.faceInfo + ")");

@@ -42,7 +42,7 @@ sprite), `face` and `chin`. And the sprite's version (`v`, its hash, for its
 link). And the avatar picker's pages, img/tt/pick/<tier>-<n>.webp: one picture
 of PAGE fronts each, so a page of the picker is one request.
 
-    python3 tools/tt-avatars.py /tmp/tt-avatars --pages   # only the picker's pages
+    python3 tools/tt-avatars.py /tmp/tt-avatars --pages   # only the picker's pages and each avatar's tier
     python3 tools/tt-avatars.py /tmp/tt-avatars --chins   # measure each front's chin and face again
     python3 tools/tt-avatars.py /tmp/tt-avatars --review /tmp/review   # sheets of every side at rest, rocked and bobbed
 
@@ -411,15 +411,49 @@ def order(av):
     return (0, int(av)) if av.isdigit() else (1, av)
 
 
+def spans(text):
+    """"1-8, 34" as a set of numbers."""
+    out = set()
+    for part in text.replace(" ", "").split(","):
+        a, _, b = part.partition("-")
+        out.update(range(int(a), int(b or a) + 1))
+    return out
+
+
+# The picker's tabs (js/ttavatars.js TIERS says which months the seasonal ones
+# are worn in, and that supermod is for supermods). Avatars named by a user's
+# id (hex) are specials; 2001-2074 are gold; anything not listed is a classic
+# (1002-1004 among them: three of the room's defaults, js/ttavatars.js DEFAULTS).
+TIERS = [
+    ("supermod", spans("26, 35")),
+    ("halloween", spans("62-74, 326-341")),
+    ("thanksgiving", spans("78-86, 352-353")),
+    ("holiday", spans("106-110, 113-119, 375-377, 406-410")),
+    ("winter", spans("104-105, 111-112, 400-405")),
+    ("special", spans("38-57, 59-61, 75-77, 87-99, 101-103, 122-217, 231-233, 235-247, 249-325, 342-351, 354-374, 378-399, 411-417")),
+]
+
+
 def tier(av):
     if not av.isdigit():
         return "special"
     n = int(av)
     if n >= 2000:
         return "gold"
-    if n >= 1000:
-        return "special"
+    for t, ids in TIERS:
+        if n in ids:
+            return t
     return "classic"
+
+
+def retier():
+    """Each avatar's tier written again into the manifest (with --pages: no sprite is rebuilt)."""
+    with open(MANIFEST) as f:
+        manifest = json.load(f)
+    for rec in manifest:
+        rec["t"] = tier(rec["id"])
+    with open(MANIFEST, "w") as f:
+        json.dump(manifest, f, separators=(",", ":"))
 
 
 def make(job):
@@ -540,6 +574,7 @@ def main():
     ids = sorted({f[: -len("_FullFront.png")] for f in os.listdir(SRC) if f.endswith("_FullFront.png")} - RETIRED, key=order)
     pages(ids)
     if "--pages" in sys.argv:
+        retier()
         return
     kept = {}
     if os.path.exists(MANIFEST) and "--chins" not in sys.argv:
