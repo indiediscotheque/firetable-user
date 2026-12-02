@@ -2289,3 +2289,44 @@ test("ttCat: head.body.visor kept and checked, more than 1,000 plays (by id, els
   assert.deepEqual(r.reads, ["discover/lib/djs"], "the room's history read once");
   assert.equal(r.heard, 1);
 });
+
+test("ttFloor: members by their own spots, then the guests (a guest looking is one of them); a guest is a random basic avatar", async () => {
+  const r = await run(async () => {
+    await Promise.all([ftLazy.own("tt-avatars-js", "js/ttavatars.js"), ftLazy.own("tt-floor-js", "js/ttfloor.js")]);
+    const F = firetable.ttFloor, A = firetable.ttAvatars;
+    const realUsers = ftapi.users, realUid = ftapi.uid, realData = firetable.audience.data;
+    try {
+      ftapi.users = { m1: { username: "m1" }, m2: { username: "m2" }, dj: { username: "dj" } };
+      firetable.audience.data = () => ({ guests: 3 });
+      ftapi.uid = "m1";
+      const member = { guests: F.guests(), place: F.place({ dj: true }) };
+      ftapi.uid = null;
+      const guest = F.guests();
+      firetable.audience.data = () => null;
+      const early = F.guests();
+      // the whole floor taken: members keep theirs, guests fill what's left
+      firetable.audience.data = () => ({ guests: 500 });
+      ftapi.uid = "m1";
+      const full = F.place({});
+      const picks = Array.from({ length: 300 }, (_, i) => A.fallback("guest:" + i));
+      return {
+        member: member.guests, placedIds: Object.keys(member.place.placed).sort(), overflow: member.place.overflow,
+        guest, early, fullMembers: "m1" in full.placed && "m2" in full.placed && "dj" in full.placed,
+        fullCount: Object.keys(full.placed).length, spots: F.spots().length, fullOverflow: full.overflow,
+        guestsBasic: picks.every((p) => A.DEFAULTS.includes(p)), guestsSpread: new Set(picks).size,
+        isGuest: [F.isGuest("guest:3"), F.isGuest(F.YOU), F.isGuest("m1"), F.isGuest(null)]
+      };
+    } finally { ftapi.users = realUsers; ftapi.uid = realUid; firetable.audience.data = realData; }
+  });
+  assert.deepEqual(r.member, ["guest:1", "guest:2", "guest:3"]);
+  assert.deepEqual(r.placedIds, ["guest:1", "guest:2", "guest:3", "m1", "m2"], "the DJs aren't on the floor");
+  assert.equal(r.overflow, 0);
+  assert.deepEqual(r.guest, ["guest:you", "guest:1", "guest:2"], "a guest looking is one of the guests counted");
+  assert.deepEqual(r.early, ["guest:you"], "a guest looking stands on the floor before the counts come back");
+  assert.ok(r.fullMembers, "members keep their place on a full floor");
+  assert.equal(r.fullCount, r.spots);
+  assert.equal(r.fullOverflow, 503 - r.spots);
+  assert.ok(r.guestsBasic, "guests are basic avatars");
+  assert.equal(r.guestsSpread, 12, "spread over all twelve");
+  assert.deepEqual(r.isGuest, [true, true, false, false]);
+});

@@ -16,7 +16,8 @@
  * or a supermod's for someone who isn't one, they stand as one of DEFAULTS
  * until it's back; nothing is written for them, so a seasonal pick comes back
  * with its season. Someone who hasn't picked stands as one of DEFAULTS too,
- * chosen from their id, so it stays theirs.
+ * chosen from their id, so it stays theirs. A guest (on the site without an
+ * account, js/ttfloor.js) is one of DEFAULTS at random.
  *
  * Not in the page's scripts: js/lazy.js loads it just before js/ttskin.js.
  */
@@ -71,9 +72,13 @@ firetable.ttAvatars = (function () {
     return MONTHS[m[0] - 1] + (m.length > 1 ? " to " + MONTHS[m[m.length - 1] - 1] : "");
   }
 
-  /** The default avatar that's someone's own, from their id. */
+  // a guest's (js/ttfloor.js "guest:…") is random, drawn again on each visit: nobody knows who they are
+  var GUEST_SALT = Math.random().toString(36).slice(2);
+
+  /** The default avatar that's someone's own, from their id; a guest's, at random. */
   function fallback(uid) {
-    return DEFAULTS[hash(String(uid || "guest")) % DEFAULTS.length];
+    uid = String(uid || "guest");
+    return DEFAULTS[hash(uid.indexOf("guest:") === 0 ? GUEST_SALT + uid : uid) % DEFAULTS.length];
   }
 
   // ─── Members not in the room now ───────────────────────────────────────────
