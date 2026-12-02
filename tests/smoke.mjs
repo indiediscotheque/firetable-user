@@ -1772,7 +1772,8 @@ try {
     out.crowd = document.querySelectorAll("#tt-crowd .tt-listener .tt-fig[data-av]").length;
     // everyone is a head on a body, each its own picture (Turntable's and deepcut's parts), in their drawing order
     const figs = [...document.querySelectorAll("#tt-room .tt-fig[data-av]")];
-    out.heads = figs.length > 0 && figs.every((f) => f.children.length === 2 && f.querySelector(":scope > .tt-head") && f.querySelector(":scope > .tt-body"));
+    // (and, first, the dance's frames of the few whose art moves as they bob)
+    out.heads = figs.length > 0 && figs.every((f) => f.children.length === 2 + f.querySelectorAll(":scope > .tt-reel:first-child").length && f.querySelector(":scope > .tt-head") && f.querySelector(":scope > .tt-body"));
     // a listener who fires rocks their head; their body stays put
     const fan = document.querySelector("#tt-crowd .tt-listener");
     fan.classList.add("tt-fired");
@@ -1802,6 +1803,22 @@ try {
     ttRoom.classList.toggle("tt-dance", wasDance);
     out.djMoves = bob === "tt-bob" && small === "tt-smallrock" && still && danceFan === "tt-rock" && (dj.classList.contains("tt-fired") ? danceDj === "tt-smallrock" : danceDj === "tt-bob");
     out.djMovesInfo = [bob, small, still, danceFan, danceDj].join("|");
+    // a gold avatar's DJ (or 35's) dances in its own frames while bobbing (Turntable's, deepcut's): 12 frames of
+    // a whole figure a bob, the parts hidden behind them; still, or small-rocking, the parts show and no frames do
+    const djUser = ftapi.users[dj.dataset.who], avWas = djUser && djUser.ttAvatar;
+    if (djUser) { djUser.ttAvatar = "2001"; ftapi.events.emit("usersChanged", ftapi.users); }
+    await until(() => document.querySelector('#tt-table .tt-seat[data-av="2001"]'), 3000);
+    const goldSeat = document.querySelector('#tt-table .tt-seat[data-av="2001"]');
+    const reelOf = (seat) => {
+      const r = seat.querySelector(".tt-fig > .tt-reel:first-child"), cs = r && getComputedStyle(r);
+      return r ? [cs.display, cs.animationName, /steps\(12/.test(cs.animationTimingFunction), getComputedStyle(seat.querySelector(".tt-head")).visibility].join(",") : "none";
+    };
+    const reelWas = goldSeat && [goldSeat.classList.contains("tt-on"), goldSeat.classList.contains("tt-fired")];
+    const reels = goldSeat ? [false, true].map((fired) => { goldSeat.classList.add("tt-on"); goldSeat.classList.toggle("tt-fired", fired); return reelOf(goldSeat); }) : [];
+    if (goldSeat) { goldSeat.classList.remove("tt-on", "tt-fired"); reels.push(reelOf(goldSeat)); goldSeat.classList.toggle("tt-on", reelWas[0]); goldSeat.classList.toggle("tt-fired", reelWas[1]); }
+    if (djUser) { djUser.ttAvatar = avWas; ftapi.events.emit("usersChanged", ftapi.users); }
+    out.reelInfo = reels.join("|");
+    out.reel = out.reelInfo === "block,tt-reel,true,hidden|none,none,false,visible|none,none,false,visible";
     // status, as Live's (js/people.js): someone away dozes where they stand, says so, and in the
     // People list their dot turns orange with how long; back again, it all goes
     const fanUser = ftapi.users[fan.dataset.uid], wasIdle = fanUser.idle;
@@ -2029,6 +2046,7 @@ try {
   check(tt.heads && tt.rock, "everyone is a head on a body, and a fire rocks the head only, as deepcut does (its rock: 20 frames a second, about the head's middle) (" + tt.rockInfo + ")");
   check(tt.doze, "someone away dozes on the floor (z z Z), says how long, and their People row's dot turns orange with the time");
   check(tt.awake, "back again, the doze and the away time go");
+  check(tt.reel, "a gold avatar's DJ bobs in its own 12 frames (Turntable's: its art glows and flickers), the parts hidden behind them; still or small-rocking, the parts show (" + tt.reelInfo + ")");
   check(tt.djMoves, "the DJ playing bobs their head and a DJ who fires small-rocks it, as deepcut does, and in dance mode only heads move (" + tt.djMovesInfo + ")");
   check(tt.listen, "the sound held back: a plain Turntable Listen button, on the stage's base between the front speakers at the stage's scale, that starts the sound (" + tt.listenInfo + ")");
   check(tt.peopleFull, "People here fills the panel to the bottom, however short the list (" + tt.peopleInfo + ")");

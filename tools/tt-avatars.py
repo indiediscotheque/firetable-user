@@ -45,6 +45,15 @@ of PAGE fronts each, so a page of the picker is one request.
     python3 tools/tt-avatars.py /tmp/tt-avatars --pages   # only the picker's pages and each avatar's tier
     python3 tools/tt-avatars.py /tmp/tt-avatars --chins   # measure each front's chin and face again
     python3 tools/tt-avatars.py /tmp/tt-avatars --review /tmp/review   # sheets of every side at rest, rocked and bobbed
+    python3 tools/tt-avatars.py /tmp/tt-avatars --only 35,2001   # only these built again, the rest kept as they are
+
+`d` (on the front of the few whose art moves as they bob: Turntable's gold
+avatars, whose bolts flicker, hair and antennae glow, scarves flap and light
+sticks spin, and 35, whose visor shows a heart and then an arrow on deepcut):
+the DJ's dance as frames of the whole figure, played instead of the parts
+while they bob: [x in the sprite, w, h, dx, dy in the box, frames, from one
+frame to the next in the sprite, the dance's ms, its bobs]. deepcut's own
+dance first (its /api/avatar.all `animations`), else Turntable's front_bob.
 
 `chin`: how far down the front's box (in %) its chin is, where a DJ's laptop
 lid lines up: the head's own picture, 0.9 of the way down what it shows.
@@ -63,7 +72,7 @@ import urllib.request
 import numpy as np
 from PIL import Image
 
-ARGS = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--review"]
+ARGS = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] not in ("--review", "--only")]
 SRC = ARGS[0] if ARGS else "/tmp/tt-avatars"
 DC = ARGS[1] if len(ARGS) > 1 else "/tmp/deepcut"
 DC_HOST = "https://deepcut.live"
@@ -96,26 +105,42 @@ def alpha(im, t=128):
 
 # ─── deepcut's data ──────────────────────────────────────────────────────────
 
+def fetch(path):
+    """One of deepcut's files (it turns away Python's own User-Agent)."""
+    req = urllib.request.Request(DC_HOST + path, headers={"User-Agent": "firetable-tools"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
 def deepcut():
     """deepcut's avatars (its /api/avatar.all), each part's picture fetched once into DC."""
     os.makedirs(DC, exist_ok=True)
     path = os.path.join(DC, "avatar.all.json")
     if not os.path.exists(path):
-        with urllib.request.urlopen(DC_HOST + "/api/avatar.all", timeout=60) as r:
-            data = r.read()
+        data = fetch("/api/avatar.all")
         with open(path, "wb") as f:
             f.write(data)
     with open(path) as f:
         avatars = json.load(f)[1]["avatars"]
     for av, a in avatars.items():
-        for name in {l["name"] for side in a["states"].values() for l in side}:
+        for name in {l["name"] for side in a["states"].values() for l in side} | swaps(a):
             p = os.path.join(DC, av + "_" + name + ".png")
             if not os.path.exists(p):
-                with urllib.request.urlopen(DC_HOST + a["images"][name], timeout=60) as r:
-                    data = r.read()
+                data = fetch(a["images"][name])
                 with open(p, "wb") as f:
                     f.write(data)
     return avatars
+
+
+def swaps(a):
+    """The pictures deepcut's own dances put in a part's place (35's visor: a heart, an arrow)."""
+    out = set()
+    for anim in (a.get("animations") or {}).values():
+        for k in anim["keyframes"]:
+            for key, v in k.items():
+                if key != "duration" and v.get("swap"):
+                    out.add(v["swap"])
+    return out
 
 
 def dc_layers(av, a, side):
@@ -359,6 +384,113 @@ def boxed(layers):
     return [(role, im, x - l, y - t) for role, im, x, y in layers], (r - l, b - t), (l, t)
 
 
+# ─── the dance: a DJ's own frames, for those whose art moves as they bob ─────
+
+TT_BOB = [[0, 10, 11], [1, 9], [2, 8], [3, 7], [4, 5, 6]]  # Turntable's bob: frames that show the head at the same place
+FRAME_MS = 50  # 20 frames a second, as Turntable and deepcut draw
+
+
+def tt_reel(av):
+    """Turntable's own bob for the front, as its 12 frames, when its art moves as well as
+    its head (the gold avatars: a bolt that flickers, hair and antennae that glow, a scarf
+    that flaps, light sticks that spin): frames with the head at the same place differ."""
+    sprite = load(av, "front_bob")
+    if sprite is None or sprite.width % 3 or sprite.height % 4:
+        return None
+    w, h = sprite.width // 3, sprite.height // 4
+    frames = [sprite.crop((c * w, r * h, c * w + w, r * h + h)) for r in range(4) for c in range(3)]
+    a = [np.asarray(f).astype(int) for f in frames]
+    moves = max(int((np.abs(a[g[0]] - a[i]).max(axis=2) > 40).sum()) for g in TT_BOB for i in g[1:])
+    return (frames, 12 * FRAME_MS, 1) if moves > 8 else None
+
+
+def dc_reel(av, a):
+    """deepcut's own bob for the front (35's "daftbob": three bobs, the visor showing a heart
+    on the first's way up, an arrow on the third's), drawn at 20 frames a second. Each keyframe
+    takes its parts in a straight line to its places, and a part's picture is swapped as it ends."""
+    anim = (a.get("animations") or {}).get("bob")
+    if not anim:
+        return None
+    layers = a["states"]["front"]
+    pics = {n: Image.open(os.path.join(DC, av + "_" + n + ".png")).convert("RGBA") for n in {l["name"] for l in layers} | swaps(a)}
+    keys = []
+    for k in anim["keyframes"]:
+        to = {}
+        for names, v in k.items():
+            if names != "duration":
+                for n in names.split(","):
+                    if any(l["name"] == n for l in layers):  # the front's parts (the back's move too)
+                        to[n] = v
+        keys.append((k["duration"], to))
+    # where each part is (and which picture it shows) as the dance loops round: as its last keyframe left it
+    state = {l["name"]: {"x": 0, "y": 0, "swap": None} for l in layers}
+    for _d, to in keys:
+        for n, v in to.items():
+            state[n].update(v)
+    total = sum(d for d, _ in keys)
+    n = max(1, round(total / FRAME_MS))
+    track, t0 = [], 0
+    for d, to in keys:
+        start = {k: dict(v) for k, v in state.items()}
+        for n_, v in to.items():
+            state[n_].update(v)
+        track.append((t0, d, start, {k: dict(v) for k, v in state.items()}))
+        t0 += d
+    frames = []
+    for i in range(n):
+        t = i * total / n
+        t0, d, start, end = next(k for k in track if k[0] <= t < k[0] + k[1])
+        f = (t - t0) / d
+        parts = []
+        for l in layers:
+            nm = l["name"]
+            x = start[nm].get("x", 0) + (end[nm].get("x", 0) - start[nm].get("x", 0)) * f
+            y = start[nm].get("y", 0) + (end[nm].get("y", 0) - start[nm].get("y", 0)) * f
+            pic = pics[start[nm]["swap"] or nm]  # swapped when the keyframe that swaps it ends
+            parts.append((nm, pic, l["offset"][0] + round(x), l["offset"][1] + round(y)))
+        frames.append(parts)
+    # all the frames on one canvas, room round them for the moves
+    l = min(x for p in frames for _n, im, x, y in p)
+    t = min(y for p in frames for _n, im, x, y in p)
+    r = max(x + im.width for p in frames for _n, im, x, y in p)
+    b = max(y + im.height for p in frames for _n, im, x, y in p)
+    return [compose([(nm, im, x - l, y - t) for nm, im, x, y in p], (r - l, b - t)) for p in frames], total, max(1, round(total / (12 * FRAME_MS)))
+
+
+def reel(av, layers, size, dc):
+    """The front's dance, for the few whose art moves as they bob: its frames, each cropped to
+    what any of them shows, where they stand in the figure's box (dx, dy), the dance's length
+    in ms and in bobs. deepcut's own dance first (35's), else Turntable's (the gold avatars)."""
+    got = (av in dc and dc_reel(av, dc[av])) or tt_reel(av)
+    if not got:
+        return None
+    frames, ms, bobs = got
+    # the box in the first frame: the figure at rest, as the parts make it (near it: the gold
+    # avatars' first frames glow where their parts' pictures don't)
+    at, score = match(frames[0], compose(layers, size))
+    if at is None or score > 0.1:
+        print("reel: " + av + " not found in its first frame (" + str(round(score, 3)) + "), left still")
+        return None
+    # a body the frames don't show (Turntable's 2063 draws it behind the head's top, its feet
+    # past the frame's foot): put under them, at its place
+    body = [(r, im, x + at[0], y + at[1]) for r, im, x, y in layers if r == "body"]
+    shown = (alpha(frames[0]) & stamp((frames[0].height, frames[0].width), body[0][1], body[0][2], body[0][3])).sum()
+    want = alpha(body[0][1]).sum()
+    if want and shown < 0.5 * want:
+        l, t = min(0, at[0]), min(0, at[1])
+        r, b = max(frames[0].width, at[0] + size[0]), max(frames[0].height, at[1] + size[1])
+        under = compose(body, (r - l, b - t), (l, t))
+        frames = [Image.alpha_composite(under, compose([("f", f, 0, 0)], (r - l, b - t), (l, t))) for f in frames]
+        at = (at[0] - l, at[1] - t)
+    box = None
+    for f in frames:
+        bb = f.getbbox()
+        if bb:
+            box = bb if box is None else (min(box[0], bb[0]), min(box[1], bb[1]), max(box[2], bb[2]), max(box[3], bb[3]))
+    frames = [f.crop(box) for f in frames]
+    return frames, box[0] - at[0], box[1] - at[1], ms, bobs
+
+
 # ─── chins and faces ─────────────────────────────────────────────────────────
 
 def chin(entry, head):
@@ -474,6 +606,16 @@ def make(job):
             x += im.width + GAP
         if layers[0][0] == "head":
             entry["u"] = 1
+        if s == "f":
+            got = reel(av, layers, (w, h), dc)
+            if got:
+                frames, dx, dy, ms, bobs = got
+                fw, fh = frames[0].size
+                # [x in the sprite, w, h, dx, dy in the box, frames, from one to the next, ms, bobs]
+                entry["d"] = [x, fw, fh, dx, dy, len(frames), fw + GAP, ms, bobs]
+                for f in frames:
+                    pieces.append((f, x))
+                    x += fw + GAP
         rec[s] = entry
         review[av + s] = layers
         log.append((av + s, how))
@@ -581,7 +723,15 @@ def main():
         with open(MANIFEST) as f:
             kept = {r["id"]: r["f"] for r in json.load(f)}
     log = []
-    manifest, review = build(ids, deepcut(), kept, log)
+    if "--only" in sys.argv:
+        only = sys.argv[sys.argv.index("--only") + 1].split(",")
+        with open(MANIFEST) as f:
+            old = json.load(f)
+        made, review = build([av for av in ids if av in only], deepcut(), kept, log)
+        by = {r["id"]: r for r in made}
+        manifest = [by.get(r["id"], r) for r in old] + [r for r in made if r["id"] not in {o["id"] for o in old}]
+    else:
+        manifest, review = build(ids, deepcut(), kept, log)
     with open(MANIFEST, "w") as f:
         json.dump(manifest, f, separators=(",", ":"))
     for av in os.listdir(OUT):

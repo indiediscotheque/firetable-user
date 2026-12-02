@@ -19,6 +19,8 @@
  * chosen from their id, so it stays theirs. A guest (on the site without an
  * account, js/ttfloor.js) is one of DEFAULTS at random.
  *
+ * And the few avatars' own dances (reel).
+ *
  * Not in the page's scripts: js/lazy.js loads it just before js/ttskin.js.
  */
 firetable.ttAvatars = (function () {
@@ -123,6 +125,24 @@ firetable.ttAvatars = (function () {
   /** fn(uid) when the pick of someone not in the room arrives. */
   function onLearn(fn) { heard.push(fn); }
 
+  // ─── The dance ─────────────────────────────────────────────────────────────
+
+  /**
+   * A front's dance frames, for the few whose art moves as they bob (its `d`, from
+   * tools/tt-avatars.py): Turntable's own for the gold avatars (bolts that flicker,
+   * hair and antennae that glow, scarves that flap, light sticks that spin) and
+   * deepcut's for 35 (its visor shows a heart, then an arrow). css/ttskin.css plays
+   * them while a DJ bobs, in place of the parts after them. "" for everyone else.
+   */
+  function reel(s) {
+    var d = s && s.d;
+    if (!d) return "";
+    // [x in the sprite, w, h, dx, dy in the box, frames, from one to the next, ms, bobs]
+    return '<span class="tt-reel" style="left:' + d[3] + "px;top:" + d[4] + "px;width:" + d[1] + "px;height:" + d[2] +
+      "px;background-position:-" + d[0] + "px 0;--r0:-" + d[0] + "px;--r1:-" + (d[0] + d[5] * d[6]) + "px;--rn:" + d[5] +
+      ";--rt:" + d[7] + "ms;--rk:" + d[8] + '"></span>';
+  }
+
   api.TIERS = TIERS;
   api.DEFAULTS = DEFAULTS;
   api.hash = hash;
@@ -132,5 +152,6 @@ firetable.ttAvatars = (function () {
   api.fallback = fallback;
   api.person = person;
   api.onLearn = onLearn;
+  api.reel = reel;
   return api;
 })();

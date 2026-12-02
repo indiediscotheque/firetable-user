@@ -998,6 +998,28 @@ body.has-beat .tt-seat.tt-on .tt-head { animation-duration: var(--bop); animatio
 #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-head { animation: tt-bob 0.6s infinite; }
 body.has-beat #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-head { animation-duration: var(--bop); animation-delay: var(--beat-phase); }
 
+/* The few whose art moves as they bob (tools/tt-avatars.py `d`): Turntable's gold avatars (bolts that
+   flicker, hair and antennae that glow, scarves that flap, light sticks that spin) and 35 (its visor shows
+   a heart, then an arrow, as on deepcut). While a DJ bobs, their dance's own frames play (js/ttavatars.js
+   reel), whole figures at 20 a second, in place of the parts after them; still otherwise, and when motion
+   is turned down */
+.tt-fig > .tt-reel { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .tt-seat.tt-on:not(.tt-fired) .tt-fig > .tt-reel,
+    #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-fig > .tt-reel {
+        display: block;
+        animation: tt-reel var(--rt) steps(var(--rn), end) infinite;
+    }
+    body.has-beat .tt-seat.tt-on:not(.tt-fired) .tt-fig > .tt-reel,
+    body.has-beat #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-fig > .tt-reel {
+        animation-duration: calc(var(--bop) * var(--rk));
+        animation-delay: var(--beat-phase);
+    }
+    .tt-seat.tt-on:not(.tt-fired) .tt-reel ~ span,
+    #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-reel ~ span { visibility: hidden; }
+}
+@keyframes tt-reel { from { background-position-x: var(--r0); } to { background-position-x: var(--r1); } }
+
 @keyframes tt-rock {
     0%, 41.667%, 50%, 91.667%, 100% { transform: none; }
     8.333% { transform: translate(3px, 1px) rotate(10deg); }
