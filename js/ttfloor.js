@@ -7,8 +7,7 @@
  * (js/ttavatars.js DEFAULTS), drawn again on each visit, as nobody knows who
  * they are. A guest looking at the room is one of them: "Guest (you)", as
  * the avatar they picked on this device, else a random basic one. The radio
- * stream's listeners stand there too, the same way, as "Radio listener"
- * with headphones at their feet.
+ * stream's listeners stand there too, the same way, as "Radio listener".
  *
  * Each member has a favourite spot from their id and takes the next free one
  * when it's taken, so their place stays put between visits; the guests fill

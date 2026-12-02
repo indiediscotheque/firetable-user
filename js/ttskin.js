@@ -527,7 +527,7 @@ firetable.tt = (function () {
         // a guest is only a figure: there's no card to open for them
         el = document.createElement(guest ? "span" : "button");
         if (guest) el.setAttribute("role", "img"); else el.type = "button";
-        el.className = "tt-person tt-listener" + (radio ? " tt-radio" : ""); // a radio listener: headphones at their feet (css)
+        el.className = "tt-person tt-listener";
         el.dataset.uid = u;
         el.style.animationDelay = (-(hash(u) % 1200) / 1000) + "s";
         crowd.appendChild(el);
