@@ -16,16 +16,18 @@
  * :id: logo three times. The way out is the "Back to Live" button in the bar
  * (or the same again). The choice is remembered on this device.
  *
- * Avatars: everyone picks one the first time in (every avatar is unlocked;
- * Turntable avatar in the account menu changes it). It's kept at
- * users/<uid>/ttAvatar so the room sees it, only in this theme: Live never
- * shows one, and this theme never shows a Live avatar. Laptop stickers (the
+ * Avatars: everyone picks one the first time in (Turntable avatar in the
+ * account menu changes it). It's kept at users/<uid>/ttAvatar so the room
+ * sees it, only in this theme: Live never shows one, and this theme never
+ * shows a Live avatar. Which can be worn when, and by whom (the seasonal
+ * ones, the supermods'), and what someone without one stands as:
+ * js/ttavatars.js. Laptop stickers (the
  * account menu, or Stickers on your seat) are kept at users/<uid>/ttLaptop.
  * Art: the community archive of every Turntable.fm avatar and room asset
  * (github.com/ttdevelopers), built by tools/tt-avatars.py.
  *
  * Not in the page's scripts: js/lazy.js loads it (after js/ttlaptop.js, the
- * laptops' format) the first time someone goes in (its stand-in for firetable.tt takes the same calls and ways in until
+ * laptops' format, and js/ttavatars.js) the first time someone goes in (its stand-in for firetable.tt takes the same calls and ways in until
  * then) and calls init() once it's here.
  */
 firetable.tt = (function () {
@@ -34,8 +36,9 @@ firetable.tt = (function () {
   var W = 1468; // the stage art's width: everything on it is placed in its units
   var FLOOR = 715; // where the floor's first row stands; the rest spread down to the bottom of the room
   var SEATS = 4; // the bot's deck
-  var PAGE = 16;
-  var TIERS = [{ id: "classic", label: "Classic" }, { id: "gold", label: "Gold" }, { id: "special", label: "Specials" }];
+  var AV = firetable.ttAvatars; // who may wear which avatar, and when (js/ttavatars.js, loaded first)
+  var CAT = firetable.ttCat; // the cat, for DJs with the plays (js/ttcat.js, loaded first)
+  var picker = null; // the avatar picker (js/ttpicker.js, loaded first), made in build()
   // Laptops and their stickers: the format they're kept in (js/ttlaptop.js, loaded first)
   var LAP = firetable.ttLaptop;
   var STICKERS = LAP.STICKERS, EMOJI = LAP.EMOJI, LIDS = LAP.LIDS, MAX_STICKERS = LAP.MAX_STICKERS;
@@ -49,10 +52,10 @@ firetable.tt = (function () {
     tab: "room",       // queue | room | chat
     layout: "one",     // one sidebar (Queue · Room · Chat) or two (Queue on the left, Room · Chat on the right)
     sub: null,         // the Room tab's page: people | recent | cards (null: its front)
-    list: null, byId: {}, tiers: {}, classics: null,
+    list: null, byId: {}, tiers: {},
     ready: null,       // the avatars' list, loading
     seats: {}, crowd: {}, // the figures on the stage, by uid
-    pick: { tier: "classic", page: 0 },
+    pick: { tier: "classic", page: 0, catDrawn: false },
     timer: 0, ro: null, mo: null, chatMo: null, logoClicks: [],
     marker: null
   };
@@ -66,12 +69,8 @@ firetable.tt = (function () {
     set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
   };
 
-  /** A string's small stable number (FNV-1a), for places and laptops that don't move between visits. */
-  function hash(s) {
-    var h = 2166136261;
-    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return h >>> 0;
-  }
+  /** A string's small stable number, for places and laptops that don't move between visits. */
+  var hash = AV.hash;
 
   // ─── The avatars ──────────────────────────────────────────────────────────
 
@@ -101,7 +100,8 @@ firetable.tt = (function () {
         S.byId[a.id] = a;
         (S.tiers[a.t] = S.tiers[a.t] || []).push(a.id);
       });
-      return list;
+      // the cats' boxes come too (a few hundred bytes); without them a cat stands as its default
+      return CAT.load().then(function () { return list; }, function () { return list; });
     }).catch(function (e) {
       S.ready = null;
       throw e;
@@ -111,7 +111,6 @@ firetable.tt = (function () {
 
   function validId(id) { return typeof id === "string" && /^[0-9a-f]{1,24}$/.test(id) && !!S.byId[id]; }
 
-  /** Someone's avatar: what they picked, else one of the classics that stays theirs. */
   /**
    * In this theme the room's bot (the hostbot, jarvis) presents as a character
    * of its own: #EVE, avatar 3, the redhead girl, whatever its name or pick.
@@ -131,40 +130,31 @@ firetable.tt = (function () {
     return p ? p.name : (name || (u && u.username) || "someone");
   }
 
+  /**
+   * Someone's avatar: what they picked, here or gone from the room, while it
+   * can be worn; else their default (js/ttavatars.js). One taken out of the
+   * set (25, tools/tt-avatars.py RETIRED) is a default too.
+   */
   function avatarOf(uid, name) {
     var persona = personaOf(uid, name);
     if (persona && validId(persona.av)) return persona.av;
-    var u = ftapi.users && ftapi.users[uid];
-    if (uid && uid === ftapi.uid) {
-      var mine = myAvatar();
-      if (mine) return mine;
-    }
-    if (u && validId(u.ttAvatar)) return u.ttAvatar;
-    var classic = classics();
-    if (!classic.length) return S.list && S.list[0].id;
-    // the next one along when it lands on one taken out of the set
-    for (var k = hash(String(uid || "guest")) % classic.length; RETIRED.indexOf(classic[k]) !== -1; k = (k + 1) % classic.length) { /* next */ }
-    return classic[k];
+    var who = AV.person(uid), self = uid && uid === ftapi.uid;
+    var pick = self ? myAvatar() : who.ttAvatar;
+    if (pick === CAT.ID) return CAT.wornBy(uid, name || who.username, self ? CAT.stringify(CAT.mine()) : who.ttCat) || AV.fallback(uid);
+    return wearable(pick, who.supermod) ? pick : AV.fallback(uid);
   }
 
-  /**
-   * Avatars taken out of the set (tools/tt-avatars.py RETIRED): someone who
-   * picked one stands as their classic. They keep their place among the
-   * classics someone who hasn't picked is given, so nobody else's changes.
-   */
-  var RETIRED = ["25"];
-  function classics() {
-    var mine = S.tiers.classic || [];
-    if (!mine.length) return [];
-    if (!S.classics) S.classics = mine.concat(RETIRED).sort(function (a, b) { return a - b; });
-    return S.classics;
-  }
+  /** An avatar in the set whose tier is worn now (by a supermod or not). */
+  function wearable(id, supermod) { return validId(id) && AV.isOpen(S.byId[id].t, supermod); }
+  function amSupermod() { return !!AV.person(ftapi.uid).supermod; }
 
+  /** Your pick: one in the set, or your cat (once you've built one). */
   function myAvatar() {
     var u = ftapi.uid && ftapi.users && ftapi.users[ftapi.uid];
-    if (u && validId(u.ttAvatar)) return u.ttAvatar;
+    var ok = function (id) { return validId(id) || (id === CAT.ID && !!CAT.mine()); };
+    if (u && ok(u.ttAvatar)) return u.ttAvatar;
     var local = store.get(STORAGE.ttAvatar);
-    return validId(local) ? local : null;
+    return ok(local) ? local : null;
   }
 
   function saveAvatar(id) {
@@ -227,6 +217,7 @@ firetable.tt = (function () {
    * (tools/tt-avatars.py).
    */
   function figure(id, side) {
+    if (CAT.isCat(id)) return CAT.figure(id, side);
     var a = S.byId[id];
     var el = document.createElement("span");
     el.className = "tt-fig";
@@ -250,6 +241,7 @@ firetable.tt = (function () {
    * that reaches past the picture's edge shows nothing else.
    */
   function faceStyle(id) {
+    if (CAT.isCat(id)) return CAT.faceStyle(id);
     var a = S.byId[id];
     if (!a) return "";
     var f = a.f, box = f.face || [0, 0, Math.min(f.w, f.h)];
@@ -355,28 +347,10 @@ firetable.tt = (function () {
     lay.className = "header_icon";
     bar.insertBefore(lay, exit);
 
-    // the avatar picker
-    var dlg = document.createElement("dialog");
-    dlg.id = "tt-picker";
-    dlg.setAttribute("aria-labelledby", "tt-pickTitle");
-    dlg.innerHTML = '<div class="tt-modal tt-pickModal">' +
-      '<div class="tt-pickHead"><h2 id="tt-pickTitle">Choose your avatar</h2>' +
-        '<button type="button" class="tt-pickClose" id="tt-pickClose" aria-label="Close">' + ms("close") + "</button></div>" +
-      '<div class="tt-pickBody">' +
-        '<p class="tt-pickHello" id="tt-pickHello"></p>' +
-        '<div class="tt-pickTiers" role="tablist" aria-label="Avatars">' +
-          TIERS.map(function (t) { return '<button type="button" role="tab" class="tt-pickTier" data-tier="' + t.id + '" aria-selected="false">' + t.label + "</button>"; }).join("") +
-        "</div>" +
-        '<div class="tt-pickGrid" id="tt-pickGrid" role="listbox" aria-label="Avatars"></div>' +
-        '<div class="tt-pickNav">' +
-          '<button type="button" class="tt-pickArrow" id="tt-pickPrev" aria-label="Previous page">' + ms("chevron_left") + "</button>" +
-          '<div class="tt-pickDots" id="tt-pickDots"></div>' +
-          '<button type="button" class="tt-pickArrow" id="tt-pickNext" aria-label="Next page">' + ms("chevron_right") + "</button>" +
-        "</div>" +
-        '<div class="tt-pickFoot"><button type="button" class="tt-ghost" id="tt-pickLeave">' + ms("logout") + "Back to Live</button>" +
-          '<button type="button" class="tt-ghost" id="tt-pickRandom">' + ms("casino") + "Surprise me</button></div>" +
-      "</div></div>";
-    document.body.appendChild(dlg);
+    // the avatar picker (js/ttpicker.js)
+    picker = firetable.ttPicker.create({ S: S, $id: $id, esc: esc, ms: ms, listVersion: listVersion, myAvatar: myAvatar,
+      wearable: wearable, amSupermod: amSupermod, saveAvatar: saveAvatar, leave: leave });
+    picker.build();
 
     // the laptop sticker builder
     var lap = document.createElement("dialog");
@@ -506,7 +480,7 @@ firetable.tt = (function () {
         seat.dataset.av = avatarOf(d.id, d.name);
         seat.dataset.lap = lapKey;
         seat.className = "tt-seat";
-        var chin = (S.byId[seat.dataset.av] && S.byId[seat.dataset.av].f.chin) || 62;
+        var chin = CAT.isCat(seat.dataset.av) ? CAT.chin() : (S.byId[seat.dataset.av] && S.byId[seat.dataset.av].f.chin) || 62;
         seat.innerHTML = '<button type="button" class="tt-person tt-dj" data-uid="' + esc(d.id) + '" aria-label="' + esc(nameOf(d.id, d.name)) + ', DJ" style="--chin:' + chin + '%">' +
           '<span class="tt-figwrap"></span></button>' + laptopHtml(d.id) +
           '<span class="tt-plate"><b>' + esc(nameOf(d.id, d.name)) + '</b><span class="tt-plays"></span></span>';
@@ -948,56 +922,7 @@ firetable.tt = (function () {
     });
   }
 
-  // ─── The picker ───────────────────────────────────────────────────────────
-
-  function openPicker(required) {
-    var dlg = $id("tt-picker");
-    var mine = myAvatar();
-    var a = mine && S.byId[mine];
-    if (a) { S.pick.tier = a.t; S.pick.page = Math.floor(S.tiers[a.t].indexOf(mine) / PAGE); }
-    dlg.classList.toggle("tt-required", !!required);
-    $id("tt-pickClose").hidden = !!required;
-    renderPicker();
-    if (!dlg.open) dlg.showModal();
-    var sel = dlg.querySelector(".tt-pickCell[aria-selected=true]") || dlg.querySelector(".tt-pickCell");
-    if (sel) sel.focus();
-  }
-
-  function renderPicker() {
-    var me = ftapi.uid && ftapi.users && ftapi.users[ftapi.uid];
-    $id("tt-pickHello").innerHTML = (me && me.username ? "<b>" + esc(me.username) + "</b>, every" : "Every") + " avatar is unlocked. Pick the one you'll stand on the floor as." +
-      (ftapi.uid ? "" : " Log in and the room sees it too.");
-    var ids = S.tiers[S.pick.tier] || [];
-    var pages = Math.max(1, Math.ceil(ids.length / PAGE));
-    S.pick.page = Math.max(0, Math.min(pages - 1, S.pick.page));
-    var mine = myAvatar();
-    var start = S.pick.page * PAGE;
-    var atlas = "img/tt/pick/" + S.pick.tier + "-" + S.pick.page + ".webp" + listVersion();
-    $id("tt-pickGrid").innerHTML = ids.slice(start, start + PAGE).map(function (id, k) {
-      return '<button type="button" role="option" class="tt-pickCell" data-av="' + id + '" aria-selected="' + (id === mine) + '" aria-label="Avatar ' + (start + k + 1) + '" tabindex="' + (id === mine || (!mine && k === 0) ? 0 : -1) + '">' +
-        '<span class="tt-pickFig" style="background-image:url(' + atlas + ");background-position:" + (k * 100 / (PAGE - 1)).toFixed(4) + '% 0"></span></button>';
-    }).join("");
-    // the next page is ready before it's asked for
-    if (S.pick.page + 1 < pages) new Image().src = "img/tt/pick/" + S.pick.tier + "-" + (S.pick.page + 1) + ".webp" + listVersion();
-    document.querySelectorAll("#tt-picker .tt-pickTier").forEach(function (b) {
-      var on = b.dataset.tier === S.pick.tier;
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
-    });
-    var dots = "";
-    for (var p = 0; p < pages; p++) dots += '<button type="button" class="tt-dot' + (p === S.pick.page ? " on" : "") + '" data-page="' + p + '" aria-label="Page ' + (p + 1) + '"' + (p === S.pick.page ? ' aria-current="page"' : "") + "></button>";
-    $id("tt-pickDots").innerHTML = dots;
-    $id("tt-pickPrev").disabled = S.pick.page === 0;
-    $id("tt-pickNext").disabled = S.pick.page >= pages - 1;
-  }
-
-  function choose(id) {
-    if (!validId(id)) return;
-    saveAvatar(id);
-    var dlg = $id("tt-picker");
-    if (dlg.open) dlg.close();
-    firetable.ui.toast("You're on the floor. Hit Awesome when you like a song!", "success");
-  }
+  function openPicker(required) { picker.open(required); }
 
   // ─── The laptop sticker builder ───────────────────────────────────────────
 
@@ -1361,50 +1286,6 @@ firetable.tt = (function () {
       if (to) setTab(to); else if (S.pref && !e.defaultPrevented && !e.button && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && (nt = e.target.closest("a[data-live]"))) { S.tab = "room"; S.sub = nt.dataset.live === "history" ? "recent" : null; }
     });
 
-    var dlg = $id("tt-picker");
-    dlg.addEventListener("click", function (e) {
-      var t = e.target, b;
-      if (t === dlg) { if (!dlg.classList.contains("tt-required") || myAvatar()) dlg.close(); return; }
-      if ((b = t.closest(".tt-pickCell"))) return choose(b.dataset.av);
-      if ((b = t.closest(".tt-pickTier"))) { S.pick.tier = b.dataset.tier; S.pick.page = 0; renderPicker(); return; }
-      if ((b = t.closest(".tt-dot"))) { S.pick.page = +b.dataset.page; renderPicker(); return; }
-      if (t.closest("#tt-pickPrev")) { S.pick.page--; renderPicker(); return; }
-      if (t.closest("#tt-pickNext")) { S.pick.page++; renderPicker(); return; }
-      if (t.closest("#tt-pickClose")) return dlg.close();
-      if (t.closest("#tt-pickLeave")) { dlg.close(); return leave(); }
-      if (t.closest("#tt-pickRandom")) {
-        var all = (S.tiers.classic || []).concat(S.tiers.gold || [], S.tiers.special || []);
-        return choose(all[Math.floor(Math.random() * all.length)]);
-      }
-    });
-    // arrows walk the grid (and turn the page at its edges), Enter picks
-    dlg.addEventListener("keydown", function (e) {
-      var cell = e.target.closest && e.target.closest(".tt-pickCell");
-      if (!cell) return;
-      var cells = Array.prototype.slice.call(dlg.querySelectorAll(".tt-pickCell"));
-      var i = cells.indexOf(cell), to = null;
-      if (e.key === "ArrowRight") to = i + 1;
-      else if (e.key === "ArrowLeft") to = i - 1;
-      else if (e.key === "ArrowDown") to = i + 4;
-      else if (e.key === "ArrowUp") to = i - 4;
-      else return;
-      e.preventDefault();
-      if (to >= cells.length || to < 0) {
-        var pages = Math.ceil((S.tiers[S.pick.tier] || []).length / PAGE);
-        var np = S.pick.page + (to < 0 ? -1 : 1);
-        if (np < 0 || np >= pages) return;
-        S.pick.page = np;
-        renderPicker();
-        cells = dlg.querySelectorAll(".tt-pickCell");
-        to = to < 0 ? cells.length - 1 : 0;
-      }
-      cells.forEach(function (c, k) { c.tabIndex = k === to ? 0 : -1; });
-      cells[to].focus();
-    });
-    // the first time, there's no leaving without an avatar (or leaving the theme)
-    dlg.addEventListener("cancel", function (e) {
-      if (dlg.classList.contains("tt-required") && !myAvatar()) e.preventDefault();
-    });
   }
 
   // ─── A DJ's menu (hover the laptop, or tap the DJ), as Turntable's ─────────
@@ -1560,11 +1441,13 @@ firetable.tt = (function () {
     again = firetable.utilities.oncePerFrame(function () {
       if (!S.active) return;
       render();
-      if ($id("tt-picker") && $id("tt-picker").open) renderPicker();
+      if (picker && picker.isOpen()) picker.render();
     });
     ["tableChanged", "usersChanged", "spotlightStateChanged", "newSong", "danceStateChanged", "playLimitChanged", "loggedIn", "loggedOut", "banListChanged", "audienceChanged"].forEach(function (ev) {
       ftapi.events.on(ev, function () { setTimeout(again, 0); });
     });
+    AV.onLearn(function () { setTimeout(again, 0); }); // the pick of someone not in the room arrived
+    CAT.onChange(function () { setTimeout(again, 0); }); // the room's history arrived: who has a cat's plays
     apply();
   }
 

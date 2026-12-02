@@ -2182,3 +2182,110 @@ test("chatReply: ↩ opens the reply bar over the chat box (loaded on first use)
   assert.equal(r.escaped, true);
   assert.equal(r.closed, true);
 });
+
+test("ttAvatars: seasonal tabs only in their months, Supermod only for supermods, and a default that stays someone's own", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("tt-avatars-js", "js/ttavatars.js");
+    const A = firetable.ttAvatars;
+    const tabs = (month, sm) => A.openTiers(sm, new Date(2026, month - 1, 15)).map((t) => t.id).join(",");
+    return {
+      oct: tabs(10), nov: tabs(11), dec: tabs(12), jan: tabs(1), feb: tabs(2), mar: tabs(3), decSm: tabs(12, true),
+      unknown: A.isOpen("nope", true), seasons: [A.season("halloween"), A.season("winter"), A.season("classic")],
+      defaults: A.DEFAULTS.join(","),
+      stable: A.fallback("someone") === A.fallback("someone"), guest: A.DEFAULTS.includes(A.fallback(null)),
+      spread: new Set(Array.from({ length: 200 }, (_, i) => A.fallback("u" + i))).size
+    };
+  });
+  assert.equal(r.oct, "classic,halloween,gold,special");
+  assert.equal(r.nov, "classic,thanksgiving,gold,special");
+  assert.equal(r.dec, "classic,holiday,winter,gold,special");
+  assert.equal(r.jan, "classic,winter,gold,special");
+  assert.equal(r.feb, "classic,winter,gold,special");
+  assert.equal(r.mar, "classic,gold,special");
+  assert.equal(r.decSm, "classic,holiday,winter,gold,special,supermod");
+  assert.equal(r.unknown, false);
+  assert.deepEqual(r.seasons, ["October", "December to February", ""]);
+  assert.equal(r.defaults, "1,2,3,4,5,6,7,8,34,1002,1003,1004");
+  assert.ok(r.stable && r.guest);
+  assert.equal(r.spread, 12, "everyone without a pick is spread over all twelve defaults");
+});
+
+test("ttAvatars.person: someone in the room as they are; someone gone keeps their pick (read once, remembered)", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("tt-avatars-js", "js/ttavatars.js");
+    const A = firetable.ttAvatars;
+    const realUsers = ftapi.users, realDb = ftapi.db;
+    const reads = [];
+    const data = { "users/gone1": { username: "Gone", ttAvatar: "3000", ttCat: "4.5.6", supermod: true, selectedList: "x" } };
+    ftapi.db = () => ({ ref: (p) => ({ once: () => { reads.push(p); return Promise.resolve({ val: () => data[p] || null }); } }) });
+    const heard = [];
+    A.onLearn((uid) => heard.push(uid));
+    try {
+      ftapi.users = { here1: { username: "here1", ttAvatar: "65", supermod: false } };
+      const here = A.person("here1");
+      // they leave: what was seen stays
+      ftapi.users = {};
+      const left = A.person("here1");
+      const before = A.person("gone1");
+      await new Promise((ok) => setTimeout(ok, 50));
+      const after = A.person("gone1");
+      A.person("gone1");
+      const bad = A.person("../users");
+      // (only its own: the page's other parts read too while the database is stubbed)
+      return { here, left, before, after, reads: reads.filter((p) => /^users\/(gone1|here1|\.)|\.\./.test(p)), heard, bad };
+    } finally { ftapi.users = realUsers; ftapi.db = realDb; }
+  });
+  assert.deepEqual(r.here, { ttAvatar: "65", ttCat: null, supermod: false, username: "here1" });
+  assert.deepEqual(r.left, r.here, "someone who left keeps the pick they were seen with");
+  assert.deepEqual(r.before, {});
+  assert.deepEqual(r.after, { ttAvatar: "3000", ttCat: "4.5.6", supermod: true, username: "Gone" });
+  assert.deepEqual(r.reads, ["users/gone1"], "read once, and never for an id that isn't a database key");
+  assert.deepEqual(r.heard, ["gone1"]);
+  assert.deepEqual(r.bad, {});
+});
+
+test("ttCat: head.body.visor kept and checked, more than 1,000 plays (by id, else name), drawn from the parts it wears", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("tt-cat-js", "js/ttcat.js");
+    const C = firetable.ttCat;
+    await C.load();
+    const realDb = ftapi.db, reads = [];
+    const djs = { a: { name: "Vet", djid: "vet1", plays: 1001 }, b: { name: "Newbie", djid: "new1", plays: 40 },
+      c: { name: "OldTimer", djid: null, plays: 5000 }, d: { name: "Edge", djid: "edge1", plays: 1000 } };
+    ftapi.db = () => ({ ref: (p) => ({ once: () => { reads.push(p); return Promise.resolve({ val: () => djs }); } }) });
+    const heard = [];
+    C.onChange(() => heard.push(1));
+    try {
+      const before = C.eligible("vet1", "Vet");
+      const savedBefore = C.wornBy("new1", "Newbie", "1.2.3");
+      await new Promise((ok) => setTimeout(ok, 50));
+      const fig = C.figure("cat.4.5.6", "f"), back = C.figure("cat.4.5.6", "b");
+      const parts = (el) => [...el.querySelectorAll("span")].map((s) => s.className + ":" + (/cat\/(\w+)\/(\d+)\.webp/.exec(s.style.backgroundImage) || []).slice(1).join("/"));
+      return {
+        parse: [C.parse("32.1.17"), C.parse("33.1.1"), C.parse("1.1"), C.parse("0.1.1"), C.parse(null)],
+        ids: [C.idOf({ head: 4, body: 5, screen: 6 }), C.isCat("cat.4.5.6"), C.isCat("3000"), C.isCat("cat.40.1.1")],
+        before, savedBefore,
+        vet: C.eligible("vet1", "Vet"), newbie: C.eligible("new1", "Newbie"), byName: C.eligible("someUid", "oldtimer"),
+        edge: C.eligible("edge1", "Edge"), stranger: C.eligible("x", "Nobody"),
+        worn: [C.wornBy("vet1", "Vet", "1.2.3"), C.wornBy("new1", "Newbie", "1.2.3"), C.wornBy("vet1", "Vet", "bad")],
+        front: parts(fig), back: parts(back), size: [fig.style.getPropertyValue("--w"), fig.style.getPropertyValue("--h")],
+        visorInHead: !!fig.querySelector(".tt-head > .tt-catvisor"),
+        // (only its own: the page's other parts read too while the database is stubbed)
+        face: C.faceStyle("cat.4.5.6"), reads: reads.filter((p) => /^discover\//.test(p)), heard: heard.length
+      };
+    } finally { ftapi.db = realDb; }
+  });
+  assert.deepEqual(r.parse, [{ head: 32, body: 1, screen: 17 }, null, null, null, null]);
+  assert.deepEqual(r.ids, ["cat.4.5.6", true, false, false]);
+  assert.equal(r.before, null, "unknown while the room's history is read");
+  assert.equal(r.savedBefore, "cat.1.2.3", "a saved cat shows while the history is read");
+  assert.deepEqual([r.vet, r.newbie, r.byName, r.edge, r.stranger], [true, false, true, false, false], "more than 1,000 plays: by id, else by name");
+  assert.deepEqual(r.worn, ["cat.1.2.3", null, null]);
+  assert.deepEqual(r.front, ["tt-body:bodyfront/5", "tt-head:headfront/4", "tt-catvisor:screenfront/6"], "the room fetches only the three parts worn");
+  assert.deepEqual(r.back, ["tt-body:bodyback/5", "tt-head:headback/4"]);
+  assert.deepEqual(r.size, ["128px", "176px"]);
+  assert.ok(r.visorInHead, "the visor turns with the head");
+  assert.match(r.face, /--tt-face:url\([^)]*screenfront\/6\.webp[^)]*\), url\([^)]*headfront\/4\.webp/);
+  assert.deepEqual(r.reads, ["discover/lib/djs"], "the room's history read once");
+  assert.equal(r.heard, 1);
+});
