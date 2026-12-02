@@ -1748,6 +1748,24 @@ try {
     out.noCat = of("ttNoCat") === A.fallback("ttNoCat");
     delete ftapi.users.ttNoCat;
     await ftapi.db().ref("discover/lib/djs/smokecat").remove();
+    // guests (no account) stand on the floor as random basic avatars, figures with no card to open; a guest looking
+    // is one of them, and isn't asked to pick
+    const audWas = firetable.audience.data;
+    firetable.audience.data = () => ({ guests: 3, guestsLive: 0, guestCountries: [], guestsUnplaced: 3, stream: null });
+    ftapi.events.emit("audienceChanged", firetable.audience.data());
+    const guestFigs = () => [...document.querySelectorAll('#tt-crowd .tt-listener[data-uid^="guest:"]:not(.tt-leaving)')]; // (one going fades out first)
+    out.guests = await until(() => guestFigs().length === 3, 3000) && guestFigs().every((g) => g.tagName === "SPAN" && g.getAttribute("role") === "img" &&
+      /^Guest/.test(g.getAttribute("aria-label")) && A.DEFAULTS.includes(g.dataset.av) && g.querySelector(".tt-fig"));
+    ftapi.uid = null;
+    localStorage.removeItem("firetableTurntableAvatar");
+    ftapi.events.emit("usersChanged", ftapi.users);
+    const you = () => document.querySelector('#tt-crowd .tt-listener[data-uid="guest:you"]');
+    out.guestYou = await until(() => you() && you().classList.contains("tt-self") && you().getAttribute("aria-label") === "Guest (you)" && A.DEFAULTS.includes(you().dataset.av), 3000) &&
+      guestFigs().length === 3 && !document.getElementById("tt-picker").open;
+    out.guestInfo = guestFigs().map((g) => g.dataset.uid + "=" + g.dataset.av).join(",");
+    ftapi.uid = "smoke";
+    firetable.audience.data = audWas;
+    ftapi.events.emit("usersChanged", ftapi.users);
     await wait(300);
     out.seats = document.querySelectorAll("#tt-table .tt-seat").length;
     out.dj = !!document.querySelector("#tt-table .tt-dj .tt-fig[data-av]");
@@ -1994,6 +2012,7 @@ try {
   check(tt.tabs.oct === "classic,halloween,gold,special,cat" && tt.tabs.dec === "classic,holiday,winter,gold,special,cat" && tt.tabs.mar === "classic,gold,special,cat" && tt.tabs.grid > 0,
     "the picker shows each season's avatars only in its months, and Supermod only to supermods (" + JSON.stringify(tt.tabs) + ")");
   check(tt.gone, "someone gone from the room still stands as the avatar they picked");
+  check(tt.guests && tt.guestYou, "guests stand on the floor as random basic avatars, with no card to open; a guest looking is one of them, and isn't asked to pick (" + tt.guestInfo + ")");
   check(tt.catTab && tt.maker, "a DJ with more than 1,000 plays gets the Cat tab: deepcut's cat maker");
   check(tt.makerOk, "the cat maker's arrows change a part, round from the first to the last, with nothing fetched (" + tt.makerInfo + ")");
   check(tt.catSaved && tt.catDrawn && tt.noCat, "a saved cat is worn on the floor (its own parts, nothing more); without the plays, a default (" + JSON.stringify({ s: tt.catSaved, d: !!tt.catDrawn, n: tt.noCat }) + ")");

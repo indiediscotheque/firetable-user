@@ -38,6 +38,7 @@ firetable.tt = (function () {
   var SEATS = 4; // the bot's deck
   var AV = firetable.ttAvatars; // who may wear which avatar, and when (js/ttavatars.js, loaded first)
   var CAT = firetable.ttCat; // the cat, for DJs with the plays (js/ttcat.js, loaded first)
+  var CROWD = firetable.ttFloor; // the floor's spots, and who stands where, guests too (js/ttfloor.js, loaded first)
   var picker = null; // the avatar picker (js/ttpicker.js, loaded first), made in build()
   // Laptops and their stickers: the format they're kept in (js/ttlaptop.js, loaded first)
   var LAP = firetable.ttLaptop;
@@ -138,7 +139,7 @@ firetable.tt = (function () {
   function avatarOf(uid, name) {
     var persona = personaOf(uid, name);
     if (persona && validId(persona.av)) return persona.av;
-    var who = AV.person(uid), self = uid && uid === ftapi.uid;
+    var who = AV.person(uid), self = uid && (uid === ftapi.uid || uid === CROWD.YOU);
     var pick = self ? myAvatar() : who.ttAvatar;
     if (pick === CAT.ID) return CAT.wornBy(uid, name || who.username, self ? CAT.stringify(CAT.mine()) : who.ttCat) || AV.fallback(uid);
     return wearable(pick, who.supermod) ? pick : AV.fallback(uid);
@@ -506,41 +507,11 @@ firetable.tt = (function () {
     S.seats = keep;
   }
 
-  /**
-   * The floor: a place for everyone, kept between renders (and visits):
-   * each person has a favourite spot from their id and takes the next free
-   * one when it's taken. Rows further back stand smaller.
-   */
-  var SPOTS = (function () {
-    // rows from the back (f 0) to the front (f 1): further back stands smaller
-    // sizes as deepcut's floor: the front row at the avatar's own size, the back row three quarters
-    var out = [], rows = [[0, 0.74, 14], [0.18, 0.79, 13], [0.37, 0.84, 13], [0.57, 0.89, 12], [0.78, 0.94, 11], [1, 1.0, 10]];
-    rows.forEach(function (r, ri) {
-      var n = r[2], span = 1180 - ri * 10;
-      for (var k = 0; k < n; k++) {
-        var x = W / 2 - span / 2 + span * (k + 0.5) / n + (ri % 2 ? 22 : -22);
-        var j = hash("spot" + ri + "." + k) >>> 0;
-        out.push({ x: Math.round(x + (j % 30) - 15), f: Math.max(0, Math.min(1, r[0] + (((j >>> 5) % 9) - 4) / 200)), s: r[1] });
-      }
-    });
-    return out;
-  })();
-
   function renderCrowd() {
     var crowd = $id("tt-crowd");
-    var users = ftapi.users || {};
     var fired = firetable.fireReactors || {};
-    var uids = Object.keys(users).filter(function (u) { return !S.seats[u] && users[u] && !(ftapi.blockedUsers && ftapi.blockedUsers[u]); });
-    uids.sort();
-    var taken = {}, placed = {};
-    uids.forEach(function (u) {
-      var at = hash(u) % SPOTS.length;
-      for (var t = 0; t < SPOTS.length && taken[at]; t++) at = (at + 1) % SPOTS.length;
-      if (taken[at]) return; // a full floor
-      taken[at] = true;
-      placed[u] = at;
-    });
-    var overflow = uids.length - Object.keys(placed).length;
+    // the members by their own spots, then the guests (js/ttfloor.js)
+    var floor = CROWD.place(S.seats), placed = floor.placed, overflow = floor.overflow;
     var more = $id("tt-more");
     more.hidden = overflow <= 0;
     if (overflow > 0) more.textContent = "+" + overflow + " more on the floor";
@@ -548,12 +519,13 @@ firetable.tt = (function () {
     var existing = {};
     Array.prototype.forEach.call(crowd.children, function (el) { existing[el.dataset.uid] = el; });
     Object.keys(placed).forEach(function (u) {
-      var spot = SPOTS[placed[u]], av = avatarOf(u), el = existing[u];
+      var spot = CROWD.spots()[placed[u]], av = avatarOf(u), el = existing[u], guest = CROWD.isGuest(u), you = u === ftapi.uid || u === CROWD.YOU;
       delete existing[u];
-      var name = nameOf(u);
+      var name = nameOf(u, guest ? "Guest" : null);
       if (!el) {
-        el = document.createElement("button");
-        el.type = "button";
+        // a guest is only a figure: there's no card to open for them
+        el = document.createElement(guest ? "span" : "button");
+        if (guest) el.setAttribute("role", "img"); else el.type = "button";
         el.className = "tt-person tt-listener";
         el.dataset.uid = u;
         el.style.animationDelay = (-(hash(u) % 1200) / 1000) + "s";
@@ -565,11 +537,11 @@ firetable.tt = (function () {
         el.appendChild(figure(av, "b"));
       }
       var st = firetable.people.status(u);
-      el.setAttribute("aria-label", name + (u === ftapi.uid ? " (you)" : "") + (st.away ? ", " + st.label.toLowerCase() : ""));
+      el.setAttribute("aria-label", name + (you ? " (you)" : "") + (st.away ? ", " + st.label.toLowerCase() : ""));
       el.style.cssText = "left:" + spot.x + "px;--f:" + spot.f.toFixed(3) + ";--d:" + spot.s + ";z-index:" + Math.round(10 + spot.f * 900) + ";animation-delay:" + el.style.animationDelay;
-      el.dataset.name = name;
+      el.dataset.name = name + (you && guest ? " (you)" : "");
       el.classList.toggle("tt-fired", !!fired[u]);
-      el.classList.toggle("tt-self", u === ftapi.uid);
+      el.classList.toggle("tt-self", you);
       el.classList.toggle("tt-idle", st.away);
     });
     Object.keys(existing).forEach(function (u) {
@@ -1129,7 +1101,7 @@ firetable.tt = (function () {
         setTab(S.tab);
         render();
         faceAll();
-        if (!myAvatar()) openPicker(true);
+        if (!myAvatar() && ftapi.uid) openPicker(true); // a guest stands as a random basic avatar until they pick
       }).catch(function () {
         firetable.ui.toast("The Turntable avatars didn't load. Try again in a moment.", "error");
       });
@@ -1246,7 +1218,7 @@ firetable.tt = (function () {
         return openDjMenu(seat, !e.detail); // a keyboard press goes into the menu
       }
       var p = t.closest(".tt-person[data-uid]");
-      if (p && firetable.ui.tooltip && firetable.ui.tooltip.user) firetable.ui.tooltip.user(p, p.dataset.uid);
+      if (p && !CROWD.isGuest(p.dataset.uid) && firetable.ui.tooltip && firetable.ui.tooltip.user) firetable.ui.tooltip.user(p, p.dataset.uid);
     });
     // a name over each person on the floor, as Turntable did, and whether they're away
     room.addEventListener("pointerover", function (e) {
@@ -1468,6 +1440,6 @@ firetable.tt = (function () {
     // for the tests
     _avatarOf: avatarOf,
     _coverBox: coverBox,
-    _spots: SPOTS.length
+    _spots: CROWD.spots().length
   };
 })();
