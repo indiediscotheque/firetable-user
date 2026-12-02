@@ -7,7 +7,7 @@
  * - Shuffle, dedup, bump-to-top, move-to-bottom, delete
  * - Queue filtering (#queueFilter)
  * - Merge lists between playlists
- * - Queue from link (YouTube/SoundCloud URL drag-and-drop)
+ * - Queue from link (YouTube/SoundCloud URL drag-and-drop; a playlist's link, Spotify's too, opens Import: js/import-drop.js)
  * - SoundCloud API access via the site proxy (scSearch, resolveSCLink, scPlaylist)
  * - List CRUD (create, delete, switch)
  * - playlistChanged event handler
@@ -390,9 +390,25 @@ firetable.actions.queueYoutubeWithFallback = function (youtubeId) {
   queueFromOEmbed("no youtube api available");
 };
 
-firetable.actions.queueFromLink = function (link) {
+/**
+ * A dropped link: a song goes in; a playlist's (YouTube, SoundCloud, Spotify)
+ * opens Import at its songs (js/import-drop.js).
+ * @param {string} link
+ * @param {boolean} [song] - it's a song's: don't look for a playlist
+ */
+firetable.actions.queueFromLink = function (link, song) {
   var incomingLink = firetable.actions.normalizeQueueLink(link);
   if (!incomingLink) return;
+  // maybe a playlist's (js/import-drop.js, loaded the first time, decides)
+  if (!song && /spotify[.:]|[?&]list=|\/sets\/|on\.soundcloud\.com\//i.test(incomingLink)) {
+    var asSong = function (l) { firetable.actions.queueFromLink(l, true); };
+    ftLazy.own("import-drop-js", "js/import-drop.js").then(function () {
+      if (!firetable.importer.dropLink(incomingLink, asSong)) asSong(incomingLink);
+    }, function () {
+      firetable.ui.toast("Couldn't open Import. Drop it again.", "error");
+    });
+    return;
+  }
 
   var youtubeId = firetable.actions.extractYoutubeVideoId(incomingLink);
   if (youtubeId) {

@@ -529,7 +529,7 @@ firetable.ui.renderGrabStats = function () {
 
 /**
  * Handles URL drops onto the playlist panel and forwards supported links
- * (YouTube/SoundCloud) to queueFromLink(). Listeners are attached directly
+ * (YouTube/SoundCloud/Spotify) to queueFromLink(). Listeners are attached directly
  * to #queuebox so dragover preventDefault fires for the whole panel regardless
  * of which child element the cursor is over.
  */
@@ -563,7 +563,7 @@ firetable.ui.LinkGrabber = {
   extractFromRawText: function (raw) {
     var found = [], seen = {};
     (raw || []).forEach(function (text) {
-      var matches = String(text || "").match(/(?:https?:\/\/|www\.|(?:m\.)?youtube\.com\/|youtu\.be\/|soundcloud\.com\/)[^\s"'<>]+/gi) || [];
+      var matches = String(text || "").match(/(?:https?:\/\/|www\.|(?:m\.)?youtube\.com\/|youtu\.be\/|soundcloud\.com\/|spotify:)[^\s"'<>]+/gi) || [];
       matches.forEach(function (link) {
         link = link.replace(/[),.;\]]+$/g, "").trim();
         link = firetable.ui.LinkGrabber.normalizeCandidateUrl(link);

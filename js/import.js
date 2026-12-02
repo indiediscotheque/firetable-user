@@ -26,7 +26,8 @@
  * (discover/caps/spotify).
  *
  * Also: firetable.importer.parseLink / peek for "That's a playlist: … Import it"
- * in Find tracks and Discover search.
+ * in Find tracks and Discover search, and for a playlist's link dropped on
+ * Your playlists (js/import-drop.js, all three kinds).
  */
 
 firetable.importer = (function () {
@@ -372,7 +373,7 @@ firetable.importer = (function () {
     L.job = job;
     var items = S.list.map(function (it) { return it.d ? { a: it.a, t: it.t, d: it.d } : { a: it.a, t: it.t }; });
     // a Spotify playlist until the bot has read its songs; then the songs
-    var ask = items.length ? { items: items } : { spotify: S.meta.spotify };
+    var ask = items.length ? { items: items } : { spotify: S.meta.spotify, spotifyKind: S.meta.spotifyKind || null };
     ref.set(Object.assign(ask, { format: format, status: "new", at: firebase.database.ServerValue.TIMESTAMP })).then(function () {
       if (L.job !== job) return;
       job.fn = ref.on("value", function (snap) { if (L.job === job) answered(job, snap.val()); });
@@ -431,18 +432,18 @@ firetable.importer = (function () {
   };
 
   /** Step 2 for a Spotify playlist: the bot reads it, then finds each song. */
-  I.showSpotify = function (id) {
+  I.showSpotify = function (id, kind) { // kind: "album" for an album (a dropped link: js/import-drop.js), else a playlist
     S.token++;
     S.list = [];
     S.songs = [];
-    S.meta = { list: true, spotify: id, name: "Spotify playlist", by: "", count: null, type: MEDIA_YOUTUBE };
+    S.meta = { list: true, spotify: id, spotifyKind: kind === "album" ? "album" : null, name: kind === "album" ? "Spotify album" : "Spotify playlist", by: "", count: null, type: MEDIA_YOUTUBE };
     el("im-step1").hidden = true;
     el("im-step2").hidden = false;
     el("im-back").hidden = false;
-    el("importTitle").textContent = "Import a Spotify playlist";
+    el("importTitle").textContent = "Import a " + S.meta.name;
     el("im-name").textContent = S.meta.name;
     var link = el("im-link");
-    link.href = "https://open.spotify.com/playlist/" + encodeURIComponent(id);
+    link.href = "https://open.spotify.com/" + (S.meta.spotifyKind || "playlist") + "/" + encodeURIComponent(id);
     link.hidden = false;
     link.title = "Open on Spotify";
     link.setAttribute("aria-label", link.title);
@@ -577,7 +578,7 @@ firetable.importer = (function () {
 
   var fillDest = function () {
     var sel = el("im-destList");
-    var keep = sel.value;
+    var keep = I.destNext || sel.value; I.destNext = null; // destNext: a dropped link's list (js/import-drop.js)
     sel.innerHTML = "";
     firetable.utilities.sortedLists(firetable.allPlaylists).forEach(function (l) {
       var o = document.createElement("option");
