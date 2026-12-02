@@ -48,6 +48,7 @@ import { join } from "path";
 import { createHash } from "crypto";
 import { shareCards } from "./share-cards.mjs";
 import { songSearch } from "./song-search.mjs";
+import { writeLibCopies, monthDays } from "./lib-copies.mjs";
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => { const i = args.indexOf("--" + name); return i === -1 ? fallback : args[i + 1]; };
@@ -117,7 +118,9 @@ function saveLibCache() {
   writeFileSync(join(CACHE, "lib.json"), JSON.stringify({ at: libCache.at, pages: libCache.pages }));
   console.log(`Library pages: ${libCache.from} from the last run's copy, ${libCache.read} read from the database.`);
 }
-const read = async (path) => {
+const libPages = {}; // every library page read, for the static copies (tools/lib-copies.mjs)
+const read = async (path) => (path.startsWith("discover/lib/") ? (libPages[path] = await readLib(path)) : readLib(path));
+const readLib = async (path) => {
   if (libCache.at && cachedLib(path)) {
     if (Object.prototype.hasOwnProperty.call(libCache.pages, path)) { libCache.from++; return libCache.pages[path]; }
     const value = await readDb(path);
@@ -778,11 +781,15 @@ if (weeks.length) {
 
 // Search's songs: every song played here, split by word for Discover (tools/song-search.mjs)
 await songSearch({ meta, read, getText, site: SITE, out: OUT });
+await readAll(monthDays().map((d) => "discover/lib/onThisDay/" + d)); // for the copies (below), kept with the rest
 saveLibCache();
 
 // IndexNow (Bing, Yandex, Naver, Seznam...): the key, and what changed since the last run for the deploy to tell them
 writeFileSync(join(OUT, INDEXNOW_KEY + ".txt"), INDEXNOW_KEY + "\n");
 writeFileSync(join(OUT, ".changed"), JSON.stringify({ host: new URL(SITE).host, key: INDEXNOW_KEY, keyLocation: abs(INDEXNOW_KEY + ".txt"), urlList: changed.slice(0, 10000) }) + "\n");
 if (homeHtml) writeFileSync(HOME, homeHtml);
+// the library's pages as files, for Discover to read instead of the database (tools/lib-copies.mjs)
+const metaNow = await readDb("discover/lib/meta"); // the same build from start to end, or no copies
+console.log(`Library copies: ${writeLibCopies(OUT, [meta && meta.at, libCache.at || (meta && meta.at), metaNow && metaNow.at], libPages)} pages in ${OUT}/lib/.`);
 writeFileSync(join(OUT, ".built"), new Date().toISOString() + "\n");
 console.log(`plain pages: ${pages.length} pages in ${OUT}/ (${genreList.length} genres, ${djList.length} DJs, ${artistPages.length} artists, ${yearList.length} years, ${chartList.length} charts, ${nightList.length} theme nights${newTracks.length ? ", new releases" : ""}), ${changed.length} changed${homeHtml ? ", and the home page" : ""}`);

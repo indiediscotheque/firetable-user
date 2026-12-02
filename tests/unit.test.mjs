@@ -2378,6 +2378,8 @@ test("ttCat: head.body.visor kept and checked, more than 1,000 plays (by id, els
     try {
       const before = C.eligible("vet1", "Vet");
       const savedBefore = C.wornBy("new1", "Newbie", "1.2.3");
+      // read through js/discover-lib.js (the web host's copy, else the database): wait for it
+      for (let i = 0; i < 100 && !C.ready() && !reads.includes("discover/lib/djs"); i++) await new Promise((ok) => setTimeout(ok, 100));
       await new Promise((ok) => setTimeout(ok, 50));
       const fig = C.figure("cat.4.5.6", "f"), back = C.figure("cat.4.5.6", "b");
       const parts = (el) => [...el.querySelectorAll("span")].map((s) => s.className + ":" + (/cat\/(\w+)\/(\d+)\.webp/.exec(s.style.backgroundImage) || []).slice(1).join("/"));
@@ -2391,7 +2393,7 @@ test("ttCat: head.body.visor kept and checked, more than 1,000 plays (by id, els
         front: parts(fig), back: parts(back), size: [fig.style.getPropertyValue("--w"), fig.style.getPropertyValue("--h")],
         visorInHead: !!fig.querySelector(".tt-head > .tt-catvisor"),
         // (only its own: the page's other parts read too while the database is stubbed)
-        face: C.faceStyle("cat.4.5.6"), reads: reads.filter((p) => /^discover\//.test(p)), heard: heard.length
+        face: C.faceStyle("cat.4.5.6"), reads: reads.filter((p) => /^discover\//.test(p) && p !== "discover/lib/meta/at"), heard: heard.length
       };
     } finally { ftapi.db = realDb; }
   });

@@ -785,10 +785,10 @@ firetable.discover = (function () {
 
   var libData = {};
   var libAsked = {}; // path -> the read, done once it's in libData
-  /** discover/lib/<path>, read once: undefined while it loads, null if there's none. */
+  /** discover/lib/<path>, read once (from the web host's copy when it's current: js/discover-lib.js): undefined while it loads, null if there's none. */
   function lib(path) {
     if (!libAsked[path]) {
-      libAsked[path] = db().ref("discover/lib/" + path).once("value").then(function (s) { libLoaded(path, s.val()); }, function (err) { quiet(err); libLoaded(path, null); });
+      libAsked[path] = ftLazy.own("lib-js", "js/discover-lib.js").then(function () { return firetable.discoverLib.read(path); }).then(function (v) { libLoaded(path, v); }, function (err) { quiet(err); libLoaded(path, null); });
     }
     return libData[path];
   }
