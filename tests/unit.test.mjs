@@ -1519,6 +1519,20 @@ test("a link dropped on Your playlists: a playlist or a Spotify album opens Impo
       A.queueFromLink("https://open.spotify.com/artist/" + P);
       await settle();
       out.artist = seen.splice(0).join("|");
+      // a song dragged from Spotify: its link, its URI, and its album's, artist's and playlist's links in the
+      // same drop add the song once and open nothing
+      U.LinkGrabber.queueLinks(U.LinkGrabber.extractFromRawText([
+        "https://open.spotify.com/track/2222222222222222222222",
+        "<a href=\"https://open.spotify.com/track/2222222222222222222222\">Song</a> <a href=\"https://open.spotify.com/artist/3333333333333333333333\">Artist</a> " +
+          "<a href=\"https://open.spotify.com/album/4444444444444444444444\">Album</a>",
+        "spotify:track:2222222222222222222222", "spotify:playlist:" + P]));
+      await settle();
+      out.dragged = jobs.length + "|" + (jobs[0] && jobs[0].val.spotify + "," + jobs[0].val.spotifyKind) + "|" + box.open + "|" + seen.splice(0).join("|");
+      jobs.splice(0);
+      // a YouTube song carried twice in one drop goes in once
+      U.LinkGrabber.queueLinks(["https://www.youtube.com/watch?v=abcdefghijk", "https://youtu.be/abcdefghijk", "https://www.youtube.com/watch?v=abcdefghijk&list=PLdrop00001"]);
+      await settle();
+      out.ytOnce = seen.splice(0).join("|");
       // a Spotify song: the bot reads it and finds it, and its best match goes in
       A.queueFromLink("https://open.spotify.com/intl-fr/track/4uLU6hMCjMI75M1A2tKUQC?si=z");
       A.queueFromLink("spotify:track:4uLU6hMCjMI75M1A2tKUQC");
@@ -1564,6 +1578,8 @@ test("a link dropped on Your playlists: a playlist or a Spotify album opens Impo
   assert.equal(r.spotify, "spotify:6rqhFgbbKwnb9MLmUQDhG6|true|have|L7", "a Spotify playlist opens Import once, into the list on screen");
   assert.equal(r.album, "spotify:6rqhFgbbKwnb9MLmUQDhG6/album|true", "a Spotify album opens Import too");
   assert.equal(r.artist, "error:That's a Spotify artist or podcast. Drop a Spotify song, album or playlist.", "an artist's link says what can be dropped");
+  assert.equal(r.dragged, "1|2222222222222222222222,track|false|", "a song dragged from Spotify (with its album, artist and playlist links) asks for the song once and opens nothing");
+  assert.equal(r.ytOnce, "song:abcdefghijk", "a YouTube song carried several ways in one drop goes in once");
   assert.equal(r.asked, "1|importJobs/u1|4uLU6hMCjMI75M1A2tKUQC,track,ytm,new", "a Spotify song (dropped as its link and its URI) asks the bot once");
   assert.equal(r.song, "added:dQw4w9WgXcQ,Rick Astley - Never Gonna Give You Up,1,i.jpg|true", "its best match goes into the list, and the job is cleared");
   assert.equal(r.notFound, "error:Couldn\u2019t find \u201cNobody - Knows This\u201d to play here.|error:Spotify won't share that song|true|true".replace("Couldn\u2019t", "Couldn't"),

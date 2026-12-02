@@ -391,24 +391,41 @@ firetable.actions.queueYoutubeWithFallback = function (youtubeId) {
 };
 
 /**
- * A dropped link: a song goes in; a playlist's (YouTube, SoundCloud, Spotify)
- * opens Import at its songs (js/import-drop.js).
+ * One drop's links, taken together: a drag often carries one thing several
+ * ways (a song's address, its spotify: URI, its album's and artist's links in
+ * the HTML), so each song goes in once, and a drop with a song in it adds
+ * that song rather than opening its album or playlist. A playlist's link
+ * (YouTube, SoundCloud, Spotify) or a Spotify album's opens Import at its
+ * songs; a Spotify song is found by the room's bot (js/import-drop.js, loaded
+ * the first time such a link is dropped, decides).
+ * @param {Array<string>} links
+ */
+firetable.actions.queueFromLinks = function (links) {
+  var A = firetable.actions, seen = {};
+  links = (links || []).map(A.normalizeQueueLink).filter(function (l) {
+    var key = l && (A.extractYoutubeVideoId(l) || l);
+    if (!key || seen[key]) return false;
+    seen[key] = true;
+    return true;
+  });
+  var asSong = function (l) { A.queueFromLink(l, true); };
+  if (!links.some(function (l) { return /spotify[.:]|[?&]list=|\/sets\/|on\.soundcloud\.com\//i.test(l); })) return links.forEach(asSong);
+  ftLazy.own("import-drop-js", "js/import-drop.js").then(function () {
+    firetable.importer.dropLinks(links, asSong);
+  }, function () {
+    firetable.ui.toast("Couldn't open Import. Drop it again.", "error");
+  });
+};
+
+/**
+ * A dropped link: a song goes in (at the top); see queueFromLinks.
  * @param {string} link
  * @param {boolean} [song] - it's a song's: don't look for a playlist
  */
 firetable.actions.queueFromLink = function (link, song) {
+  if (!song) return firetable.actions.queueFromLinks([link]);
   var incomingLink = firetable.actions.normalizeQueueLink(link);
   if (!incomingLink) return;
-  // maybe a playlist's (js/import-drop.js, loaded the first time, decides)
-  if (!song && /spotify[.:]|[?&]list=|\/sets\/|on\.soundcloud\.com\//i.test(incomingLink)) {
-    var asSong = function (l) { firetable.actions.queueFromLink(l, true); };
-    ftLazy.own("import-drop-js", "js/import-drop.js").then(function () {
-      if (!firetable.importer.dropLink(incomingLink, asSong)) asSong(incomingLink);
-    }, function () {
-      firetable.ui.toast("Couldn't open Import. Drop it again.", "error");
-    });
-    return;
-  }
 
   var youtubeId = firetable.actions.extractYoutubeVideoId(incomingLink);
   if (youtubeId) {

@@ -13,23 +13,26 @@
  * drag both); Spotify is read only while the bot says it can
  * (discover/caps/spotify, which shows Import's Spotify tab).
  *
- * A drag often carries one link several ways (its address and its spotify:
- * URI), so the same link dropped twice in a moment counts once.
+ * A drop is taken whole (firetable.actions.queueFromLinks → I.dropLinks): a
+ * drag from Spotify carries a song several ways (its address, its spotify:
+ * URI) and its album's, artist's or playlist's links too, so each song counts
+ * once and a drop with a song in it adds the song, never its album or
+ * playlist. The same thing dropped again within a moment counts once too.
  */
 
 (function (I) {
   if (!I) return;
-  var last = { key: "", at: 0 };
+  var recent = {};
 
   var el = function (id) { return document.getElementById(id); };
   var say = function (msg) { firetable.ui.toast(msg, "error"); };
 
-  /** The same playlist, a moment ago (one drop, several of its links)? */
+  /** The same thing, dropped a moment ago? */
   var again = function (key) {
     var now = Date.now();
-    var same = last.key === key && now - last.at < 1500;
-    last = { key: key, at: now };
-    return same;
+    var same = recent[key] && now - recent[key] < 1500;
+    recent[key] = now;
+    return !!same;
   };
 
   /** Into the list the drop landed on: Import's "A playlist you have". */
@@ -135,23 +138,44 @@
   };
 
   /**
-   * A dropped link, if Import takes it: a playlist's or a Spotify album's
-   * opens Import at its songs; a Spotify song goes in once the bot finds it.
-   * @param {string} link
-   * @param {Function} [notPlaylist] - called with the link when a short link turns out to be a song
-   * @returns {boolean} whether it was handled here (a YouTube or SoundCloud song's link isn't)
+   * What a dropped link is: {what: "song"|"list"|"other", key, sp?, p?}.
+   * A song is a Spotify song's or one that goes straight in (YouTube, SoundCloud);
+   * a list is a playlist's or a Spotify album's; other, a Spotify artist or podcast.
    */
-  I.dropLink = function (link, notPlaylist) {
-    var text = String(link || "").trim();
+  var sortLink = function (text) {
     var sp = spotifyLink(text);
-    if (sp && /^(playlist|album|track)$/.test(sp.kind)) { spotify(sp); return true; }
-    if (sp || /^(?:https?:\/\/(?:open|play)\.spotify\.com\/|spotify:)/i.test(text)) {
-      if (!again("sp-other:" + text)) say("That's a Spotify artist or podcast. Drop a Spotify song, album or playlist.");
-      return true;
-    }
+    if (sp) return { what: sp.kind === "track" ? "song" : /^(playlist|album)$/.test(sp.kind) ? "list" : "other", key: "sp:" + sp.kind + ":" + sp.id, sp: sp };
+    if (/^(?:https?:\/\/(?:open|play)\.spotify\.com\/|spotify:)/i.test(text)) return { what: "other", key: text };
     var p = I.parseLink(text);
-    if (!p) return false;
-    playlist(p, text, notPlaylist);
-    return true;
+    if (p) return { what: "list", key: p.type + ":" + (p.id || p.url), p: p };
+    return { what: "song", key: firetable.actions.extractYoutubeVideoId(text) || text };
+  };
+
+  /**
+   * One drop's links: its songs go in, each once (a song's own link before
+   * its album's or playlist's, which are left alone then); with no song, the
+   * first playlist or album opens Import.
+   * @param {Array<string>} links
+   * @param {Function} asSong - adds a YouTube or SoundCloud song's link
+   */
+  I.dropLinks = function (links, asSong) {
+    var seen = {}, got = { song: [], list: [], other: [] };
+    (links || []).forEach(function (link) {
+      var text = String(link || "").trim();
+      var it = text && sortLink(text);
+      if (!it || seen[it.key]) return;
+      seen[it.key] = true;
+      it.text = text;
+      got[it.what].push(it);
+    });
+    if (got.song.length) {
+      got.song.forEach(function (it) { if (it.sp) spotify(it.sp); else asSong(it.text); });
+    } else if (got.list.length) {
+      var first = got.list[0];
+      if (first.sp) spotify(first.sp);
+      else playlist(first.p, first.text, asSong);
+    } else if (got.other.length && !again("sp-other:" + got.other[0].key)) {
+      say("That's a Spotify artist or podcast. Drop a Spotify song, album or playlist.");
+    }
   };
 })(firetable.importer);
