@@ -10,7 +10,9 @@
  *   a × to fold it away (chat.js). Pictures load lazily and without a
  *   Referer, so other sites don't learn where they were shown (and Imgur,
  *   which turns away hotlinks that send one, shows them).
- * - Turning the setting on or off changes the messages already in chat.
+ * - GIFs sent with the GIF button (js/gif-picker.js: KLIPY's static hosts)
+ *   show as pictures even with images off, unless "Show GIFs in chat" is off.
+ * - Turning either setting on or off changes the messages already in chat.
  *
  * Every address goes through URL(), which percent-encodes quotes and spaces,
  * and is escaped again before it goes in HTML. The styles are in looks.css
@@ -20,6 +22,7 @@ firetable.chatImages = (function () {
   var IMAGE_FILE = /\.(?:jpe?g|jfif|png|apng|gif|webp|avif|svg|bmp)$/i;
   var IMGUR_ID = /^\/([a-zA-Z0-9]{5,8})(?:\.gifv)?$/;          // "/abc1234", "/abc1234.gifv"
   var GIPHY_ID = /^\/(?:gifs|embed|media)\/(?:[\w-]*-)?([a-zA-Z0-9]{6,})(?:\/|$)/;
+  var GIF_HOST = /^static\d?\.klipy\.com$/; // where the GIF picker's GIFs are
 
   /** A URL object for an http(s) link, or null. */
   function parse(raw) {
@@ -55,9 +58,21 @@ firetable.chatImages = (function () {
     return IMAGE_FILE.test(u.pathname) ? u.href : hosted(u);
   }
 
+  /** A GIF from the GIF picker (KLIPY), which shows unless GIFs are off. */
+  function isGif(raw) {
+    var u = parse(raw);
+    return !!u && u.protocol === "https:" && GIF_HOST.test(u.hostname) && IMAGE_FILE.test(u.pathname);
+  }
+
+  /** Is this link shown as a picture, with the settings as they are? */
+  function shown(href) {
+    return !!src(href) && (firetable.showImages || (firetable.showGifs !== false && isGif(href)));
+  }
+
   /** "Image from imgur.com": the picture's name for screen readers. */
   function alt(href) {
     var u = parse(href);
+    if (isGif(href)) return "GIF";
     return "Image from " + (u ? u.hostname.replace(/^www\./, "") : "a link");
   }
 
@@ -80,16 +95,15 @@ firetable.chatImages = (function () {
 
   /**
    * Upgrade the image links in linkified chat HTML (from textToLinks()) to
-   * pictures, when the setting is on. Only anchors linkify made are matched.
+   * pictures, as the settings say. Only anchors linkify made are matched.
    * @param {string} chatTxt
    * @returns {string}
    */
   function upgrade(chatTxt) {
-    if (!firetable.showImages) return chatTxt;
+    if (!firetable.showImages && firetable.showGifs === false) return chatTxt;
     return chatTxt.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>[^<]*<\/a>/gi, function (anchor, href) {
       var decoded = firetable.utilities.decodeEntities(href);
-      var img = src(decoded);
-      return img ? html(decoded, img) : anchor;
+      return shown(decoded) ? html(decoded, src(decoded)) : anchor;
     });
   }
 
@@ -104,34 +118,45 @@ firetable.chatImages = (function () {
     return a;
   }
 
+  /** Redraw the messages already in chat as the settings now say (links become pictures, or pictures links). */
+  function redraw() {
+    // The chat may be set aside with the members' part for the sign-in screen (users.js)
+    var shell = firetable.appShell;
+    var box = document.getElementById("actualChat") || (shell && shell.querySelector("#actualChat"));
+    if (!box) return;
+    box.querySelectorAll(".chatText a[href]:not(.inlineImgLink)").forEach(function (a) {
+      var href = a.getAttribute("href");
+      if (!shown(href)) return;
+      a.insertAdjacentHTML("afterend", html(href, src(href)));
+      a.remove();
+    });
+    box.querySelectorAll("a.inlineImgLink").forEach(function (a) {
+      if (shown(a.getAttribute("href"))) return;
+      var line = a.closest(".chatText");
+      if (line) line.classList.remove("hideImg");
+      a.replaceWith(plainLink(a.getAttribute("href")));
+    });
+    firetable.utilities.scrollToBottom();
+  }
+
   /**
-   * Turn the setting on or off: remember it and redraw the messages already
-   * in chat (links become pictures, or pictures links).
+   * Turn "Show images in chat" on or off: remember it and redraw the chat.
    * @param {boolean} on
    */
   function setEnabled(on) {
     firetable.showImages = !!on;
     try { localStorage[STORAGE.showImages] = firetable.showImages; } catch (e) { /* private mode */ }
-    // The chat may be set aside with the members' part for the sign-in screen (users.js)
-    var shell = firetable.appShell;
-    var box = document.getElementById("actualChat") || (shell && shell.querySelector("#actualChat"));
-    if (!box) return;
-    if (on) {
-      box.querySelectorAll(".chatText a[href]:not(.inlineImgLink)").forEach(function (a) {
-        var href = a.getAttribute("href");
-        var img = src(href);
-        if (!img) return;
-        a.insertAdjacentHTML("afterend", html(href, img));
-        a.remove();
-      });
-    } else {
-      box.querySelectorAll("a.inlineImgLink").forEach(function (a) {
-        var line = a.closest(".chatText");
-        if (line) line.classList.remove("hideImg");
-        a.replaceWith(plainLink(a.getAttribute("href")));
-      });
-    }
-    firetable.utilities.scrollToBottom();
+    redraw();
+  }
+
+  /**
+   * Turn "Show GIFs in chat" on or off: remember it and redraw the chat.
+   * @param {boolean} on
+   */
+  function setGifs(on) {
+    firetable.showGifs = !!on;
+    try { localStorage[STORAGE.showGifs] = firetable.showGifs; } catch (e) { /* private mode */ }
+    redraw();
   }
 
   // Pictures that don't load (gone, or not a picture after all) go back to
@@ -144,5 +169,5 @@ firetable.chatImages = (function () {
     if (link) link.replaceWith(plainLink(link.getAttribute("href")));
   }, true);
 
-  return { src: src, html: html, upgrade: upgrade, setEnabled: setEnabled };
+  return { src: src, html: html, upgrade: upgrade, setEnabled: setEnabled, setGifs: setGifs, isGif: isGif };
 })();

@@ -84,6 +84,8 @@ var firetable = {
   // ── Display Preferences ──
   /** @type {boolean}  Show inline images in chat? (typo preserved: "sbhowImages" in original) */
   showImages: false,
+  /** @type {boolean}  Show GIFs sent from the GIF picker (js/gif-picker.js) as pictures? On unless turned off */
+  showGifs: true,
   /** @type {string}  Screen control mode: "sync" | "on" | "off" */
   screenControl: "sync",
   /** @type {boolean}  Are festive lights showing? (manual switch OR season) */

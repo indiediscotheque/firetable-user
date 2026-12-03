@@ -151,6 +151,7 @@ firetable.tt = (function () {
 
   stub = {
     init: function () {
+      if (ftPopout) return; // a popped-out chat has no stage to theme
       var on = null;
       try { on = localStorage.getItem(STORAGE.ttSkin); } catch (e) { /* storage blocked */ }
       if (on === "1") { real(); return; }
@@ -438,5 +439,70 @@ firetable.userTip = (function () {
     refresh: function () {},
     bind: function () {}
   };
+  return stub;
+})();
+
+/*
+ * The chat's GIF button (js/gif-picker.js and css/gif-picker.css, loaded the
+ * first time it's pressed). It shows only when config.js has a klipyKey, and
+ * it's off while the chat box is (signed out, reconnecting).
+ */
+firetable.gifPicker = (function () {
+  "use strict";
+  var btn = document.getElementById("pickGif");
+  var box = document.getElementById("newchat");
+  var stub = {
+    /** Open the picker (or close it). */
+    toggle: function (anchor) {
+      return ftLazy.own("gif-js", "js/gif-picker.js").then(function () {
+        if (firetable.gifPicker === stub) throw new Error("js/gif-picker.js didn't load");
+        firetable.gifPicker.toggle(anchor);
+      }).catch(function (err) {
+        console.error("[firetable] the GIF picker:", err);
+        firetable.ui.toast("The GIFs didn't load. Check your connection and try again.", "error");
+      });
+    }
+  };
+  if (!btn || typeof ftconfigs === "undefined" || !ftconfigs.klipyKey) return stub;
+  btn.hidden = false;
+  function sync() { btn.disabled = !box || box.disabled; }
+  sync();
+  if (box) new MutationObserver(sync).observe(box, { attributes: true, attributeFilter: ["disabled"] });
+  btn.addEventListener("click", function () { firetable.gifPicker.toggle(btn); });
+  return stub;
+})();
+
+/*
+ * The chat in its own window (js/popout.js; css/popout.css comes with it).
+ * In the room, "Pop out chat" in the header, on a computer's screen, loads it
+ * the first time it's pressed. In that window (?popout=chat: js/head.js's
+ * ftPopout) it loads with the page.
+ */
+firetable.popout = (function () {
+  "use strict";
+  var btn = document.getElementById("popoutChat");
+  var stub = {
+    open: function () {
+      return ftLazy.own("popout-js", "js/popout.js").then(function () {
+        if (firetable.popout === stub) throw new Error("js/popout.js didn't load");
+        firetable.popout.open();
+      }).catch(function (err) {
+        console.error("[firetable] pop out chat:", err);
+        firetable.ui.toast("The chat's window didn't open. Check your connection and try again.", "error");
+      });
+    }
+  };
+  if (ftPopout) {
+    ftLazy.own("popout-js", "js/popout.js").then(function () { firetable.popout.start(); }, function (err) {
+      console.error("[firetable] the chat's window:", err);
+    });
+    return stub;
+  }
+  if (!btn || !window.matchMedia) return stub;
+  var wide = matchMedia("(min-width: 1024px) and (hover: hover)");
+  function fit() { btn.hidden = !wide.matches; }
+  fit();
+  if (wide.addEventListener) wide.addEventListener("change", fit);
+  btn.addEventListener("click", function () { firetable.popout.open(); });
   return stub;
 })();
