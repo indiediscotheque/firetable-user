@@ -39,13 +39,25 @@ export const putAs = (ns) => (path, value) =>
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg", ".jpg": "image/jpeg", ".gif": "image/gif" };
 
 /**
+ * The folders .htaccess lets any origin read (Access-Control-Allow-Origin: *),
+ * read from it so the tests serve what the site does: ["/img/bouletmaton/"].
+ */
+function openToAll() {
+  const htaccess = readFileSync(join(ROOT, ".htaccess"), "utf8");
+  const re = /<If "%\{REQUEST_URI\} =~ m#\^(\/[^#]*)#">\s*Header always set Access-Control-Allow-Origin "\*"/g;
+  return [...htaccess.matchAll(re)].map((m) => m[1]);
+}
+
+/**
  * Serve the site on a free port.
  * @returns {Promise<{server: http.Server, SITE: string}>}
  */
 export async function serveSite({ csp, configJs }) {
+  const cors = openToAll();
   const server = http.createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
     const headers = { "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff" };
+    if (cors.some((dir) => path.startsWith(dir))) headers["Access-Control-Allow-Origin"] = "*";
     if (path === "/config.js") { res.writeHead(200, { ...headers, "Content-Type": "text/javascript" }); return res.end(configJs); }
     let file = normalize(join(ROOT, path));
     if (!file.startsWith(ROOT) || /[\\/](tests|node_modules|\.git)([\\/]|$)/.test(file.slice(ROOT.length))) { res.writeHead(404); return res.end(); }

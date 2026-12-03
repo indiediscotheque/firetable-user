@@ -142,14 +142,24 @@
   // ─── Drawing ─────────────────────────────────────────────────────────────
 
   var images = {}; // url -> Promise<HTMLImageElement|null>
+  /**
+   * Each drawing is read with CORS (.htaccess lets any origin read
+   * img/bouletmaton/), so the canvas stays exportable wherever this runs: in a
+   * sandboxed frame (QueUp shows the stage in one) the page's origin is
+   * "null", every drawing counts as another site's, and without CORS the
+   * canvas is tainted and can't be turned into a picture. ?cors keeps these
+   * apart from copies cached before the header was sent.
+   */
+  function corsUrl(url) { return url + (url.indexOf("?") === -1 ? "?" : "&") + "cors"; }
   function load(url) {
     if (!images[url]) {
       images[url] = new Promise(function (ok) {
         var img = new Image();
+        img.crossOrigin = "anonymous";
         img.decoding = "async";
         img.onload = function () { ok(img); };
         img.onerror = function () { delete images[url]; ok(null); };
-        img.src = url;
+        img.src = corsUrl(url);
       });
     }
     return images[url];
@@ -248,9 +258,10 @@
             faces[url] = both[1];
             ok(url);
           };
+          // a canvas that can't be exported (a tainted one) throws: no picture, try again next time
           if (c.toBlob) c.toBlob(done, "image/webp", 0.92); else done(null);
         });
-      });
+      }).catch(function (e) { delete pictures[key]; throw e; });
     }
     return pictures[key];
   }
@@ -324,7 +335,10 @@
     var key = code + "@" + px;
     watch();
     if (ready[key]) { soon(); return ready[key]; }
-    if (!asked[key]) { asked[key] = true; picture(code, px).then(function (u) { resolved[key] = u; soon(); }); }
+    if (!asked[key]) {
+      asked[key] = true;
+      picture(code, px).then(function (u) { resolved[key] = u; soon(); }, function () { delete asked[key]; });
+    }
     return STAND_IN + "#bm=" + key;
   }
 
