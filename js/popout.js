@@ -48,7 +48,7 @@ firetable.popout = (function () {
     document.documentElement.classList.toggle("chat-popped", on);
     if (on && box && !note) {
       box.insertAdjacentHTML("afterbegin", '<div id="chatPopped" role="status">' +
-        '<i class="material-symbols-outlined" aria-hidden="true">open_in_new</i>' +
+        '<i class="material-symbols-outlined" aria-hidden="true">pip</i>' +
         '<p>Chat is in its own window.</p>' +
         '<button type="button" class="butt graybutt small" id="chatPoppedBack">Bring it back</button></div>');
       note = document.getElementById("chatPopped");

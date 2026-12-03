@@ -492,13 +492,14 @@ firetable.gifPicker = (function () {
 
 /*
  * The chat in its own window (js/popout.js; css/popout.css comes with it).
- * In the room, "Pop out chat" in the header, on a computer's screen, loads it
- * the first time it's pressed. In that window (?popout=chat: js/head.js's
+ * In the room, "Pop out chat" at the top of the chat column (#ch-head), on a
+ * computer's screen, loads it the first time it's pressed. In that window (?popout=chat: js/head.js's
  * ftPopout) it loads with the page.
  */
 firetable.popout = (function () {
   "use strict";
   var btn = document.getElementById("popoutChat");
+  var head = document.getElementById("ch-head");
   var stub = {
     open: function () {
       return ftLazy.own("popout-js", "js/popout.js").then(function () {
@@ -516,9 +517,9 @@ firetable.popout = (function () {
     });
     return stub;
   }
-  if (!btn || !window.matchMedia) return stub;
+  if (!btn || !head || !window.matchMedia) return stub;
   var wide = matchMedia("(min-width: 1024px) and (hover: hover)");
-  function fit() { btn.hidden = !wide.matches; }
+  function fit() { head.hidden = !wide.matches; }
   fit();
   if (wide.addEventListener) wide.addEventListener("change", fit);
   btn.addEventListener("click", function () { firetable.popout.open(); });

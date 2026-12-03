@@ -6766,8 +6766,13 @@ console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent 
     check(/<img [^>]*alt="GIF"/.test(shown), "a GIF from KLIPY shows as a picture in chat, with Show images off");
 
     // ── Pop out chat ──
-    const pop = await gp.evaluate(() => { const b = document.getElementById("popoutChat"); return { shown: !b.hidden && b.offsetParent !== null }; });
-    check(pop.shown, "a member on a computer's screen has Pop out chat in the header (" + JSON.stringify(pop) + ")");
+    const pop = await gp.evaluate(() => {
+      const b = document.getElementById("popoutChat"), song = document.querySelector("#songlink i");
+      return { shown: b.offsetParent !== null, inChat: !!b.closest("#actualChat"), inHeader: !!b.closest("#topbar"),
+        icon: b.textContent.trim(), songIcon: song ? song.textContent.trim() : "" };
+    });
+    check(pop.shown && pop.inChat && !pop.inHeader && pop.icon && pop.icon !== pop.songIcon,
+      "a member on a computer's screen has Pop out chat at the top of the chat, its icon not Open the song's (" + JSON.stringify(pop) + ")");
     const [win] = await Promise.all([gCtx.waitForEvent("page", { timeout: 10000 }), gp.click("#popoutChat")]);
     win.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("Pop-out: " + e.message); });
     await win.waitForLoadState("domcontentloaded");
