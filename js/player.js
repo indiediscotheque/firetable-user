@@ -98,7 +98,7 @@ function keepFocusOut(id) {
 function onPlayerReady(event) {
   firetable.ytLoaded = true;
   keepFocusOut('playerArea'); // the iframe is certainly in place now
-  player.setVolume(firetable.utilities.getEffectiveVolume());
+  player.setVolume(firetable.utilities.getEffectiveVolume(!firetable.preview));
 
   // ── Resume song if one was already playing when YT loaded ──
   // (with nothing playing, the player's placeholder video doesn't start: firetable.media.hush)
@@ -591,7 +591,7 @@ firetable.media = {
     w.bind(SC.Widget.Events.READY, function () {
       // When a SC track starts playing, apply volume + seek
       w.bind(SC.Widget.Events.PLAY, function () {
-        w.setVolume(firetable.utilities.getEffectiveVolume());
+        w.setVolume(firetable.utilities.getEffectiveVolume(!firetable.preview));
         // Previews start where asked; the room's song joins the room where it is now
         if (firetable.preview) {
           if (firetable.scSeek) w.seekTo(firetable.scSeek);

@@ -498,6 +498,38 @@ test("grabKey: a database-safe key for any track", async () => {
 
 // ─── Playlists ───────────────────────────────────────────────────────────────
 
+test("shareLink: a shared playlist's link (<site>/?list=<uid>.<listId>), read back, and where its parts are (js/share-link.js)", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("share-link-js", "js/share-link.js");
+    const L = firetable.shareLink;
+    const uid = "Ab3dEfGhIjKlMnOpQrStUvWxYz12";
+    return {
+      built: [L.build(uid, "-NxYz_09", "https://example.com/"), L.build(uid, "0", "https://example.com/room?x=1#live"), L.build(uid, 0, "https://example.com"),
+        L.build("bad.uid", "x", "https://example.com/"), L.build(uid, "a/b", "https://example.com/"), L.build("", "0", "https://example.com/"), L.build(uid, "x".repeat(41), "https://example.com/")],
+      here: L.build(uid, "0") === new URL(".", document.baseURI).href + "?list=" + uid + ".0",
+      parsed: [L.parse(uid + ".-NxYz_09"), L.parse(" " + uid + ".0 "), L.parse(uid), L.parse("." + uid), L.parse(uid + "."), L.parse(uid + ".a.b"),
+        L.parse(uid + ".a/b"), L.parse(null), L.parse("x".repeat(129) + ".0")],
+      round: L.parse(new URL(L.build(uid, "-Ab_c", "https://example.com/")).searchParams.get("list")),
+      paths: [L.paths(uid, "0"), L.paths(uid, "-Nq")],
+      tracks: L.tracks({ k2: { type: 2, cid: 123, name: "Artist B - Song - Live", url: "https://soundcloud.com/x" }, k1: { type: 1, cid: "aaaaaaaaaaa", name: "No Separator", img: "i.jpg" },
+        k3: { name: "no cid" }, k0: null }, (a, b) => (a < b ? -1 : 1)),
+      none: [L.tracks(null), L.tracks("x")]
+    };
+  });
+  assert.deepEqual(r.built, ["https://example.com/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.-NxYz_09", "https://example.com/room/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.0",
+    "https://example.com/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.0", null, null, null, null]);
+  assert.equal(r.here, true, "by default, this site's own address");
+  assert.deepEqual(r.parsed, [{ uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "-NxYz_09" }, { uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "0" }, null, null, null, null, null, null, null]);
+  assert.deepEqual(r.round, { uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "-Ab_c" });
+  assert.deepEqual(r.paths, [
+    { tracks: "queues/Ab3dEfGhIjKlMnOpQrStUvWxYz12", name: null, shared: "sharedLists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/0" },
+    { tracks: "playlists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq/list", name: "playlists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq/name", shared: "sharedLists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq" }]);
+  assert.deepEqual(r.tracks, [
+    { type: 1, cid: "aaaaaaaaaaa", a: "", t: "No Separator", img: "i.jpg", url: null },
+    { type: 2, cid: 123, a: "Artist B", t: "Song - Live", img: null, url: "https://soundcloud.com/x" }]);
+  assert.deepEqual(r.none, [[], []]);
+});
+
 test("findTrack: by key, or by track when the slot changed", async () => {
   const r = await run(() => {
     const items = [{ key: "k1", track: { cid: "a" } }, { key: "k2", track: { cid: "b" } }, { key: "k3", track: { cid: 7 } }];

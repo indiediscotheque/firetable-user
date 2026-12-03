@@ -1602,6 +1602,111 @@ try {
     "keys: H fires, G grabs, M mutes and ? lists them; in the chat box H is just an h (" + JSON.stringify(hotkeys) + ")");
   await page.keyboard.press("m"); // unmute again
 
+  console.log("-- Snooze this song: Z (or its button by the volume) quiets the room's song for you until the next one, then your volume and mute come back");
+  await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+  const snoozeBefore = await page.evaluate(() => ({ script: !!document.querySelector('script[src*="js/snooze.js"]'), vol: localStorage[STORAGE.volume], mute: localStorage[STORAGE.mute] }));
+  await page.keyboard.press("z");
+  await page.waitForFunction(() => window.firetable && firetable.snooze && firetable.snooze.on(), null, { timeout: 15000 }).catch(() => {});
+  const snoozed = await page.evaluate(() => {
+    const note = document.getElementById("snoozeNote"), btn = document.getElementById("snoozeBtn");
+    const out = {
+      on: firetable.snooze.on(), room: firetable.utilities.getEffectiveVolume(true), discover: firetable.utilities.getEffectiveVolume(),
+      stored: localStorage[STORAGE.volume] + "|" + localStorage[STORAGE.mute],
+      note: note && !note.hidden ? note.querySelector(".snooze-words").textContent : "", pressed: btn.getAttribute("aria-pressed"), label: btn.getAttribute("aria-label"),
+      inBar: !!btn.closest("#dMini, #pv-full")
+    };
+    // the video too, if asked: remembered on this device
+    note.querySelector(".snooze-video").click();
+    out.hidden = document.body.classList.contains("snooze-novideo") + "|" + localStorage.getItem("firetableSnoozeVideo");
+    note.querySelector(".snooze-video").click();
+    return out;
+  });
+  // the next song (here the same one started again: a new start time) ends it
+  const calls = await page.evaluate(() => {
+    window.__vols = [];
+    const was = firetable.utilities.setPlayersVolume;
+    firetable.utilities.__wasSet = was;
+    firetable.utilities.setPlayersVolume = (v) => { window.__vols.push(v); return was(v); };
+    return true;
+  });
+  await put("/songToPlay/started", youtubeSong.started + 1);
+  await page.waitForFunction(() => !firetable.snooze.on(), null, { timeout: 10000 }).catch(() => {});
+  const woke = await page.evaluate(async () => {
+    await new Promise((r) => setTimeout(r, 100));
+    const note = document.getElementById("snoozeNote"), btn = document.getElementById("snoozeBtn");
+    return { on: firetable.snooze.on(), room: firetable.utilities.getEffectiveVolume(true), stored: localStorage[STORAGE.volume] + "|" + localStorage[STORAGE.mute],
+      note: !!note && note.hidden, pressed: btn.getAttribute("aria-pressed"), body: document.body.className.includes("snooze"),
+      toast: document.getElementById("ft-toast").textContent };
+  });
+  // Unsnooze, and the volume moved by hand, each end it too
+  const ends = await page.evaluate(async () => {
+    const out = {};
+    firetable.snooze.set(true);
+    window.__vols = [];
+    document.querySelector("#snoozeNote .snooze-off").click();
+    out.unsnooze = !firetable.snooze.on() + "|" + window.__vols.join();
+    firetable.snooze.set(true);
+    const s = document.getElementById("slider");
+    s.value = Number(localStorage[STORAGE.volume]);
+    s.dispatchEvent(new Event("input", { bubbles: true }));
+    out.slider = !firetable.snooze.on();
+    firetable.snooze.set(true);
+    firetable.actions.muteToggle(); // as M does: muted, and the snooze is over
+    document.getElementById("volstatus").click();
+    out.mute = !firetable.snooze.on() + "|" + localStorage[STORAGE.mute];
+    firetable.utilities.setPlayersVolume = firetable.utilities.__wasSet;
+    return out;
+  });
+  check(!snoozeBefore.script && snoozed.on && snoozed.room === 0 && snoozed.discover === Number(snoozeBefore.vol) && snoozed.stored === snoozeBefore.vol + "|" + snoozeBefore.mute &&
+    snoozed.note === "Snoozed until the next song" && snoozed.pressed === "true" && /Unsnooze/.test(snoozed.label) && snoozed.inBar && snoozed.hidden === "true|1",
+    "Z snoozes the room's song (its script loaded then): silent for you, previews and Discover at your volume, nothing stored changed, the stage says so, the video can go too (" + JSON.stringify({ snoozeBefore, snoozed }) + ")");
+  check(calls && !woke.on && woke.room === Number(snoozeBefore.vol) && woke.stored === snoozeBefore.vol + "|" + snoozeBefore.mute && woke.note && woke.pressed === "false" && !woke.body && /snooze is over/.test(woke.toast),
+    "the next song ends it: the room plays at the same volume and mute as before, and says so (" + JSON.stringify(woke) + ")");
+  check(ends.unsnooze === "true|" + snoozeBefore.vol && ends.slider && ends.mute === "true|false",
+    "Unsnooze brings the sound back at once; moving the volume or pressing mute ends a snooze (" + JSON.stringify(ends) + ")");
+
+  console.log("-- a shared playlist's page (js/discover-list.js): its songs, whose it is, Play all, Save a copy as a new playlist; one no longer shared says so");
+  await put("/users/shareowner", { username: "sharer" });
+  await put("/playlists/shareowner/-Lshare1", { name: "Shared Smoke", list: {
+    a: { type: 1, cid: "shr00000001", name: "Share Artist - First Shared" }, b: { type: 1, cid: "shr00000002", name: "Share Artist - Second Shared", img: "https://i.ytimg.com/vi/shr00000002/mqdefault.jpg" },
+    c: { type: 2, cid: "999001", name: "SC Artist - Third Shared", url: "https://soundcloud.com/x/third" } } });
+  await put("/sharedLists/shareowner/-Lshare1", now);
+  const shareUid = await page.evaluate(() => ftapi.uid);
+  const sharedPage = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn) => { for (let i = 0; i < 80 && !fn(); i++) await wait(100); return fn(); };
+    location.hash = "#discover/list/shareowner.-Lshare1";
+    await until(() => document.querySelectorAll("#dBrowse .hist-entry").length === 3);
+    const out = {
+      title: (document.querySelector("#dBrowse .d-headrow h2") || {}).textContent,
+      facts: [...document.querySelectorAll("#dBrowse .d-facts li")].map((e) => e.textContent).join("|"),
+      songs: [...document.querySelectorAll("#dBrowse .hist-track-title")].map((e) => e.textContent).join(),
+      buttons: [...document.querySelectorAll("#dBrowse .d-actions button span")].map((e) => e.textContent).join("|"),
+      saveOne: document.querySelectorAll("#dBrowse .hist-entry .histeal").length === 3,
+      tab: document.title
+    };
+    // as a member: Save a copy makes a new playlist (a visitor's goes to the crate, as Save all's)
+    const wasMember = document.body.classList.contains("d-member");
+    firetable.discover.testSignedIn(true);
+    document.querySelector('#dBrowse .d-saveall[data-list="shared"]').click();
+    await wait(800);
+    if (!wasMember) firetable.discover.testSignedIn(false);
+    location.hash = "#discover/list/shareowner.-Lnotshared";
+    await until(() => document.querySelector("#dBrowse .d-listgone"));
+    out.gone = (document.querySelector("#dBrowse .d-listgone") || {}).textContent || "";
+    out.back = !!document.querySelector('#dBrowse .d-listgone a[href*="discover"]');
+    location.hash = "#live";
+    await wait(300);
+    return out;
+  });
+  const copies = Object.values((await (await fetch(DB + "/playlists/" + shareUid + ".json?ns=" + NS)).json()) || {}).filter((l) => l && l.name === "Shared Smoke");
+  const copied = copies.length === 1 ? Object.values(copies[0].list || {}).map((t) => t.cid).join() : "";
+  check(sharedPage.title === "Shared Smoke" && sharedPage.facts === "A playlist by sharer|3 songs" && sharedPage.songs === "First Shared,Second Shared,Third Shared" &&
+    /^Play all\|Save a copy$/.test(sharedPage.buttons) && sharedPage.saveOne && /^Shared Smoke · /.test(sharedPage.tab),
+    "a shared playlist shows its name, whose it is, how many songs, the songs in order, Play all and Save a copy (" + JSON.stringify(sharedPage) + ")");
+  check(copied === "shr00000001,shr00000002,999001", "Save a copy makes a new playlist with its songs (" + copies.length + " copies: " + copied + ")");
+  check(/isn't shared any more/.test(sharedPage.gone) && sharedPage.back, "a list that isn't shared says so, with a way back to Discover (" + sharedPage.gone.slice(0, 80) + ")");
+
   console.log("-- the stage's states: the decks open, nothing with only the bot on, Listen live");
   const tableBefore = await (await fetch(DB + "/table.json?ns=" + NS)).json();
   const stageState = async () => page.evaluate(() => {
@@ -4117,6 +4222,7 @@ try {
     "the picture's script loads the first time one is made, not with the page, and names the file after the chart (" + (download ? download.suggestedFilename() : "no download") + ")");
   await dPage.click("#dBrowse .d-share");
   await dPage.click('#dMenu [data-share="embed"]');
+  await dPage.waitForSelector("#dEmbedBox[open] textarea", { timeout: 15000 }).catch(() => {}); // js/chart-embed.js, loaded the first time
   const embedCode = await dPage.$eval("#dEmbedBox textarea", (el) => el.value).catch(() => "");
   await dPage.evaluate(() => document.getElementById("dEmbedBox").close());
   check(/<iframe src="http:\/\/127\.0\.0\.1:\d+\/embed\/chart\/\?period=week" /.test(embedCode), "Put it on your site gives the iframe code for the latest week (" + embedCode.slice(0, 90) + ")");

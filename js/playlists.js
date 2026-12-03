@@ -173,9 +173,10 @@ firetable.actions.deleteLists = function (ids) {
     var djPicker = document.getElementById("djlistpicker");
     if (djPicker) djPicker.value = fallback;
   }
-  var listUpdates = {}, orderUpdates = {};
+  var listUpdates = {}, orderUpdates = {}, shareUpdates = {};
   ids.forEach(function (id) {
     listUpdates[id] = null;
+    shareUpdates[id] = null; // a shared one's link stops working too
     orderUpdates["order/" + id] = null;
     orderUpdates["format/" + id] = null;
     if (firetable.allPlaylists) delete firetable.allPlaylists[id];
@@ -184,6 +185,7 @@ firetable.actions.deleteLists = function (ids) {
   });
   ftapi.db().ref("playlists/" + ftapi.uid).update(listUpdates).catch(ftapi.saveFailed("that change to your playlists"));
   ftapi.db().ref("playlistPrefs/" + ftapi.uid).update(orderUpdates).catch(function () { /* rules not deployed yet */ });
+  ftapi.db().ref("sharedLists/" + ftapi.uid).update(shareUpdates).catch(function () { /* rules not deployed yet */ });
   var viewing = firetable.ui.shownList();
   firetable.ui.fillPlaylistPickers(firetable.allPlaylists);
   if (gone(viewing)) firetable.ui.pickList(fallback);

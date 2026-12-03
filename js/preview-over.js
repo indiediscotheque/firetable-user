@@ -28,7 +28,7 @@ firetable.overlayPreview = (function () {
   /** The room's volume: a fifth while a preview plays over it. (Always set:
    *  YouTube's player reports a new volume a moment late.) */
   function duck(down) {
-    var v = firetable.utilities.getEffectiveVolume();
+    var v = firetable.utilities.getEffectiveVolume(true);
     var want = down ? Math.round(v * DUCK) : v;
     if (firetable.ytLoaded) player.setVolume(want);
     if (firetable.scLoaded && firetable.scwidget) firetable.scwidget.setVolume(want);

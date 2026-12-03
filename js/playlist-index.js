@@ -2,7 +2,8 @@
  * playlist-index.js — All Playlists (#plIndexBox): every list in your
  * order, to rename, reorder (drag the handle, or Alt + arrow keys), set the
  * default (★), choose the one you DJ from (headphones), choose what it's
- * kept to, open, find by name, check for broken tracks (a row's ⋮), and
+ * kept to, open, find by name, check for broken tracks or share it (a row's
+ * ⋮; a shared list says so under its name), and
  * delete one or several at once (the second press deletes, the names listed
  * first). New lists are made at the top of the dialog.
  *
@@ -47,10 +48,13 @@ firetable.plIndex = { lists: [], selected: {} };
     list.classList.remove("is-filtered");
     list.innerHTML = '<li class="plx-empty">Loading your playlists…</li>';
     if (!dlg.open) dlg.showModal();
-    Promise.all([firetable.actions.loadPlaylistPrefs(), ftapi.db().ref("queues/" + ftapi.uid).once("value")]).then(function (res) {
+    // (which lists are shared: none said when it can't be read, the rules not yet published)
+    var shared = ftapi.db().ref("sharedLists/" + ftapi.uid).once("value").then(function (snap) { return snap.val() || {}; }, function () { return {}; });
+    Promise.all([firetable.actions.loadPlaylistPrefs(), ftapi.db().ref("queues/" + ftapi.uid).once("value"), shared]).then(function (res) {
       ftapi.lookup.allLists(function (all) {
         firetable.allPlaylists = all || {};
         firetable.plIndex.defaultTracks = res[1].val() || {};
+        firetable.plIndex.shared = res[2];
         firetable.ui.renderPlaylistIndex();
       });
     });
@@ -78,6 +82,13 @@ firetable.plIndex = { lists: [], selected: {} };
     return sel;
   };
 
+  /** A shared list's mark (js/playlist-share.js): anyone with its link can see it. */
+  var sharedMark = function () {
+    var mark = make("span", { "class": "plx-shared", title: "Shared: anyone with the link can see its tracks. ⋮ → Share… to stop." });
+    mark.innerHTML = '<i class="material-symbols-outlined" aria-hidden="true">public</i>Shared';
+    return mark;
+  };
+
   /** One list's row: handle, tick, name and its line, format, ★, headphones, open, ⋮. */
   var indexRow = function (l, s, st) {
     var row = make("li", { "class": "plx-row", role: "listitem", "data-id": l.id });
@@ -94,13 +105,14 @@ firetable.plIndex = { lists: [], selected: {} };
     name.value = l.name;
     main.appendChild(name);
     firetable.ui.playlistIndexMeta(main.appendChild(make("div", { "class": "plx-meta" })), s, st.viewing);
+    if ((firetable.plIndex.shared || {})[l.id]) main.appendChild(sharedMark());
     row.appendChild(formatPicker(l));
     row.appendChild(iconButton("plx-star", "star", { "aria-pressed": String(st.isDefault),
       "aria-label": st.isDefault ? l.name + " is your default" : "Make " + l.name + " your default", title: st.isDefault ? "Your default: it opens first" : "Make this your default" }));
     row.appendChild(iconButton("plx-dj", "headphones", { "aria-pressed": String(st.isDj), "aria-label": "DJ from " + l.name, title: st.isDj ? "You DJ from this list" : "DJ from this list" }));
     row.appendChild(iconButton("plx-open", "arrow_forward", { "aria-label": "Open " + l.name, title: "Open" }));
     row.appendChild(iconButton("plx-more", "more_vert", { "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "More for " + l.name,
-      title: "Rename, check for broken tracks, delete", "data-empty": s.n ? null : "1" }));
+      title: "Rename, check for broken tracks, share, delete", "data-empty": s.n ? null : "1" }));
     return row;
   };
 
@@ -375,6 +387,8 @@ firetable.plIndex = { lists: [], selected: {} };
       name.select();
     } else if (act === "check") {
       checkList(id);
+    } else if (act === "share") {
+      firetable.actions.shareList(id, rowOf(id).querySelector(".plx-name").value);
     } else if (act === "delete" && id !== "0") {
       // just this one: the bulk bar asks to confirm, naming it
       firetable.plIndex.selected = {};
