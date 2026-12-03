@@ -39,7 +39,7 @@ dropped" (computer asleep, tab frozen: keep the seat) by two marks:
 */
 var quietly = function() {}; // these marks need the hostbot's current database rules
 ftapi.markOnline = function() {
-  if (!ftapi.uid) return;
+  if (!ftapi.uid || ftPopout) return; // a popped-out chat leaves presence to the room's own window
   var me = ftapi.db().ref("users/" + ftapi.uid);
   ftapi.presenceDetectRef = me.child("status");
   ftapi.presenceDetectEvent = ftapi.presenceDetectRef.onDisconnect().set(false);
@@ -49,7 +49,7 @@ ftapi.markOnline = function() {
   ftapi.keepAwake.update();
 };
 ftapi.markClosed = function() {
-  if (!ftapi.uid || ftapi.banned) return;
+  if (!ftapi.uid || ftapi.banned || ftPopout) return;
   ftapi.db().ref("users/" + ftapi.uid + "/closed").set(firebase.database.ServerValue.TIMESTAMP).catch(quietly);
 };
 // The tab or browser is closing, or the page is being left (a reload clears
@@ -71,7 +71,7 @@ ftapi.keepAwake = {
   },
   update: function() {
     var self = ftapi.keepAwake;
-    self.wanted = !!ftapi.uid && (self.has(self.table) || self.has(self.waitlist));
+    self.wanted = !!ftapi.uid && !ftPopout && (self.has(self.table) || self.has(self.waitlist));
     if (!self.wanted && self.release) {
       self.release();
       self.release = null;
@@ -1051,7 +1051,7 @@ ftapi.actions = {
   AUTH ACTIONS
   */
   changeIdleStatus: function(idle, audio) {
-    if (!ftapi.uid) return;
+    if (!ftapi.uid || ftPopout) return;
     // Hide + idle-timer (or show + activity) both report the same state; every
     // write reaches everyone in the room, so skip repeats.
     var state = ftapi.uid + "|" + idle + "|" + audio;

@@ -389,6 +389,89 @@ test("chatImages.setEnabled: turns links already in chat into pictures and back"
   assert.deepEqual(r, { on: [1, 2], off: [0, "https://x.test/cat.png"] });
 });
 
+test("chat: a GIF from the GIF picker (KLIPY) shows even with images off, unless GIFs are off too", async () => {
+  const gif = "https://static.klipy.com/ii/abc/12/34/sm.gif";
+  const r = await run((g) => {
+    const was = [firetable.showImages, firetable.showGifs];
+    const html = (images, gifs, t) => {
+      firetable.showImages = images;
+      firetable.showGifs = gifs;
+      return firetable.ui.formatChatText(t);
+    };
+    const out = {
+      off: html(false, true, g), gifsOff: html(false, false, g), other: html(false, true, "https://x.test/cat.gif"),
+      lookalike: html(false, true, "https://static.klipy.com.evil.test/a.gif"), plain: html(false, true, "http://static.klipy.com/a.gif"),
+      isGif: [g, "https://static2.klipy.com/b.webp", "https://static.klipy.com/page", "https://media.giphy.com/media/x/giphy.gif"].map((u) => firetable.chatImages.isGif(u))
+    };
+    [firetable.showImages, firetable.showGifs] = was;
+    return out;
+  }, gif);
+  assert.match(r.off, /<img [^>]*src="https:\/\/static\.klipy\.com\/ii\/abc\/12\/34\/sm\.gif"/);
+  assert.match(r.off, /alt="GIF"/);
+  assert.doesNotMatch(r.gifsOff, /<img/);
+  assert.doesNotMatch(r.other, /<img/, "other pictures still wait for Show images");
+  assert.doesNotMatch(r.lookalike, /<img/);
+  assert.doesNotMatch(r.plain, /<img/, "https only");
+  assert.deepEqual(r.isGif, [true, true, false, false]);
+});
+
+test("chatImages.setGifs: GIFs already in chat become links and back, and the choice is kept", async () => {
+  const r = await run(() => {
+    const shell = firetable.appShell;
+    const box = document.getElementById("actualChat") || shell.querySelector("#actualChat");
+    const line = document.createElement("div");
+    line.className = "chatText";
+    line.innerHTML = firetable.ui.textToLinks("https://static.klipy.com/ii/a/sm.gif");
+    box.appendChild(line);
+    const was = [firetable.showImages, firetable.showGifs];
+    firetable.showImages = false;
+    firetable.chatImages.setGifs(true);
+    const on = line.querySelectorAll("img").length;
+    firetable.chatImages.setGifs(false);
+    const off = [line.querySelectorAll("img").length, localStorage[STORAGE.showGifs]];
+    firetable.chatImages.setGifs(was[1]);
+    firetable.showImages = was[0];
+    line.remove();
+    return { on, off };
+  });
+  assert.deepEqual(r, { on: 1, off: [0, "false"] });
+});
+
+test("gifPicker: KLIPY's addresses, its answer in its own order, and the country from the browser's language", async () => {
+  const r = await run(async () => {
+    const stub = firetable.gifPicker;
+    await ftLazy.own("gif-js", "js/gif-picker.js");
+    const g = firetable.gifPicker;
+    const file = (size, kind, host = "static") => ({ url: "https://" + host + ".klipy.com/ii/" + size + "." + kind, width: 200, height: 100 });
+    const answer = { result: true, data: { has_next: true, current_page: 1, data: [
+      { id: 2, slug: "b-slug", title: " Cat ", type: "gif", file: { md: { gif: file("md", "gif") }, sm: { webp: file("sm", "webp"), jpg: file("sm", "jpg") } } },
+      { id: 1, slug: "a-slug", title: "", type: "gif", file: { md: { webp: file("md", "webp", "static2") }, xs: { jpg: file("xs", "jpg") } } },
+      { id: 3, slug: "ad", type: "ad", file: { md: { gif: file("md", "gif") } } },
+      { id: 4, slug: "elsewhere", type: "gif", file: { md: { gif: { url: "https://evil.test/x.gif" } } } },
+      { id: 5, type: "gif", file: { md: { gif: file("md", "gif") } } }
+    ] } };
+    const out = {
+      trending: g.url("k/ey", { page: 1, customerId: "dev-1", locale: "gb" }),
+      search: g.url("key", { q: "  happy cat ", page: 3 }),
+      share: g.shareUrl("key", "b-slug"),
+      items: g.items(answer),
+      empty: g.items(null),
+      locales: ["en-GB", "en", "pt_br", "zh-Hant-TW", "", undefined].map(g.locale)
+    };
+    firetable.gifPicker = stub;
+    return out;
+  });
+  assert.equal(r.trending, "https://api.klipy.com/api/v1/k%2Fey/gifs/trending?page=1&per_page=24&customer_id=dev-1&locale=gb&content_filter=medium");
+  assert.equal(r.search, "https://api.klipy.com/api/v1/key/gifs/search?q=happy+cat&page=3&per_page=24&content_filter=medium");
+  assert.equal(r.share, "https://api.klipy.com/api/v1/key/gifs/share/b-slug");
+  assert.deepEqual(r.items, { hasNext: true, items: [
+    { id: "2", slug: "b-slug", title: "Cat", send: "https://static.klipy.com/ii/md.gif", thumb: "https://static.klipy.com/ii/sm.webp", still: "https://static.klipy.com/ii/sm.jpg", w: 200, h: 100 },
+    { id: "1", slug: "a-slug", title: "", send: "https://static2.klipy.com/ii/md.webp", thumb: "https://static2.klipy.com/ii/md.webp", still: "https://static.klipy.com/ii/xs.jpg", w: 1, h: 1 }
+  ] });
+  assert.deepEqual(r.empty, { items: [], hasNext: false });
+  assert.deepEqual(r.locales, ["gb", "", "br", "tw", "", ""]);
+});
+
 test("strip: drops tags and decodes entities", async () => {
   assert.equal(await run(() => firetable.ui.strip("<b>Hi</b> &amp; <i>bye</i>")), "Hi & bye");
 });

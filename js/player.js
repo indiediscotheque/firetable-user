@@ -18,7 +18,7 @@
  * Creates the YT.Player instance inside #playerArea.
  */
 function onYouTubeIframeAPIReady() {
-  if (firetable._ytPlayerCreated) return; // called by YouTube and by the check below
+  if (firetable._ytPlayerCreated || ftPopout) return; // called by YouTube and by the check below; a popped-out chat plays nothing
   firetable._ytPlayerCreated = true;
   var frame = document.getElementById('screenFrame');
   var stage = document.getElementById('djStage');
@@ -582,7 +582,7 @@ firetable.media = {
     var url = SC_API_TRACK_URL + cid;
     opts = opts || {};
     if (firetable.scwidget) return firetable.scwidget.load(url, opts);
-    if (typeof SC === "undefined" || !SC.Widget) return; // SoundCloud's script was blocked
+    if (typeof SC === "undefined" || !SC.Widget || ftPopout) return; // SoundCloud's script was blocked, or a popped-out chat
     var iframe = document.getElementById("sc-widget");
     var params = new URLSearchParams({ url: url, show_artwork: "false" });
     Object.keys(opts).forEach(function (k) { if (k !== "callback") params.set(k, String(opts[k])); });

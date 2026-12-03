@@ -6,6 +6,10 @@
  *    and theme-color metas (before this in <head>), so even the blank page
  *    before the stylesheets is the right colour. The stage, the full-screen
  *    player and the Turntable theme stay dark (css/looks.css, js/ttskin.js).
+ * 4. The chat in its own window (?popout=chat, js/popout.js): html.popout
+ *    and its stylesheet (css/popout.css), so the window paints as just the
+ *    chat. (Below 3 in the file, but it runs first: a popped-out chat has no
+ *    columns to fold.)
  * 3. The left column folded into a toolbar (js/rail.js): where it was left
  *    folded, or, with no choice kept, on a smaller computer screen with a
  *    mouse once this device has signed in, html.rail and its stylesheet
@@ -119,6 +123,22 @@ var ftLook = (function () {
   };
 })();
 
+// ── 4. The chat in its own window ──
+// Everything else reads ftPopout: no player (js/player.js), no presence or
+// idle reports of its own (js/firetable.js), no Turntable theme (js/lazy.js).
+var ftPopout = (function () {
+  "use strict";
+  if (!/[?&]popout=chat(?:&|$)/.test(location.search)) return false;
+  document.documentElement.classList.add("popout");
+  var meta = document.querySelector('meta[name="popout-css"]');
+  var css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = meta ? meta.content : "css/popout.css";
+  css.setAttribute("blocking", "render");
+  document.head.appendChild(css);
+  return true;
+})();
+
 // ── 3. The folded columns ──
 // The left one where it was left folded ("1"; "0" is left open), or with no
 // choice kept, from 1024 to 1369px wide with a mouse once this device has
@@ -135,6 +155,7 @@ var ftLook = (function () {
     known = window.localStorage.getItem("ft-has-account"); // js/users.js AUTH_KNOWN_KEY
     if (window.localStorage.getItem("firetableSide") === "1") root.classList.add("side-shut"); // STORAGE.side
   } catch (e) { /* storage blocked */ }
+  if (ftPopout) return;
   var small = known && window.matchMedia && window.matchMedia("(min-width: 1024px) and (max-width: 1369px) and (hover: hover)").matches;
   if (on !== "1" && !(on === null && small)) return;
   root.classList.add("rail");

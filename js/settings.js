@@ -63,12 +63,15 @@ firetable.ui = firetable.ui || {};
    * Called once during firetable.ui.init().
    */
   firetable.ui.initSettings = function () {
-    firetable.disableMediaPlayback = readSetting(STORAGE.disableMedia, false);
+    // (a popped-out chat never plays: the room's own window does, js/popout.js)
+    firetable.disableMediaPlayback = readSetting(STORAGE.disableMedia, false) || ftPopout;
     check("mediaDisableToggle", firetable.disableMediaPlayback);
     if (firetable.disableMediaPlayback) firetable.ui.hidePlayerControls();
 
     firetable.showImages = readSetting(STORAGE.showImages, false);
     check("showImagesToggle", firetable.showImages);
+    firetable.showGifs = readSetting(STORAGE.showGifs, true);
+    check("showGifsToggle", firetable.showGifs);
 
     firetable.showAvatars = readSetting(STORAGE.showAvatars, true);
     check("showAvatarsToggle", firetable.showAvatars);
@@ -193,6 +196,7 @@ firetable.ui = firetable.ui || {};
       if (!this.checked) firetable.actions.setTyping(false);
     });
     onChange('showImagesToggle', function () { firetable.chatImages.setEnabled(this.checked); });
+    onChange('showGifsToggle', function () { firetable.chatImages.setGifs(this.checked); });
     keepToggle('mediaDisableToggle', STORAGE.disableMedia, 'disableMediaPlayback', function () {
       if (this.checked) {
         if (firetable.scLoaded) firetable.scwidget.pause();

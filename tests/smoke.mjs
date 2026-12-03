@@ -6551,6 +6551,154 @@ console.log("-- the live stage for other sites (embed/stage/)");
   }
 }
 
+// The chat's GIF picker (js/gif-picker.js) and the chat in its own window
+// (js/popout.js): a site with a klipyKey, KLIPY answered here (page.route).
+console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent as a link alone; and pop out chat");
+{
+  const siteG = await serveSite({ csp: CSP, configJs: CONFIG.replace(/youtubeKey:/, 'klipyKey: "smoke-klipy", youtubeKey:') });
+  const gCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const asked = [], shared = [];
+  let failNext = 0;
+  const gif = (id, title) => ({ id, slug: "slug-" + id, title, type: "gif", file: {
+    md: { gif: { url: "https://static.klipy.com/ii/" + id + "/md.gif", width: 300, height: 200 } },
+    sm: { webp: { url: "https://static.klipy.com/ii/" + id + "/sm.webp", width: 150, height: 100 }, jpg: { url: "https://static.klipy.com/ii/" + id + "/sm.jpg", width: 150, height: 100 } }
+  } });
+  await gCtx.route("https://api.klipy.com/**", async (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    if (req.method() === "POST") { shared.push({ path: u.pathname, body: req.postDataJSON() }); return route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }); }
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "GET, POST" } });
+    asked.push(u.pathname + u.search);
+    if (failNext) { failNext--; return route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": "*" }, body: "busy" }); }
+    const q = u.searchParams.get("q");
+    const data = q ? [gif("c1", "Cat one"), gif("c2", "Cat two")] : [gif("t1", "Trend one"), gif("t2", "Trend two"), gif("t3", "Trend three")];
+    return route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+      body: JSON.stringify({ result: true, data: { data, current_page: 1, per_page: 24, has_next: false } }) });
+  });
+  // KLIPY's pictures: a 1×1 GIF
+  const pixel = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  await gCtx.route(/^https:\/\/static\d?\.klipy\.com\//, (route) => route.fulfill({ status: 200, contentType: "image/gif", body: pixel }));
+  const gp = await gCtx.newPage();
+  gp.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("GIFs: " + e.message); });
+  try {
+    await openPage(gp, siteG.SITE + "#live");
+    await gp.waitForFunction(() => window.firetable && firetable.started, null, { timeout: 30000 });
+    // a member, with the chat on screen (smoke has no sign-in: the panels put back by hand)
+    const off = await gp.evaluate(async () => {
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
+      ftapi.uid = "smoke";
+      const box = document.getElementById("newchat"), btn = document.getElementById("pickGif");
+      box.disabled = true;
+      await new Promise((r) => setTimeout(r, 20));
+      const out = { shown: !btn.hidden, offWithBox: btn.disabled };
+      box.disabled = false;
+      await new Promise((r) => setTimeout(r, 20));
+      out.onWithBox = !btn.disabled;
+      return out;
+    });
+    check(off.shown && off.offWithBox && off.onWithBox, "with a klipyKey, the chat box has a GIF button, off while the box is (" + JSON.stringify(off) + ")");
+    await gp.click("#pickGif");
+    await gp.waitForFunction(() => document.querySelectorAll("#gifPicker .gif-item").length === 3, null, { timeout: 10000 }).catch(() => {});
+    const opened = await gp.evaluate(() => {
+      const el = document.getElementById("gifPicker");
+      return {
+        open: el.matches(":popover-open"), focus: document.activeElement && document.activeElement.className,
+        placeholder: el.querySelector(".gif-search").placeholder, credit: el.querySelector(".gif-credit").textContent,
+        order: [...el.querySelectorAll(".gif-item")].map((b) => b.getAttribute("aria-label")).join(),
+        pics: [...el.querySelectorAll(".gif-item img")].map((i) => i.getAttribute("src")).join(),
+        expanded: document.getElementById("pickGif").getAttribute("aria-expanded"),
+        css: !!document.getElementById("gif-picker-css")
+      };
+    });
+    check(opened.open && opened.focus === "gif-search" && opened.placeholder === "Search KLIPY" && /Powered by KLIPY/.test(opened.credit) &&
+      opened.order === "Trend one,Trend two,Trend three" && /t1\/sm\.webp/.test(opened.pics) && opened.expanded === "true" && opened.css,
+      "the GIF button opens the picker on what's trending, in KLIPY's order, with its search box focused and KLIPY's credit (" + JSON.stringify(opened) + ")");
+    const first = asked[0] ? new URL("https://x" + asked[0]) : null;
+    check(!!first && /\/api\/v1\/smoke-klipy\/gifs\/trending$/.test(first.pathname) && first.searchParams.get("content_filter") === "medium" &&
+      /^[\w-]{8,}$/.test(first.searchParams.get("customer_id") || "") && first.searchParams.get("customer_id") !== "smoke",
+      "KLIPY is asked with the app's key, content_filter=medium and this device's own id, never the account's (" + asked[0] + ")");
+    // a search that fails says so, with Try again
+    failNext = 1;
+    await gp.fill("#gifPicker .gif-search", "cats");
+    await gp.waitForFunction(() => /didn't load/.test(document.querySelector("#gifPicker .gif-status").textContent), null, { timeout: 5000 }).catch(() => {});
+    const failed = await gp.evaluate(() => ({ status: document.querySelector("#gifPicker .gif-status").textContent, retry: !!document.querySelector("#gifPicker .gif-retry") }));
+    check(/The GIFs didn't load \(KLIPY answered 503\)/.test(failed.status) && failed.retry, "a search that fails says what failed, with Try again (" + JSON.stringify(failed) + ")");
+    await gp.click("#gifPicker .gif-retry");
+    await gp.waitForFunction(() => document.querySelectorAll("#gifPicker .gif-item").length === 2, null, { timeout: 5000 }).catch(() => {});
+    const searched = await gp.evaluate(() => [...document.querySelectorAll("#gifPicker .gif-item")].map((b) => b.getAttribute("aria-label")).join());
+    check(searched === "Cat one,Cat two" && asked.filter((a) => /search\?q=cats/.test(a)).length === 2, "Try again searches again, and the search's GIFs replace the trending ones (" + searched + ")");
+    // the keyboard: down into the GIFs, across, Enter sends
+    const sent = await gp.evaluate(() => { window.__sent = []; ftapi.actions.sendChat = (t) => { window.__sent.push(t); return Promise.resolve(); }; });
+    void sent;
+    await gp.focus("#gifPicker .gif-search");
+    await gp.keyboard.press("ArrowDown");
+    await gp.keyboard.press("ArrowRight");
+    const onSecond = await gp.evaluate(() => document.activeElement.getAttribute("aria-label"));
+    await gp.keyboard.press("Enter");
+    await gp.waitForFunction(() => window.__sent.length === 1, null, { timeout: 5000 }).catch(() => {});
+    for (let i = 0; i < 20 && !shared.length; i++) await sleep(100);
+    const after = await gp.evaluate(() => ({ sent: window.__sent.slice(), open: document.getElementById("gifPicker").matches(":popover-open"), focus: document.activeElement && document.activeElement.id }));
+    check(onSecond === "Cat two" && after.sent.join() === "https://static.klipy.com/ii/c2/md.gif" && !after.open && after.focus === "newchat",
+      "arrow keys move through the GIFs; Enter sends the GIF's link alone and goes back to the chat box (" + JSON.stringify({ onSecond, ...after }) + ")");
+    check(shared.length === 1 && shared[0].path === "/api/v1/smoke-klipy/gifs/share/slug-c2" && shared[0].body.q === "cats" && first && shared[0].body.customer_id === first.searchParams.get("customer_id"),
+      "KLIPY is told which GIF was sent, with the search and this device's id (" + JSON.stringify(shared) + ")");
+    // Escape closes it, and focus goes back to the button
+    await gp.click("#pickGif");
+    await gp.waitForFunction(() => document.getElementById("gifPicker").matches(":popover-open"), null, { timeout: 3000 }).catch(() => {});
+    await gp.keyboard.press("Escape");
+    const esc = await gp.evaluate(() => ({ open: document.getElementById("gifPicker").matches(":popover-open"), focus: document.activeElement && document.activeElement.id, expanded: document.getElementById("pickGif").getAttribute("aria-expanded") }));
+    check(!esc.open && esc.focus === "pickGif" && esc.expanded === "false", "Escape closes the picker and focus goes back to the GIF button (" + JSON.stringify(esc) + ")");
+    // the GIF as the chat shows it: a picture, with Show images off
+    const shown = await gp.evaluate(() => {
+      const was = firetable.showImages;
+      firetable.showImages = false;
+      const html = firetable.ui.formatChatText("https://static.klipy.com/ii/c2/md.gif");
+      firetable.showImages = was;
+      return html;
+    });
+    check(/<img [^>]*alt="GIF"/.test(shown), "a GIF from KLIPY shows as a picture in chat, with Show images off");
+
+    // ── Pop out chat ──
+    const pop = await gp.evaluate(() => { const b = document.getElementById("popoutChat"); return { shown: !b.hidden && b.offsetParent !== null }; });
+    check(pop.shown, "a member on a computer's screen has Pop out chat in the header (" + JSON.stringify(pop) + ")");
+    const [win] = await Promise.all([gCtx.waitForEvent("page", { timeout: 10000 }), gp.click("#popoutChat")]);
+    win.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("Pop-out: " + e.message); });
+    await win.waitForLoadState("domcontentloaded");
+    await win.waitForFunction(() => window.firetable && firetable.started && firetable.popout && firetable.popout.start && /^Chat · /.test(document.title), null, { timeout: 30000 }).catch(() => {});
+    const folded = await gp.evaluate(() => ({ popped: document.documentElement.classList.contains("chat-popped"), note: (document.getElementById("chatPopped") || {}).textContent || "",
+      chats: getComputedStyle(document.getElementById("chatsWrap")).display }));
+    check(/popout=chat/.test(win.url()) && folded.popped && /Chat is in its own window/.test(folded.note) && /Bring it back/.test(folded.note) && folded.chats === "none",
+      "Pop out chat opens ?popout=chat in its own window, and the room's chat folds into a note with Bring it back (" + JSON.stringify({ url: win.url(), ...folded }) + ")");
+    await sleep(1500); // time for a player to have been made, if one were
+    const inWin = await win.evaluate(() => {
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
+      const box = (id) => { const el = document.getElementById(id); if (!el) return 0; const r = el.getBoundingClientRect(); return getComputedStyle(el).display === "none" ? 0 : Math.round(r.width * r.height); };
+      return {
+        popout: document.documentElement.classList.contains("popout") && ftPopout === true, title: document.title,
+        chat: box("actualChat"), stage: box("stage"), people: box("usersbox"), tabs: box("sidepanel-tabs"), button: box("popoutChat"), inbox: box("inboxTrigger"),
+        player: !!document.querySelector("#playerArea iframe") || !!firetable._ytPlayerCreated, sc: !!document.getElementById("sc-widget").getAttribute("src"),
+        media: firetable.disableMediaPlayback, gif: !document.getElementById("pickGif").hidden
+      };
+    });
+    check(inWin.popout && inWin.title === "Chat · Indie Discotheque" && inWin.chat > 100000 && !inWin.stage && !inWin.people && !inWin.tabs && !inWin.button && inWin.inbox > 0 && inWin.gif,
+      "the chat's window shows the chat alone, filling it, with the mentions and the GIF button, titled Chat · the room (" + JSON.stringify(inWin) + ")");
+    check(!inWin.player && !inWin.sc && inWin.media === true, "the chat's window plays nothing: no YouTube or SoundCloud player (" + JSON.stringify(inWin) + ")");
+    await win.close();
+    await gp.waitForFunction(() => !document.documentElement.classList.contains("chat-popped"), null, { timeout: 5000 }).catch(() => {});
+    const back = await gp.evaluate(() => ({ popped: document.documentElement.classList.contains("chat-popped"), note: !!document.getElementById("chatPopped"), chats: getComputedStyle(document.getElementById("chatsWrap")).display }));
+    check(!back.popped && !back.note && back.chats !== "none", "closing the chat's window brings the room's chat back (" + JSON.stringify(back) + ")");
+  } catch (e) {
+    check(false, "GIFs and pop-out test threw: " + e.message);
+  } finally {
+    await gCtx.close();
+    siteG.server.close();
+  }
+  // no klipyKey: no GIF button
+  check(await page.evaluate(() => (document.getElementById("pickGif") || firetable.appShell.querySelector("#pickGif")).hidden), "without a klipyKey there's no GIF button");
+}
+
 console.log("-- fonts");
 const fontFiles = [...new Set(requested.filter((u) => /\/fonts\/[^?]+\.woff2/.test(u)).map((u) => decodeURIComponent(u.split("/fonts/")[1].split("?")[0])))];
 // characters on the page outside Inter's main part (from its unicode-range in fonts-local.css)

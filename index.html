@@ -118,6 +118,12 @@
 	<meta name="poster-css" content="css/screen-poster.css?v=01.12.08" />
 	<!-- The room's song playing on when it pauses by itself: js/player.js loads it the first time that happens -->
 	<meta name="resume-js" content="js/yt-resume.js?v=01.12.08" />
+	<!-- The chat's GIF picker: js/lazy.js loads it the first time the GIF button is pressed (only with config.js klipyKey) -->
+	<meta name="gif-js" content="js/gif-picker.js?v=01.12.08" />
+	<meta name="gif-css" content="css/gif-picker.css?v=01.12.08" />
+	<!-- The chat in its own window (?popout=chat): js/head.js adds the stylesheet there before the first paint; js/lazy.js loads the script -->
+	<meta name="popout-js" content="js/popout.js?v=01.12.08" />
+	<meta name="popout-css" content="css/popout.css?v=01.12.08" />
 </head>
 
 <body>
@@ -159,6 +165,11 @@
 				<span id="tip-socialTrigger" role="tooltip" class="ft-tip" data-placement="right" style="position-anchor: --tip-socialTrigger">Community</span>
 				<a id="roomInfo" class="header_icon" aria-label="About" target="_blank" href="about" style="anchor-name: --tip-roomInfo" aria-describedby="tip-roomInfo"><i class="material-symbols-outlined" aria-hidden="true">&#xE887;</i></a>
 				<span id="tip-roomInfo" role="tooltip" class="ft-tip" data-placement="right" style="position-anchor: --tip-roomInfo">About</span>
+				<!-- The chat in a window of its own (js/popout.js), on a computer's screen: js/lazy.js shows it -->
+				<button id="popoutChat" type="button" class="header_icon" aria-label="Pop out chat" hidden style="anchor-name: --tip-popoutChat" aria-describedby="tip-popoutChat">
+					<i class="material-symbols-outlined" aria-hidden="true">open_in_new</i>
+				</button>
+				<span id="tip-popoutChat" role="tooltip" class="ft-tip" data-placement="right" style="position-anchor: --tip-popoutChat">Pop out chat</span>
 				<button id="inboxTrigger" type="button" class="header_icon" aria-label="Mentions" aria-haspopup="dialog" aria-expanded="false" popovertarget="inboxPopover" style="anchor-name: --tip-inboxTrigger" aria-describedby="tip-inboxTrigger">
 					<i class="material-symbols-outlined" aria-hidden="true">alternate_email</i><span id="inboxBadge" hidden></span>
 				</button>
@@ -407,6 +418,11 @@
 						<i class="material-symbols-outlined" aria-hidden="true"> insert_emoticon </i>
 					</button>
 					<span id="tip-pickEmoji" role="tooltip" class="ft-tip" style="position-anchor: --tip-pickEmoji">Emoji</span>
+					<!-- GIFs from KLIPY (js/gif-picker.js): js/lazy.js shows it when config.js has a klipyKey -->
+					<button type="button" class="butt iconbutt" id="pickGif" aria-label="GIF" aria-haspopup="dialog" aria-expanded="false" hidden style="anchor-name: --tip-pickGif" aria-describedby="tip-pickGif">
+						<i class="material-symbols-outlined" aria-hidden="true"> gif </i>
+					</button>
+					<span id="tip-pickGif" role="tooltip" class="ft-tip" style="position-anchor: --tip-pickGif">GIF</span>
 					<textarea maxlength="240" autocomplete="off" name="newchat" placeholder="Chat a thing"
 						id="newchat" tabindex="0" rows="1" enterkeyhint="send" aria-label="Chat message" aria-autocomplete="list" aria-controls="ch-emojiSuggestList"></textarea>
 					<button type="submit" class="butt iconbutt" id="chatSend" aria-label="Send" style="anchor-name: --tip-chatSend" aria-describedby="tip-chatSend">
@@ -1218,6 +1234,11 @@
 							<label for="showImagesToggle">Show images in chat</label>
 						</div>
 						<p class="settingHint">Image links, and Imgur and Giphy links, show as pictures.</p>
+						<div class="settingline">
+							<input type="checkbox" id="showGifsToggle" name="showGifsToggle" checked>
+							<label for="showGifsToggle">Show GIFs in chat</label>
+						</div>
+						<p class="settingHint">GIFs sent with the chat's GIF button, even with images off.</p>
 						<div class="settingline">
 							<input type="checkbox" id="showAvatarsToggle" name="showAvatarsToggle">
 							<label for="showAvatarsToggle">Show user avatars in chat</label>

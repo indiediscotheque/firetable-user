@@ -1356,7 +1356,9 @@ a.sociallogo[href] {
 }
 
 #mainGrid.login #loggedInUser,
-#mainGrid.pre-auth #loggedInUser {
+#mainGrid.pre-auth #loggedInUser,
+#mainGrid.login #popoutChat, /* the chat is for members */
+#mainGrid.pre-auth #popoutChat {
     display: none;
 }
 
@@ -4884,8 +4886,11 @@ body.d-queue-here .cr-djtag > span {
     color: var(--color-text-muted);
 }
 
-/* Emoji: a quiet icon inside the field; tinted while its picker is open */
-#pickEmoji {
+/* GIFs (js/gif-picker.js) and Pop out chat (js/popout.js) show only where they work (js/lazy.js) */
+#pickGif[hidden], #popoutChat[hidden] { display: none; }
+
+/* Emoji and GIFs: quiet icons inside the field; tinted while a picker is open */
+#pickEmoji, #pickGif {
     color: var(--color-text-w60);
     background: transparent;
 
@@ -4896,7 +4901,7 @@ body.d-queue-here .cr-djtag > span {
 }
 
 @media (hover: hover) {
-    #pickEmoji:not(:disabled):not(.on):hover {
+    :is(#pickEmoji, #pickGif):not(:disabled):not(.on):hover {
         color: var(--color-text-light);
         background: rgba(var(--ink-rgb), 0.1);
     }

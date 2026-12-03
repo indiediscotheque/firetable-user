@@ -38,6 +38,8 @@ var ftconfigs = {
   // signInProviders: ["google"], // optional: show "Continue with Google" on the login screen.
   //   Turn it on first in the Firebase console (Authentication > Sign-in method), and make sure
   //   this site's domain is listed under Authentication > Settings > Authorized domains.
+  // klipyKey: "", // optional: the chat's GIF button (js/gif-picker.js). A free app key from partner.klipy.com;
+  //                 left out, there's no GIF button. GIFs come from api.klipy.com (already in connect-src in .htaccess).
   youtubeKey: "xxxxxxxxxxxxxxxxxxxxxx", // Your youtube api client key. Be sure to whitelist your domain for this key in the google api console.
   // SoundCloud search runs through api/soundcloud.php, which keeps the
   // client secret on the server. See api/soundcloud-config.php.example.
