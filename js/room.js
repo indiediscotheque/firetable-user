@@ -74,16 +74,29 @@ function nowPlayingText(value) {
   return firetable.utilities.htmlEscape(firetable.ui.strip(String(value)));
 }
 
-// "12 plays", or "12 plays · 31 all versions" when the bot counts remixes,
-// live versions and edits of the song together (all_versions_playcount)
+// The bot's counts for the song on the decks: this version's plays, and every
+// version's together (remixes, live versions, edits; all_versions_playcount,
+// sent only when it's more). Missing counts are 0.
+function playCounts(ad) {
+  return { plays: Number(ad && ad.playcount) || 0, all: Number(ad && ad.all_versions_playcount) || 0 };
+}
+// Anything to say: the song has been played before, in this version or another
+// (the first play of a remix still has the original's plays behind it)
+function hasPlayCount(ad) {
+  var c = playCounts(ad);
+  return c.plays > 0 || c.all > 0;
+}
+// "12 plays", "12 plays · 31 all versions", or "first play · 31 all versions"
 function playCountLabel(ad) {
-  var label = firetable.utilities.pluralize(ad.playcount, "play");
-  if (ad.all_versions_playcount > ad.playcount) label += " · " + ad.all_versions_playcount + " all versions";
+  var c = playCounts(ad);
+  var label = c.plays > 0 ? firetable.utilities.pluralize(c.plays, "play") : "first play";
+  if (c.all > c.plays) label += " · " + c.all.toLocaleString("en-US") + " all versions";
   return label;
 }
 function playedSentence(ad) {
-  var text = "This song has been played " + firetable.utilities.pluralize(ad.playcount, "time");
-  if (ad.all_versions_playcount > ad.playcount) text += " (" + ad.all_versions_playcount + " counting every version)";
+  var c = playCounts(ad);
+  var text = c.plays > 0 ? "This song has been played " + firetable.utilities.pluralize(c.plays, "time") : "First play of this version";
+  if (c.all > c.plays) text += " (" + c.all.toLocaleString("en-US") + " counting every version)";
   return nowPlayingText(text) + ".";
 }
 
@@ -299,7 +312,7 @@ firetable.ui.setupRoomEvents = function () {
     firetable.song.artist = firetable.ui.strip(data.adamData.artist);
 
     var nicename = firetable.song.djname;
-    var showPlaycount = data.adamData.playcount && data.adamData.playcount > 0;
+    var showPlaycount = hasPlayCount(data.adamData);
 
     roomText("lastPlay", data.adamData.last_play ? playLine("last", data.adamData.last_play, data.adamData.last_play_dj) : "");
     roomText("firstPlay", data.adamData.first_play ? playLine("first", data.adamData.first_play, data.adamData.first_play_dj) : "");
@@ -360,7 +373,7 @@ firetable.ui.setupRoomEvents = function () {
       if (firetable.tagUpdate.adamData.first_play) {
         roomText("firstPlay", playLine("first", firetable.tagUpdate.adamData.first_play, firetable.tagUpdate.adamData.first_play_dj));
       }
-      if (firetable.tagUpdate.adamData.playcount > 0) {
+      if (hasPlayCount(firetable.tagUpdate.adamData)) {
         showPlaycount = true;
         roomText("playCount", playCountLabel(firetable.tagUpdate.adamData));
       }

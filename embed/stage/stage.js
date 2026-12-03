@@ -335,9 +335,12 @@
     var a = tagFor(s) || {};
     var stats = [];
     if (S.bpm) stats.push(S.bpm + " BPM");
-    if (Number(a.playcount) > 0) {
-      stats.push(Number(a.playcount).toLocaleString("en-US") + (Number(a.playcount) === 1 ? " play" : " plays") +
-        (Number(a.all_versions_playcount) > Number(a.playcount) ? " · " + Number(a.all_versions_playcount).toLocaleString("en-US") + " all versions" : ""));
+    // this version's plays, and every version's (the first play of a remix
+    // still shows the song's): js/room.js playCountLabel
+    var count = Number(a.playcount) || 0, all = Number(a.all_versions_playcount) || 0;
+    if (count > 0 || all > 0) {
+      stats.push((count > 0 ? count.toLocaleString("en-US") + (count === 1 ? " play" : " plays") : "first play") +
+        (all > count ? " · " + all.toLocaleString("en-US") + " all versions" : ""));
     }
     if (S.fires) stats.push("\uD83D\uDD25 " + S.fires);
     el("st-kicker").textContent = stats.join(" · ");
