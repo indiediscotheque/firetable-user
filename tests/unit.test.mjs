@@ -1210,6 +1210,52 @@ test("the media state: YouTube stopped on the song, held back by the browser, or
   assert.deepEqual(r, ["none", "none", "yt-stalled", "yt-stalled,media-blocked", "yt-stalled,preview-stalled", "yt-stalled,preview-stalled", "none", "yt-stalled", "yt-stalled"]);
 });
 
+// A listener left the room playing and walked away: a few minutes in, YouTube (or a headset,
+// or a media key) paused the room's song by itself and the stage offered Listen live. Live has
+// no pause, so it plays on; a pause that keeps coming back stands.
+test("the room's song pausing by itself part way through plays on, unless it keeps pausing", async () => {
+  const r = await run(async () => {
+    const m = firetable.media;
+    const was = { player: window.player, yt: firetable.ytLoaded, song: firetable.song, preview: firetable.preview, off: firetable.disableMediaPlayback,
+      state: m.ytState, played: m.roomPlayed, cls: document.body.className };
+    let plays = 0;
+    window.player = { playVideo() { plays++; }, getVideoData: () => ({ video_id: "abc" }), getCurrentTime: () => 60, seekTo() {} };
+    firetable.ytLoaded = true;
+    firetable.disableMediaPlayback = false;
+    firetable.preview = false;
+    const song = { type: MEDIA_YOUTUBE, cid: "abc", started: ftapi.now() - 60000, duration: 300 };
+    // a pause, then however many times it was started again (js/yt-resume.js loads on the first)
+    const pause = async () => { const p = plays; m.onYouTubeState(2); await new Promise((ok) => setTimeout(ok, 0)); await m._resumeJs; await new Promise((ok) => setTimeout(ok, 0)); return plays - p; };
+    m._resumeJs = ftLazy.own("resume-js", "js/yt-resume.js");
+    firetable.song = song;
+    m.songChanged();
+    const beforePlaying = await pause(); // held back before it ever played: the browser's, Listen live
+    m.onYouTubeState(1);
+    const mid = await pause();
+    firetable.preview = "discover"; // Stop, or a Discover pick: its own pause
+    const discover = await pause();
+    firetable.preview = false;
+    const again = [await pause(), await pause(), await pause()];
+    m._resumes = [];
+    m.onYouTubeState(1);
+    m.ytState = 1; // playing again by the time it would start it: nothing to do
+    const late = m.selfResume();
+    firetable.song = { ...song, started: ftapi.now() - 298000 }; // its last seconds
+    m.songChanged(); m.onYouTubeState(1);
+    const ending = await pause();
+    window.player.getVideoData = () => ({ video_id: "other" });
+    firetable.song = song;
+    const otherVideo = await pause();
+    clearTimeout(m._stallTimer); clearTimeout(m._revealTimer);
+    window.player = was.player;
+    Object.assign(firetable, { ytLoaded: was.yt, song: was.song, preview: was.preview, disableMediaPlayback: was.off });
+    Object.assign(m, { ytState: was.state, roomPlayed: was.played, _resumes: [] });
+    document.body.className = was.cls;
+    return { beforePlaying, mid, discover, again, late, ending, otherVideo };
+  });
+  assert.deepEqual(r, { beforePlaying: 0, mid: 1, discover: 0, again: [1, 1, 0], late: false, ending: 0, otherVideo: 0 });
+});
+
 test("between songs, with the screen down: the video running out as its song ends isn't a stall, and the screen cuts to the next song's picture", async () => {
   // YouTube's thumbnail (no bigger one for this video) and SoundCloud's biggest cover, answered here
   const png = readFileSync(new URL("../favicon.png", import.meta.url));
