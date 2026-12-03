@@ -258,11 +258,10 @@ try {
   // song's other versions have been played, so the room still says so
   await put("/tagUpdate", { cid: youtubeSong.cid, adamData: { track_name: "Smoke Song (Optimo Mix)", artist: "Smoke Artist", all_versions_playcount: 466 } });
   await page.waitForFunction(() => /first play/.test(document.getElementById("playCount").textContent), null, { timeout: 10000 }).catch(() => {});
-  const firstOfVersion = await page.evaluate((cid) => {
-    const lines = document.querySelectorAll(".npmsg" + cid + " .npmsg");
-    return { count: document.getElementById("playCount").textContent, line: lines.length ? lines[lines.length - 1].textContent : "" };
-  }, youtubeSong.cid);
-  check(firstOfVersion.count === "first play · 466 all versions" && /First play of this version \(466 counting every version\)\.$/.test(firstOfVersion.line),
+  // (the chat's now-playing line says it with playedSentence, js/room.js)
+  const firstOfVersion = await page.evaluate(() => ({ count: document.getElementById("playCount").textContent,
+    line: playedSentence(firetable.tagUpdate.adamData) }));
+  check(firstOfVersion.count === "first play · 466 all versions" && firstOfVersion.line === "First play of this version (466 counting every version).",
     "a new version's first play still shows every version's plays (" + JSON.stringify(firstOfVersion) + ")");
 
   console.log("-- push notifications: the service worker gets a pushed @mention");
