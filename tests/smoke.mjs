@@ -254,6 +254,16 @@ try {
   await put("/songBpm", null);
   await page.waitForFunction(() => document.getElementById("npBpm").hidden, null, { timeout: 10000 }).catch(() => {});
   check(await page.$eval("#playStats", (el) => el.innerText.trim()) === "67 plays", "no tempo: just \"67 plays\"");
+  // the first play of a new version (a remix): no plays of its own, but the
+  // song's other versions have been played, so the room still says so
+  await put("/tagUpdate", { cid: youtubeSong.cid, adamData: { track_name: "Smoke Song (Optimo Mix)", artist: "Smoke Artist", all_versions_playcount: 466 } });
+  await page.waitForFunction(() => /first play/.test(document.getElementById("playCount").textContent), null, { timeout: 10000 }).catch(() => {});
+  const firstOfVersion = await page.evaluate((cid) => {
+    const lines = document.querySelectorAll(".npmsg" + cid + " .npmsg");
+    return { count: document.getElementById("playCount").textContent, line: lines.length ? lines[lines.length - 1].textContent : "" };
+  }, youtubeSong.cid);
+  check(firstOfVersion.count === "first play · 466 all versions" && /First play of this version \(466 counting every version\)\.$/.test(firstOfVersion.line),
+    "a new version's first play still shows every version's plays (" + JSON.stringify(firstOfVersion) + ")");
 
   console.log("-- push notifications: the service worker gets a pushed @mention");
   const swReady = await page.evaluate(() => Promise.race([
