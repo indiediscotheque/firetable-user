@@ -1385,7 +1385,7 @@ test("the room's song pausing by itself part way through plays on, unless it kee
     window.player.getVideoData = () => ({ video_id: "other" });
     firetable.song = song;
     const otherVideo = await pause();
-    clearTimeout(m._stallTimer); clearTimeout(m._revealTimer);
+    clearTimeout(m._stallTimer);
     window.player = was.player;
     Object.assign(firetable, { ytLoaded: was.yt, song: was.song, preview: was.preview, disableMediaPlayback: was.off });
     Object.assign(m, { ytState: was.state, roomPlayed: was.played, _resumes: [] });
@@ -1395,13 +1395,11 @@ test("the room's song pausing by itself part way through plays on, unless it kee
   assert.deepEqual(r, { beforePlaying: 0, mid: 1, discover: 0, again: [1, 1, 0], late: false, ending: 0, otherVideo: 0 });
 });
 
-test("between songs, with the screen down: the video running out as its song ends isn't a stall, and the screen cuts to the next song's picture", async () => {
-  // YouTube's thumbnail (no bigger one for this video) and SoundCloud's biggest cover, answered here
+test("between songs, with the screen down: the video running out as its song ends isn't a stall, and only a SoundCloud song gets a cover", async () => {
+  // SoundCloud's biggest cover, answered here
   const png = readFileSync(new URL("../favicon.png", import.meta.url));
-  const pics = /^https:\/\/(i\.ytimg\.com|i1\.sndcdn\.com)\//;
-  await page.route(pics, (route) => /maxresdefault/.test(route.request().url())
-    ? route.fulfill({ status: 404, body: "" })
-    : route.fulfill({ status: 200, contentType: "image/png", body: png }));
+  const pics = /^https:\/\/i1\.sndcdn\.com\//;
+  await page.route(pics, (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
   const r = await run(async () => {
     const m = firetable.media, body = document.body;
     const was = { song: firetable.song, preview: firetable.preview, state: m.ytState, error: m.ytError, tap: m.directTap, cls: body.className };
@@ -1423,18 +1421,21 @@ test("between songs, with the screen down: the video running out as its song end
       m.songChanged();
       await m._poster;
       await settle();
-      const b = poster(), pic = b.querySelector(".sp-pic");
-      return { hidden: b.hidden, art: b.classList.contains("is-art"), src: pic ? pic.getAttribute("src") : null, fill: !!b.querySelector(".sp-fill") };
+      const b = poster();
+      if (!b) return null;
+      const pic = b.querySelector(".sp-pic");
+      return { hidden: b.hidden, src: pic ? pic.getAttribute("src") : null, fill: !!b.querySelector(".sp-fill") };
     };
     body.classList.remove("screen", "pv-full-video");
     m._poster = null;
-    firetable.song = { type: MEDIA_YOUTUBE, cid: "vid0", started: ftapi.now() };
+    firetable.song = { type: MEDIA_SOUNDCLOUD, cid: "0a", image: "https://i1.sndcdn.com/artworks-y-large.jpg", started: ftapi.now() };
     m.songChanged();
     const before = !!poster();
     body.classList.add("screen");
     const shots = [
       await shot({ type: MEDIA_YOUTUBE, cid: "vid1", started: ftapi.now() }),
       await shot({ type: MEDIA_SOUNDCLOUD, cid: "1", image: "https://i1.sndcdn.com/artworks-x-large.jpg", started: ftapi.now() }),
+      await shot({ type: MEDIA_YOUTUBE, cid: "vid2", started: ftapi.now() }),
       await shot(null)
     ];
     const css = !!document.getElementById("screen-poster-css");
@@ -1446,10 +1447,39 @@ test("between songs, with the screen down: the video running out as its song end
   await page.unroute(pics);
   assert.deepEqual(r.stalled, [false, false, false, true]);
   assert.equal(r.before, false, "nothing loads while the screen has never been down");
-  assert.deepEqual(r.shots[0], { hidden: false, art: false, src: "https://i.ytimg.com/vi/vid1/hqdefault.jpg", fill: false });
-  assert.deepEqual(r.shots[1], { hidden: false, art: true, src: "https://i1.sndcdn.com/artworks-x-t500x500.jpg", fill: true });
-  assert.equal(r.shots[2].hidden, true, "no song: no picture");
+  assert.equal(r.shots[0], null, "a YouTube song doesn't even load the poster");
+  assert.deepEqual(r.shots[1], { hidden: false, src: "https://i1.sndcdn.com/artworks-x-t500x500.jpg", fill: true });
+  assert.deepEqual(r.shots[2], { hidden: true, src: null, fill: false }, "a YouTube song after it: no still");
+  assert.equal(r.shots[3].hidden, true, "no song: no picture");
   assert.equal(r.css, true, "its stylesheet came with it");
+});
+
+test("the screen shows a YouTube video from the moment it plays to its end, never YouTube's own still", async () => {
+  const r = await run(() => {
+    const m = firetable.media, body = document.body;
+    const was = { song: firetable.song, preview: firetable.preview, state: m.ytState, tap: m.directTap, cls: body.className, sync: m.syncYouTube };
+    firetable.preview = false;
+    m.directTap = false;
+    m.syncYouTube = () => {};
+    firetable.song = { type: MEDIA_YOUTUBE, cid: "abc", started: ftapi.now(), duration: 180 };
+    const shown = () => body.classList.contains("yt-revealed");
+    m.songChanged();
+    const loading = shown();
+    m.onYouTubeState(-1); // unstarted: YouTube's thumbnail
+    const unstarted = shown();
+    m.onYouTubeState(1);
+    const playing = shown(); // at once, no wait
+    m.onYouTubeState(3);
+    const buffering = shown();
+    m.onYouTubeState(0); // ended: YouTube's grid of other videos
+    const ended = shown();
+    clearTimeout(m._stallTimer);
+    Object.assign(firetable, { song: was.song, preview: was.preview });
+    Object.assign(m, { ytState: was.state, directTap: was.tap, syncYouTube: was.sync });
+    body.className = was.cls;
+    return { loading, unstarted, playing, buffering, ended };
+  });
+  assert.deepEqual(r, { loading: false, unstarted: false, playing: true, buffering: true, ended: false });
 });
 
 test("ytErrorText: a failed YouTube request in words (never \"nothing found\"): no connection, the day's quota, anything else", async () => {

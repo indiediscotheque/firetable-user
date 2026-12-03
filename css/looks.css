@@ -2814,12 +2814,11 @@ body.dance-mode .dance-start-right {
     width: 100%;
 }
 
-/* YouTube shows its own title bar, share buttons and logo for a few seconds
-   whenever a video starts or resumes. The player (sized exactly like the
-   screen, so videos and cover art scale as they always have) stays hidden
-   until the video has been playing long enough for those to go away, then
-   fades in over the song's picture (css/screen-poster.css, once the screen
-   has been down). player.js sets body.yt-revealed. */
+/* The player (sized exactly like the screen, so videos and cover art scale
+   as they always have) shows from the moment its video plays to its end, and
+   hides only when YouTube has nothing but a still to show: its thumbnail
+   before play, its grid of other videos after the end. player.js sets
+   body.yt-revealed. */
 #playerArea {
     opacity: 0;
 }
