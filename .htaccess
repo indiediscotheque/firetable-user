@@ -108,6 +108,13 @@ Options -Indexes
     Header unset Expires
   </If>
 
+  # The Bouletmaton's drawings (img/bouletmaton/): any page may read them, so
+  # js/bouletmaton.js can draw them on a canvas and export it even where the
+  # page's origin is "null" (the embedded stage in QueUp's sandboxed frame)
+  <If "%{REQUEST_URI} =~ m#^/img/bouletmaton/#">
+    Header always set Access-Control-Allow-Origin "*"
+  </If>
+
   # Discover's song search (music/find/, tools/song-search.mjs): each word's
   # file is linked with ?v=<the songs' hash>, so a copy can be kept for a year
   # (a new week's songs get new links); the index beside them is checked on

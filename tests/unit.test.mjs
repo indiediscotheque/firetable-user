@@ -10,12 +10,13 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { policy, config, serveSite, launchOptions, openPage } from "./harness.mjs";
 
-let browser, page, server;
+let browser, page, server, SITE;
 const errors = [];
 
 before(async () => {
   const site = await serveSite({ csp: policy(), configJs: config("demo-unit") });
   server = site.server;
+  SITE = site.SITE;
   browser = await chromium.launch(launchOptions());
   page = await (await browser.newContext()).newPage();
   page.on("pageerror", (e) => errors.push(e.message));
@@ -525,6 +526,29 @@ test("Bouletmaton: stacked exactly as the Bouletmaton does, hair lifted, on tran
   assert.deepEqual(r.unlifted, ["coul3/coi19.png"], "hair 19, 25 and 31 aren't lifted");
   assert.ok(r.opaque > 0.15 && r.opaque < 0.8, "it's drawn (" + r.opaque + ")");
   assert.equal(r.corners, 0, "on a transparent background");
+});
+
+test("Bouletmaton: drawn in a sandboxed frame too (QueUp shows the stage in one), whose origin is null", async () => {
+  const p = await browser.newPage();
+  try {
+    await p.goto(SITE + "embed/stage/?autoplay=0");
+    await p.evaluate(() => new Promise((ok) => {
+      const f = document.createElement("iframe");
+      f.sandbox = "allow-scripts";
+      f.src = "./?autoplay=0";
+      f.onload = ok;
+      document.body.append(f);
+    }));
+    const frame = p.frames().find((f) => f !== p.mainFrame());
+    await frame.waitForFunction(() => window.Bouletmaton);
+    const r = await frame.evaluate(() => Bouletmaton.picture(Bouletmaton.FIRST, 256).then(
+      (u) => ({ origin: window.origin, url: u }), (e) => ({ origin: window.origin, error: e.name + ": " + e.message })));
+    assert.equal(r.origin, "null", "the frame is sandboxed");
+    assert.equal(r.error, undefined, "the canvas isn't tainted (the drawings are read with CORS, .htaccess)");
+    assert.match(r.url, /^(blob:|data:image\/)/, "a finished picture, not the stand-in");
+  } finally {
+    await p.close();
+  }
 });
 
 test("who looks like what: robot busts, members' switched-on Bouletmatons, the supermod's pick, October's monsters", async () => {
