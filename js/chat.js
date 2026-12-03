@@ -358,7 +358,7 @@ firetable.chatView = (function () {
     btn.className = 'modDelete';
     btn.setAttribute('aria-label', 'Delete message');
     btn.textContent = '×';
-    btn.addEventListener('click', function () { ftapi.actions.deleteChat(chatData.feedID); });
+    btn.addEventListener('click', function () { ftapi.actions.deleteChat(chatData.feedID, chatData); });
     return btn;
   };
 
@@ -548,7 +548,7 @@ firetable.ui.chatBoxKey = function (e) {
     e.preventDefault();
     var txt = box.value;
     if (txt === "") return;
-    firetable.chatCommands.send(txt);
+    if (firetable.chatCommands.send(txt) === false) return; // held back (js/chat-gate.js): the text stays
     box.value = "";
     box.dispatchEvent(new Event("input", { bubbles: true }));
     firetable.actions.setTyping(false);

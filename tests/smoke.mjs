@@ -2662,7 +2662,7 @@ try {
     return out;
   });
   check(wlCard.wl.open && wlCard.wl.facts === "Name=wl1|Role=Member|Status=Here|DJ=Waitlist, 1 of 3", "a waitlist avatar's card shows their place in line (" + JSON.stringify(wlCard.wl) + ")");
-  check(wlCard.wl.actions === "chat-at:@ in chat|remove-from-deck:Remove from waitlist|toggle-bus:Send wl1 home: after a song or more, or in a while|toggle-block:Block",
+  check(wlCard.wl.actions === "chat-at:@ in chat|remove-from-deck:Remove from waitlist|toggle-bus:Send wl1 home: after a song or more, or in a while|toggle-block:Block|mod-menu:Mod actions: mute, Resident DJ, waitlist place",
     "mods get the deck's actions on the waitlist: remove and the bus, no \"Add to deck\" (" + wlCard.wl.actions + ")");
   check(wlCard.deck.open && /DJ=On deck\|This turn=2 plays\|Leaving=After next play/.test(wlCard.deck.facts) && /remove-from-deck:Remove from deck\|toggle-bus:dj2 steps down after next play: change or let them stay/.test(wlCard.deck.actions),
     "the on-deck card still shows plays, in the people list's words (it was 2/∞), and its actions (" + JSON.stringify(wlCard.deck) + ")");
@@ -2674,6 +2674,21 @@ try {
     wlCard.self.actions === "toggle-bus:You're stepping down after next play: change or stay|step-down:Leave the waitlist",
     "your own waitlist card lets you take the bus or leave the waitlist (" + JSON.stringify(wlCard.self) + ")");
   check(wlCard.redraw.open && wlCard.redraw.anchored && /DJ=Waitlist, 2 of 3/.test(wlCard.redraw.facts), "an open card follows its person when the waitlist redraws (" + JSON.stringify(wlCard.redraw) + ")");
+  // the card's mod menu (js/mod-kit.js): mute, Resident DJ, a place in the waitlist
+  const modMenu = await page.evaluate(async () => {
+    await firetable.ui.loadModTools();
+    firetable.modKit.cardMenu(document.querySelector("header") || document.body, "wl1");
+    await new Promise((r) => setTimeout(r, 300));
+    const m = document.getElementById("modCardMenu");
+    const out = { open: m.matches(":popover-open"), who: document.getElementById("modCardWho").textContent, items: [...m.querySelectorAll("[data-mk]")].map((b) => b.getAttribute("data-mk")).join() };
+    m.hidePopover();
+    firetable.modKit.cardMenu(document.querySelector("header") || document.body, "boss");
+    out.boss = [...m.querySelectorAll("[data-mk]")].map((b) => b.getAttribute("data-mk")).join();
+    m.hidePopover();
+    return out;
+  });
+  check(modMenu.open && modMenu.who === "wl1" && modMenu.items === "mute:15m,mute:1h,mute:1d,resident,move:top,move:1,move:3" && modMenu.boss === "move:top,move:2",
+    "a mod's card menu: mute and Resident DJ for a member, a place in the waitlist for anyone (" + JSON.stringify(modMenu) + ")");
   await put("/waitlist", null);
   await put("/table", [{ name: "dj1", id: "dj1", plays: 1 }, { name: "dj2", id: "dj2", plays: 0 }]);
 

@@ -87,6 +87,10 @@
 	<meta name="account-js" content="js/account.js?v=01.12.08" />
 	<!-- the mods' tools (the stage's mod menu, flagging), once you're a mod (js/lazy.js) -->
 	<meta name="modtools-js" content="js/mod-tools.js?v=01.12.08" />
+	<!-- with them: the mods' actions with the mod log, their chat commands and card menu, the Mod tab's Room safety -->
+	<meta name="modactions-js" content="js/mod-actions.js?v=01.12.08" />
+	<meta name="modkit-js" content="js/mod-kit.js?v=01.12.08" />
+	<meta name="modsafety-js" content="js/mod-safety.js?v=01.12.08" />
 	<!-- songs the room played lately, marked in your playlist: once you're signed in -->
 	<meta name="recent-js" content="js/recent-plays.js?v=01.12.08" />
 	<!-- and the folded column's script, the same way (js/lazy.js; until then firetable.rail is a stand-in there) -->
@@ -1370,6 +1374,11 @@
 				<div class="helpMods">
 					<h3>Mods</h3>
 					<dl class="helpKeys">
+						<dt><code>/mute name 1h</code>, <code>/unmute name</code></dt><dd>No chat or reactions for a while (<code>5m</code>, <code>15m</code> unless said, <code>1h</code>, <code>1d</code>); they can still DJ</dd>
+						<dt><code>/slow 30</code>, <code>/slow off</code></dt><dd>Slow mode: one message every so many seconds (not for mods)</dd>
+						<dt><code>/lock</code>, <code>/unlock</code></dt><dd>Lock the decks: only mods and Resident DJs hop on</dd>
+						<dt><code>/move name 2</code>, <code>/maxlength 10</code></dt><dd>Put someone at a place in the waitlist (1 is next); the longest track, in minutes, or <code>off</code></dd>
+						<dt>Mod tools, <em>Room safety</em></dt><dd>The new-account wait, links from mods only, the word filter, who's muted and the mod log</dd>
 						<dt><code>!remove name</code></dt><dd>Take someone off the decks or the line</dd>
 						<dt><code>!removeafter 3 name</code>, <code>!leavein 30 name</code>, <code>!stay name</code></dt><dd>Put someone of lower rank on the bus, or take them off it</dd>
 						<dt><code>!fixtags artist - title</code></dt><dd>Fix the playing song's tags</dd>
@@ -1653,6 +1662,7 @@
 			<button class="utt-icon-btn utt-bus-btn" data-action="toggle-bus" aria-haspopup="menu" title="Catch the bus"><i class="material-symbols-outlined" aria-hidden="true">departure_board</i></button>
 			<button class="utt-icon-btn utt-stepdown-btn" data-action="step-down" title="Step down from deck"><i class="material-symbols-outlined" aria-hidden="true">logout</i></button>
 			<button class="utt-icon-btn utt-block-btn" data-action="toggle-block" title="Block"><i class="material-symbols-outlined" aria-hidden="true">block</i></button>
+			<button class="utt-icon-btn utt-mod-btn" data-action="mod-menu" aria-haspopup="menu" title="Mod actions: mute, Resident DJ, waitlist place"><i class="material-symbols-outlined" aria-hidden="true">shield</i></button>
 		</div>
 	</div>
 
@@ -1705,6 +1715,7 @@
 	<script type="text/javascript" src="js/mentions-inbox.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/emoji-suggest.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/chat-commands.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/chat-gate.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/chat-send.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/install.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/cast.js?v=01.12.08"></script>

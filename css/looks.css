@@ -1768,6 +1768,13 @@ a.sociallogo[href] {
     flex-shrink: 0;
 }
 
+/* The decks locked (the bot's !lock): said above the line */
+.wl-lockNote {
+    margin: 0 0 var(--pad1);
+    font-size: var(--fs-micro);
+    color: var(--color-text-muted);
+}
+
 .waitlist-empty-msg {
     text-wrap: balance;
     font-style: italic;
@@ -2753,7 +2760,8 @@ body.dance-mode .dance-start-right {
     }
 }
 
-.addmeButt:disabled {
+.addmeButt:disabled,
+.wlAddMeBtn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;
@@ -7516,6 +7524,14 @@ html#about body {
     display: flex;
 }
 
+/* The mods' menu for this person (js/mod-kit.js) */
+.utt-mod-btn {
+    display: none;
+}
+#ft-user-tip.can-mod .utt-mod-btn {
+    display: flex;
+}
+
 /* Block button: hidden for self, disabled for protected roles */
 .utt-block-btn {
     display: none;
@@ -8150,6 +8166,15 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
 /* "alice is typing…" (#33). Its line above the chat box is always there,
    empty or not, so the chat above doesn't jump each time someone starts or
    stops typing; the words fade in instead. */
+/* Why your chat box is off, or slow mode's wait (js/chat-gate.js) */
+.chatGateNote {
+    margin: 0 var(--pad3) var(--pad1);
+    font-size: var(--fs-micro);
+    color: var(--color-text-muted);
+
+    &[hidden] { display: none; }
+}
+
 #typingIndicator {
     display: flex;
     align-items: center;
@@ -9025,6 +9050,20 @@ html body .is-saved :is(i, .material-symbols-outlined, .material-symbols-filled)
 }
 .ac-section { margin: 0 0 var(--pad4); }
 .ac-section[hidden] { display: none; }
+/* The Mod tab's Room safety (js/mod-safety.js) */
+.mo-pick { justify-content: space-between; gap: var(--pad2); }
+.mo-wordsLabel { display: block; margin: var(--pad2) 0 var(--pad1); }
+#mo-words { width: 100%; resize: vertical; font: inherit; }
+.mo-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li { display: flex; align-items: center; justify-content: space-between; gap: var(--pad2); padding: var(--pad1) 0; }
+}
+.mo-log li { display: block; font-size: var(--fs-micro); }
+.mo-log time { color: var(--color-text-muted); margin-right: var(--pad1); }
+.modCardWho { margin: 0 0 var(--pad1); font-weight: 600; }
 .ac-label {
     margin: 0 0 var(--pad2);
     color: var(--color-text-muted);

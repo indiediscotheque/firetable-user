@@ -606,33 +606,8 @@ ftapi.actions = {
     }
     return ftapi.actions.postChat(data);
   },
-  /**
-   * Save a chat message and its chat feed entry in one write, so a message
-   * never exists without its feed entry (or the other way round). Before the
-   * database rules allow that, it falls back to the older three steps.
-   * @param {Object} data - {time, id, txt, name, ...}
-   * @returns {Promise}
-   */
-  postChat: function(data) {
-    var db = ftapi.db();
-    var chatID = db.ref("chatData").push().key;
-    var feedID = db.ref("chatFeed").push().key;
-    var updates = {};
-    updates["chatData/" + chatID] = Object.assign({}, data, { feedID: feedID });
-    updates["chatFeed/" + feedID] = { chatID: chatID };
-    return db.ref().update(updates).catch(function(err) {
-      if (!err || !/permission/i.test(err.code || err.message)) throw err;
-      return new Promise(function(resolve, reject) {
-        var chatItem = db.ref("chatData").push(data, function(e1) {
-          if (e1) return reject(e1);
-          var feedItem = db.ref("chatFeed").push({ chatID: chatItem.key }, function(e2) {
-            if (e2) return reject(e2);
-            chatItem.child("feedID").set(feedItem.key).then(resolve, reject);
-          });
-        });
-      });
-    }).catch(ftapi.saveFailed("a chat message", "Couldn't send that message. Try again in a moment."));
-  },
+  // postChat (a message and its feed entry, in one write): js/chat-gate.js,
+  // with what the room's moderation holds back
   sendBotCommand: function(txt) {
     return ftapi.actions.postChat({
       time: firebase.database.ServerValue.TIMESTAMP,
@@ -1215,39 +1190,10 @@ ftapi.actions = {
     })
   },
   /*
-  ADMIN ACTIONS
+  ADMIN ACTIONS: banUser, unbanUser, modUser, unmodUser, deleteChat,
+  setRoomSetting and the rest are js/mod-actions.js (loaded with the mod
+  tools, js/lazy.js), each writing its mod log entry beside it
   */
-  unbanUser: function(userid) {
-    var ref = ftapi.db().ref("banned/" + userid);
-    return ref.set(false).catch(ftapi.saveFailed("the unban"));
-  },
-  banUser: function(userid) {
-    var ref = ftapi.db().ref("banned/" + userid);
-    return ref.set(true).catch(ftapi.saveFailed("the ban"));
-  },
-  /**
-   * A room-wide setting (supermods, Mod tools): roomSettings/<key>. Resolves
-   * true when saved, false when the database refused it (older rules, or
-   * not a supermod), having said so.
-   */
-  setRoomSetting: function(key, value) {
-    return ftapi.db().ref("roomSettings/" + key).set(value).then(function () { return true; }, function (err) {
-      ftapi.saveFailed("that room setting")(err);
-      return false;
-    });
-  },
-  modUser: function(userid) {
-    var modp = ftapi.db().ref("users/" + userid + "/mod");
-    return modp.set(true).catch(ftapi.saveFailed("the new mod"));
-  },
-  unmodUser: function(userid) {
-    var modp = ftapi.db().ref("users/" + userid + "/mod");
-    return modp.set(false).catch(ftapi.saveFailed("that change"));
-  },
-  deleteChat: function(feedID) {
-    var feedEntry = ftapi.db().ref("chatFeed/" + feedID + "/hidden");
-    return feedEntry.set(true).catch(ftapi.saveFailed("the removal of that message"));
-  },
   /**
    * Correct a play's "Artist - Title" (mods). Saves the history entry and the
    * track's global tags in one atomic write, then emits "editedHistory" so the

@@ -364,17 +364,35 @@ firetable.actions = firetable.actions || {};
 
 /*
  * The mods' tools (js/mod-tools.js): the stage's mod menu and flagging,
- * loaded once you turn out to be a mod (modCheck, room.js). A flag pressed
+ * with the room's moderation (js/mod-actions.js, js/mod-kit.js,
+ * js/mod-safety.js), loaded once you turn out to be a mod (modCheck, room.js). A flag pressed
  * before they're here loads them first.
  */
 firetable.ui = firetable.ui || {};
 firetable.ui.loadModTools = function () {
-  return ftLazy.own("modtools-js", "js/mod-tools.js").then(function () {
+  return Promise.all([
+    ftLazy.own("modtools-js", "js/mod-tools.js"), ftLazy.own("modactions-js", "js/mod-actions.js"),
+    ftLazy.own("modkit-js", "js/mod-kit.js"), ftLazy.own("modsafety-js", "js/mod-safety.js")
+  ]).then(function () {
     if (firetable.modTools.ready) return;
     firetable.modTools.ready = true;
     firetable.modTools.init();
+    firetable.modKit.init(); // the room's moderation: chat commands, the card's menu, Room safety
   });
 };
+// The mods' actions (js/mod-actions.js, each with its mod log line) come with
+// the mod tools: until they're here, each loads them first
+["banUser", "unbanUser", "modUser", "unmodUser", "deleteChat", "setRoomSetting", "mute", "unmute", "setResident", "setFilterWords"].forEach(function (name) {
+  var stub = ftapi.actions[name] = function () {
+    var args = arguments;
+    return firetable.ui.loadModTools().then(function () {
+      return ftapi.actions[name] !== stub && ftapi.actions[name].apply(ftapi.actions, args);
+    }, function () {
+      firetable.ui.toast("Couldn't load the mod tools. Check your connection and try again.", "error");
+      return false;
+    });
+  };
+});
 (function () {
   var stub = firetable.ui.openFlagMenu = function (btn, target) {
     return firetable.ui.loadModTools().then(function () {
