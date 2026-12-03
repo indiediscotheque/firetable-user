@@ -1357,8 +1357,8 @@ a.sociallogo[href] {
 
 #mainGrid.login #loggedInUser,
 #mainGrid.pre-auth #loggedInUser,
-#mainGrid.login #popoutChat, /* the chat is for members */
-#mainGrid.pre-auth #popoutChat {
+#mainGrid.login #ch-head, /* the chat is for members */
+#mainGrid.pre-auth #ch-head {
     display: none;
 }
 
@@ -4826,6 +4826,47 @@ body.d-queue-here .cr-djtag > span {
     margin: 0 auto;
 }
 
+/* The chat column's head on a computer's screen (js/lazy.js shows it): its
+   name, as the left column's section heads (.pe-groupHead), and Pop out chat
+   at the right, a flat icon as the column's fold button (#nav-railBtn) */
+#ch-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pad1);
+    /* the title over the avatars: #chatsWrap's, .newChat's margin and its padding */
+    padding: var(--pad2) var(--pad2) 0 calc(var(--pad2) * 2 + var(--pad3));
+}
+.ch-headTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pad1);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-text-muted);
+    & [class*="material-symbols-"] { font-size: 1rem; }
+}
+#popoutChat {
+    width: 2.25rem;
+    min-width: 0;
+    height: 2.25rem;
+    min-height: 0;
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    background: none;
+    box-shadow: none;
+    & [class*="material-symbols-"] { font-size: 1.25rem; }
+}
+@media (hover: hover) {
+    #popoutChat:hover {
+        color: var(--color-text-light);
+        background: var(--color-bg-t1);
+    }
+}
+
 /* The chat box (November 2026): one rounded field holding the emoji button,
    the text and the send arrow. The text is the chat's own size, and its line
    plus padding is exactly the buttons' height, so one line sits centred
@@ -4890,8 +4931,9 @@ body.d-queue-here .cr-djtag > span {
     color: var(--color-text-muted);
 }
 
-/* GIFs (js/gif-picker.js) and Pop out chat (js/popout.js) show only where they work (js/lazy.js) */
-#pickGif[hidden], #popoutChat[hidden] { display: none; }
+/* GIFs (js/gif-picker.js) and the chat column's head with Pop out chat
+   (js/popout.js) show only where they work (js/lazy.js) */
+#pickGif[hidden], #ch-head[hidden] { display: none; }
 
 /* Emoji and GIFs: quiet icons inside the field; tinted while a picker is open */
 #pickEmoji, #pickGif {

@@ -173,11 +173,6 @@
 				<span id="tip-socialTrigger" role="tooltip" class="ft-tip" data-placement="right" style="position-anchor: --tip-socialTrigger">Community</span>
 				<a id="roomInfo" class="header_icon" aria-label="About" target="_blank" href="about" style="anchor-name: --tip-roomInfo" aria-describedby="tip-roomInfo"><i class="material-symbols-outlined" aria-hidden="true">&#xE887;</i></a>
 				<span id="tip-roomInfo" role="tooltip" class="ft-tip" data-placement="right" style="position-anchor: --tip-roomInfo">About</span>
-				<!-- The chat in a window of its own (js/popout.js), on a computer's screen: js/lazy.js shows it -->
-				<button id="popoutChat" type="button" class="header_icon" aria-label="Pop out chat" hidden style="anchor-name: --tip-popoutChat" aria-describedby="tip-popoutChat">
-					<i class="material-symbols-outlined" aria-hidden="true">open_in_new</i>
-				</button>
-				<span id="tip-popoutChat" role="tooltip" class="ft-tip" data-placement="right" style="position-anchor: --tip-popoutChat">Pop out chat</span>
 				<button id="inboxTrigger" type="button" class="header_icon" aria-label="Mentions" aria-haspopup="dialog" aria-expanded="false" popovertarget="inboxPopover" style="anchor-name: --tip-inboxTrigger" aria-describedby="tip-inboxTrigger">
 					<i class="material-symbols-outlined" aria-hidden="true">alternate_email</i><span id="inboxBadge" hidden></span>
 				</button>
@@ -369,6 +364,15 @@
 		</div>
 
 		<div id="actualChat" role="region" aria-label="Chat">
+			<!-- The chat column's head, on a computer's screen: the chat in a window of its own (js/popout.js).
+			     js/lazy.js shows it; pip (a window in a window), not open_in_new, which opens the song -->
+			<div id="ch-head" hidden>
+				<span class="ch-headTitle" aria-hidden="true"><i class="material-symbols-outlined">forum</i>Chat</span>
+				<button id="popoutChat" type="button" class="butt iconbutt" aria-label="Pop out chat" style="anchor-name: --tip-popoutChat" aria-describedby="tip-popoutChat">
+					<i class="material-symbols-outlined" aria-hidden="true">pip</i>
+				</button>
+				<span id="tip-popoutChat" role="tooltip" class="ft-tip" data-placement="left" style="position-anchor: --tip-popoutChat">Pop out chat</span>
+			</div>
 			<div id="chatsWrap" class="scroll-view">
 				<div id="chats" role="log" aria-label="Chat messages">
 					<div id="chatKEY" class="newChat">
