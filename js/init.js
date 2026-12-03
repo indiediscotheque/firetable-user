@@ -61,7 +61,8 @@ firetable.init = function () {
     { cls: "discord",    url: ftconfigs.discordURL },
     { cls: "soundcloud", url: ftconfigs.soundcloudURL },
     { cls: "bluesky",    url: ftconfigs.blueskyURL },
-    { cls: "lastfm",     url: ftconfigs.lastfmURL }
+    { cls: "lastfm",     url: ftconfigs.lastfmURL },
+    { cls: "patreon",    url: ftconfigs.patreonURL }
   ];
   socialLinks.forEach(function (link) {
     if (!link.url) return;
