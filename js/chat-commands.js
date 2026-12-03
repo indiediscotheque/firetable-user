@@ -8,8 +8,17 @@
  * /turntable (or /tt) the Turntable theme, /light, /dark and /auto the look
  * (only here, never sent). An unknown command does nothing.
  *
+ * Mods also have /mute name [5m|15m|1h|1d], /unmute name, /slow [seconds|off],
+ * /lock, /unlock, /move name 2 and /maxlength 10|off (js/mod-kit.js, loaded
+ * with the mod tools).
+ *
+ * A message the room's moderation holds back (muted, slow mode, a new
+ * account, links from mods only: js/chat-gate.js) isn't sent: the reason
+ * shows, and what was written stays in the box (send returns false).
+ *
  * Depends on: state.js (firetable), firetable.js (ftapi), fire-reactions.js,
- *   chat.js (localChatResponse), head.js (ftLook)
+ *   chat.js (localChatResponse), head.js (ftLook), chat-gate.js, lazy.js
+ *   (loadModTools)
  */
 
 firetable.chatCommands = {
@@ -58,8 +67,14 @@ firetable.chatCommands = {
   /**
    * Send what was written: a slash command, a 🔥 / 🌧 reaction, or a message.
    * @param {string} txt - the chat box's text (not empty)
+   * @returns {boolean|undefined} false: not sent (held back), keep the text
    */
   send: function (txt) {
+    var why = txt.charAt(0) === "/" ? "" : firetable.chatGate.blocked(txt);
+    if (why) {
+      firetable.ui.toast(why, "notice");
+      return false;
+    }
     // Fire on the stage shows yours at once (the room's count follows)
     if (txt === ":fire:" || txt === "🔥") firetable.fire.mark(true);
     else if (txt === ":cloud_with_rain:" || txt === "🌧") firetable.fire.mark(false);
@@ -74,3 +89,13 @@ firetable.chatCommands = {
     else firetable.chatReply.send(txt); // a reply while one is started (js/chat-reply.js)
   }
 };
+
+// The mods' commands: done by js/mod-kit.js (loaded with the mod tools)
+["mute", "unmute", "slow", "lock", "unlock", "move", "maxlength"].forEach(function (name) {
+  firetable.chatCommands.run[name] = function (args) {
+    if (!ftapi.isMod) return firetable.actions.localChatResponse("/" + name + " is for mods.");
+    firetable.ui.loadModTools().then(function () { firetable.modKit.command(name, args); }, function () {
+      firetable.ui.toast("Couldn't load the mod tools. Check your connection and try again.", "error");
+    });
+  };
+});

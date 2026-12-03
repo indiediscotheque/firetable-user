@@ -165,7 +165,7 @@ firetable.init = function () {
   document.addEventListener('visibilitychange', function () {
     // (nothing playing, the bot's cid 0 too: nothing to start again, or the last song loaded would play)
     if (document.hidden || firetable.disableMediaPlayback || !firetable.song || firetable.song.cid == 0) return;
-    var vol = firetable.utilities.getEffectiveVolume();
+    var vol = firetable.utilities.getEffectiveVolume(true);
     if (firetable.song && firetable.song.type == MEDIA_YOUTUBE && firetable.ytLoaded && !firetable.preview) {
       if (player.getPlayerState() !== 1) {
         player.setVolume(vol);

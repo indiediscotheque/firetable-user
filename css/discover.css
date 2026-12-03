@@ -982,12 +982,7 @@ section .d-chips a.d-chip {
 
 /* Join or log in: the site's sign-in dialog (#joinBox) is styled in looks.css */
 
-/* Put the chart on your site */
-#dEmbedBox .modalBox { width: 30rem; max-width: min(30rem, calc(100vw - 2rem)); }
-.d-embed { display: flex; flex-direction: column; gap: var(--pad3); overflow-y: auto; }
-.d-embed p { margin: 0; }
-.d-embed textarea { box-sizing: border-box; width: 100%; padding: var(--pad2); font: 0.75rem var(--font-numbers); color: var(--color-text); background: rgba(0, 0, 0, 0.5); border: 1px solid var(--color-border); border-radius: var(--radius-md); resize: vertical; }
-.d-embed iframe { align-self: center; max-width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+/* Put the chart on your site: css/share.css (js/chart-embed.js loads it) */
 
 /* Every name is a door: titles open the song sheet, robots their DJ page */
 .d-sheetlink { cursor: pointer; }
@@ -1544,6 +1539,8 @@ body.yt-stalled:not(.media-blocked, .media-off, .preview-stalled) :is(.pb.is-roo
    without it play stays in the bar's exact middle at 1440 beside a pick's
    tools, as in Discover (it sat 29px left of it) */
 body:is(.ft-discover, .pb-elsewhere) .pb #screenControl { display: none; }
+/* Snooze is for the room's song: not while you hear a Discover song (or have stopped the room) */
+body.pb-elsewhere .pb #snoozeBtn { display: none; }
 #reloadtrack.on i, #reloadtrack.working i { animation: pb-spin 1s linear infinite; }
 @keyframes pb-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #reloadtrack.on i, #reloadtrack.working i { animation: none; } }

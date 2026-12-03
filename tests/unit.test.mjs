@@ -389,6 +389,89 @@ test("chatImages.setEnabled: turns links already in chat into pictures and back"
   assert.deepEqual(r, { on: [1, 2], off: [0, "https://x.test/cat.png"] });
 });
 
+test("chat: a GIF from the GIF picker (KLIPY) shows even with images off, unless GIFs are off too", async () => {
+  const gif = "https://static.klipy.com/ii/abc/12/34/sm.gif";
+  const r = await run((g) => {
+    const was = [firetable.showImages, firetable.showGifs];
+    const html = (images, gifs, t) => {
+      firetable.showImages = images;
+      firetable.showGifs = gifs;
+      return firetable.ui.formatChatText(t);
+    };
+    const out = {
+      off: html(false, true, g), gifsOff: html(false, false, g), other: html(false, true, "https://x.test/cat.gif"),
+      lookalike: html(false, true, "https://static.klipy.com.evil.test/a.gif"), plain: html(false, true, "http://static.klipy.com/a.gif"),
+      isGif: [g, "https://static2.klipy.com/b.webp", "https://static.klipy.com/page", "https://media.giphy.com/media/x/giphy.gif"].map((u) => firetable.chatImages.isGif(u))
+    };
+    [firetable.showImages, firetable.showGifs] = was;
+    return out;
+  }, gif);
+  assert.match(r.off, /<img [^>]*src="https:\/\/static\.klipy\.com\/ii\/abc\/12\/34\/sm\.gif"/);
+  assert.match(r.off, /alt="GIF"/);
+  assert.doesNotMatch(r.gifsOff, /<img/);
+  assert.doesNotMatch(r.other, /<img/, "other pictures still wait for Show images");
+  assert.doesNotMatch(r.lookalike, /<img/);
+  assert.doesNotMatch(r.plain, /<img/, "https only");
+  assert.deepEqual(r.isGif, [true, true, false, false]);
+});
+
+test("chatImages.setGifs: GIFs already in chat become links and back, and the choice is kept", async () => {
+  const r = await run(() => {
+    const shell = firetable.appShell;
+    const box = document.getElementById("actualChat") || shell.querySelector("#actualChat");
+    const line = document.createElement("div");
+    line.className = "chatText";
+    line.innerHTML = firetable.ui.textToLinks("https://static.klipy.com/ii/a/sm.gif");
+    box.appendChild(line);
+    const was = [firetable.showImages, firetable.showGifs];
+    firetable.showImages = false;
+    firetable.chatImages.setGifs(true);
+    const on = line.querySelectorAll("img").length;
+    firetable.chatImages.setGifs(false);
+    const off = [line.querySelectorAll("img").length, localStorage[STORAGE.showGifs]];
+    firetable.chatImages.setGifs(was[1]);
+    firetable.showImages = was[0];
+    line.remove();
+    return { on, off };
+  });
+  assert.deepEqual(r, { on: 1, off: [0, "false"] });
+});
+
+test("gifPicker: KLIPY's addresses, its answer in its own order, and the country from the browser's language", async () => {
+  const r = await run(async () => {
+    const stub = firetable.gifPicker;
+    await ftLazy.own("gif-js", "js/gif-picker.js");
+    const g = firetable.gifPicker;
+    const file = (size, kind, host = "static") => ({ url: "https://" + host + ".klipy.com/ii/" + size + "." + kind, width: 200, height: 100 });
+    const answer = { result: true, data: { has_next: true, current_page: 1, data: [
+      { id: 2, slug: "b-slug", title: " Cat ", type: "gif", file: { md: { gif: file("md", "gif") }, sm: { webp: file("sm", "webp"), jpg: file("sm", "jpg") } } },
+      { id: 1, slug: "a-slug", title: "", type: "gif", file: { md: { webp: file("md", "webp", "static2") }, xs: { jpg: file("xs", "jpg") } } },
+      { id: 3, slug: "ad", type: "ad", file: { md: { gif: file("md", "gif") } } },
+      { id: 4, slug: "elsewhere", type: "gif", file: { md: { gif: { url: "https://evil.test/x.gif" } } } },
+      { id: 5, type: "gif", file: { md: { gif: file("md", "gif") } } }
+    ] } };
+    const out = {
+      trending: g.url("k/ey", { page: 1, customerId: "dev-1", locale: "gb" }),
+      search: g.url("key", { q: "  happy cat ", page: 3 }),
+      share: g.shareUrl("key", "b-slug"),
+      items: g.items(answer),
+      empty: g.items(null),
+      locales: ["en-GB", "en", "pt_br", "zh-Hant-TW", "", undefined].map(g.locale)
+    };
+    firetable.gifPicker = stub;
+    return out;
+  });
+  assert.equal(r.trending, "https://api.klipy.com/api/v1/k%2Fey/gifs/trending?page=1&per_page=24&customer_id=dev-1&locale=gb&content_filter=medium");
+  assert.equal(r.search, "https://api.klipy.com/api/v1/key/gifs/search?q=happy+cat&page=3&per_page=24&content_filter=medium");
+  assert.equal(r.share, "https://api.klipy.com/api/v1/key/gifs/share/b-slug");
+  assert.deepEqual(r.items, { hasNext: true, items: [
+    { id: "2", slug: "b-slug", title: "Cat", send: "https://static.klipy.com/ii/md.gif", thumb: "https://static.klipy.com/ii/sm.webp", still: "https://static.klipy.com/ii/sm.jpg", w: 200, h: 100 },
+    { id: "1", slug: "a-slug", title: "", send: "https://static2.klipy.com/ii/md.webp", thumb: "https://static2.klipy.com/ii/md.webp", still: "https://static.klipy.com/ii/xs.jpg", w: 1, h: 1 }
+  ] });
+  assert.deepEqual(r.empty, { items: [], hasNext: false });
+  assert.deepEqual(r.locales, ["gb", "", "br", "tw", "", ""]);
+});
+
 test("strip: drops tags and decodes entities", async () => {
   assert.equal(await run(() => firetable.ui.strip("<b>Hi</b> &amp; <i>bye</i>")), "Hi & bye");
 });
@@ -414,6 +497,38 @@ test("grabKey: a database-safe key for any track", async () => {
 });
 
 // ─── Playlists ───────────────────────────────────────────────────────────────
+
+test("shareLink: a shared playlist's link (<site>/?list=<uid>.<listId>), read back, and where its parts are (js/share-link.js)", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("share-link-js", "js/share-link.js");
+    const L = firetable.shareLink;
+    const uid = "Ab3dEfGhIjKlMnOpQrStUvWxYz12";
+    return {
+      built: [L.build(uid, "-NxYz_09", "https://example.com/"), L.build(uid, "0", "https://example.com/room?x=1#live"), L.build(uid, 0, "https://example.com"),
+        L.build("bad.uid", "x", "https://example.com/"), L.build(uid, "a/b", "https://example.com/"), L.build("", "0", "https://example.com/"), L.build(uid, "x".repeat(41), "https://example.com/")],
+      here: L.build(uid, "0") === new URL(".", document.baseURI).href + "?list=" + uid + ".0",
+      parsed: [L.parse(uid + ".-NxYz_09"), L.parse(" " + uid + ".0 "), L.parse(uid), L.parse("." + uid), L.parse(uid + "."), L.parse(uid + ".a.b"),
+        L.parse(uid + ".a/b"), L.parse(null), L.parse("x".repeat(129) + ".0")],
+      round: L.parse(new URL(L.build(uid, "-Ab_c", "https://example.com/")).searchParams.get("list")),
+      paths: [L.paths(uid, "0"), L.paths(uid, "-Nq")],
+      tracks: L.tracks({ k2: { type: 2, cid: 123, name: "Artist B - Song - Live", url: "https://soundcloud.com/x" }, k1: { type: 1, cid: "aaaaaaaaaaa", name: "No Separator", img: "i.jpg" },
+        k3: { name: "no cid" }, k0: null }, (a, b) => (a < b ? -1 : 1)),
+      none: [L.tracks(null), L.tracks("x")]
+    };
+  });
+  assert.deepEqual(r.built, ["https://example.com/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.-NxYz_09", "https://example.com/room/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.0",
+    "https://example.com/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.0", null, null, null, null]);
+  assert.equal(r.here, true, "by default, this site's own address");
+  assert.deepEqual(r.parsed, [{ uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "-NxYz_09" }, { uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "0" }, null, null, null, null, null, null, null]);
+  assert.deepEqual(r.round, { uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "-Ab_c" });
+  assert.deepEqual(r.paths, [
+    { tracks: "queues/Ab3dEfGhIjKlMnOpQrStUvWxYz12", name: null, shared: "sharedLists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/0" },
+    { tracks: "playlists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq/list", name: "playlists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq/name", shared: "sharedLists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq" }]);
+  assert.deepEqual(r.tracks, [
+    { type: 1, cid: "aaaaaaaaaaa", a: "", t: "No Separator", img: "i.jpg", url: null },
+    { type: 2, cid: 123, a: "Artist B", t: "Song - Live", img: null, url: "https://soundcloud.com/x" }]);
+  assert.deepEqual(r.none, [[], []]);
+});
 
 test("findTrack: by key, or by track when the slot changed", async () => {
   const r = await run(() => {

@@ -1356,7 +1356,9 @@ a.sociallogo[href] {
 }
 
 #mainGrid.login #loggedInUser,
-#mainGrid.pre-auth #loggedInUser {
+#mainGrid.pre-auth #loggedInUser,
+#mainGrid.login #popoutChat, /* the chat is for members */
+#mainGrid.pre-auth #popoutChat {
     display: none;
 }
 
@@ -1766,6 +1768,13 @@ a.sociallogo[href] {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+}
+
+/* The decks locked (the bot's !lock): said above the line */
+.wl-lockNote {
+    margin: 0 0 var(--pad1);
+    font-size: var(--fs-micro);
+    color: var(--color-text-muted);
 }
 
 .waitlist-empty-msg {
@@ -2753,7 +2762,8 @@ body.dance-mode .dance-start-right {
     }
 }
 
-.addmeButt:disabled {
+.addmeButt:disabled,
+.wlAddMeBtn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;
@@ -4037,6 +4047,10 @@ input.ft-filter {
     gap: 0;
     min-width: 11rem;
     padding: var(--pad1);
+    /* a long menu on a short window scrolls rather than running off it */
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .ft-menu .ft-menu-danger {
@@ -4876,8 +4890,11 @@ body.d-queue-here .cr-djtag > span {
     color: var(--color-text-muted);
 }
 
-/* Emoji: a quiet icon inside the field; tinted while its picker is open */
-#pickEmoji {
+/* GIFs (js/gif-picker.js) and Pop out chat (js/popout.js) show only where they work (js/lazy.js) */
+#pickGif[hidden], #popoutChat[hidden] { display: none; }
+
+/* Emoji and GIFs: quiet icons inside the field; tinted while a picker is open */
+#pickEmoji, #pickGif {
     color: var(--color-text-w60);
     background: transparent;
 
@@ -4888,7 +4905,7 @@ body.d-queue-here .cr-djtag > span {
 }
 
 @media (hover: hover) {
-    #pickEmoji:not(:disabled):not(.on):hover {
+    :is(#pickEmoji, #pickGif):not(:disabled):not(.on):hover {
         color: var(--color-text-light);
         background: rgba(var(--ink-rgb), 0.1);
     }
@@ -7516,6 +7533,14 @@ html#about body {
     display: flex;
 }
 
+/* The mods' menu for this person (js/mod-kit.js) */
+.utt-mod-btn {
+    display: none;
+}
+#ft-user-tip.can-mod .utt-mod-btn {
+    display: flex;
+}
+
 /* Block button: hidden for self, disabled for protected roles */
 .utt-block-btn {
     display: none;
@@ -8150,6 +8175,15 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
 /* "alice is typing…" (#33). Its line above the chat box is always there,
    empty or not, so the chat above doesn't jump each time someone starts or
    stops typing; the words fade in instead. */
+/* Why your chat box is off, or slow mode's wait (js/chat-gate.js) */
+.chatGateNote {
+    margin: 0 var(--pad3) var(--pad1);
+    font-size: var(--fs-micro);
+    color: var(--color-text-muted);
+
+    &[hidden] { display: none; }
+}
+
 #typingIndicator {
     display: flex;
     align-items: center;
@@ -8510,6 +8544,13 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
     text-transform: uppercase; color: var(--color-text-subtle);
     padding: 0 .35rem; border: 1px solid var(--plx-line); border-radius: var(--radius-sm);
   }
+}
+
+/* a shared list (js/playlist-share.js): anyone with its link can see it */
+.plx-shared {
+  display: inline-flex; align-items: center; gap: .25rem; padding: 0 .45rem;
+  font-size: var(--fs-meta); color: var(--color-accent);
+  & i { font-size: 1rem; }
 }
 
 /* Kept to: a quiet picker that brightens once a list is kept to something */
@@ -9025,6 +9066,20 @@ html body .is-saved :is(i, .material-symbols-outlined, .material-symbols-filled)
 }
 .ac-section { margin: 0 0 var(--pad4); }
 .ac-section[hidden] { display: none; }
+/* The Mod tab's Room safety (js/mod-safety.js) */
+.mo-pick { justify-content: space-between; gap: var(--pad2); }
+.mo-wordsLabel { display: block; margin: var(--pad2) 0 var(--pad1); }
+#mo-words { width: 100%; resize: vertical; font: inherit; }
+.mo-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li { display: flex; align-items: center; justify-content: space-between; gap: var(--pad2); padding: var(--pad1) 0; }
+}
+.mo-log li { display: block; font-size: var(--fs-micro); }
+.mo-log time { color: var(--color-text-muted); margin-right: var(--pad1); }
+.modCardWho { margin: 0 0 var(--pad1); font-weight: 600; }
 .ac-label {
     margin: 0 0 var(--pad2);
     color: var(--color-text-muted);

@@ -45,6 +45,8 @@ var STORAGE = {
   mute:               "firetableMute",
   disableMedia:       "firetableDisableMedia",
   showImages:         "firetableShowImages",
+  showGifs:           "firetableShowGifs",
+  klipyId:            "firetableKlipyId", // this device's id for KLIPY (js/gif-picker.js), never the account's
   showAvatars:        "firetableShowAvatars",
   showSongAnnouncements: "firetableShowSongAnnouncements",
   badoop:             "firetableBadoop",

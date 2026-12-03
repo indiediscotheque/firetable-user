@@ -67,13 +67,14 @@
     if (box && box.getAttribute("aria-describedby") === "replyBar") box.removeAttribute("aria-describedby");
   };
 
-  /** Save a message and its feed entry in one write (as ftapi.actions.postChat, but failing out loud). */
+  /** Save a message and its feed entry in one write (as ftapi.actions.postChat, js/chat-gate.js, but failing out loud). */
   function post(data) {
     var db = ftapi.db(), chatID = db.ref("chatData").push().key, feedID = db.ref("chatFeed").push().key;
     var updates = {};
     updates["chatData/" + chatID] = Object.assign({}, data, { feedID: feedID });
     updates["chatFeed/" + feedID] = { chatID: chatID };
-    return db.ref().update(updates);
+    updates["lastChat/" + ftapi.uid] = firebase.database.ServerValue.TIMESTAMP; // slow mode's clock (js/chat-gate.js)
+    return db.ref().update(updates).then(function () { firetable.chatGate.sent(); });
   }
 
   /** Rules without replyTo yet (or the message just went): the reply as "@name …". */

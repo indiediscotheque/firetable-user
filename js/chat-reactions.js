@@ -53,7 +53,7 @@ firetable.actions.toggleReaction = function (chatID, key) {
   if (!ftapi.uid || !ftapi.utilities.isSafeKey(chatID) || !firetable.chatReactions.KEY_RE.test(key)) return;
   var ref = ftapi.db().ref("chatData/" + chatID + "/reactions/" + key + "/" + ftapi.uid);
   (firetable.chatReactions.mine(chatID, key) ? ref.remove() : ref.set(true)).catch(function () {
-    firetable.ui.toast("Reactions aren't available yet.", "error");
+    firetable.ui.toast(firetable.chatGate.blocked("", "react") || "Reactions aren't available yet.", "error");
   });
 };
 

@@ -222,6 +222,31 @@ try {
     }
     if (job) throw new Error("the Spotify job wasn't taken back");
   });
+  await step(fan, "share a playlist and the Default list, stop sharing one and share it again (js/playlist-share.js)", async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn) => { for (let i = 0; i < 80; i++) { if (await fn()) return true; await wait(100); } return false; };
+    const shared = async (id) => (await ftapi.db().ref("sharedLists/" + ftapi.uid + "/" + id).once("value")).exists();
+    const press = async (act, id) => {
+      await firetable.actions.shareList(id, "Rules list");
+      const btn = () => document.querySelector('#shareBox [data-share="' + act + '"]:not(:disabled)');
+      if (!await until(btn)) throw new Error(id + ": no " + act + " button (" + document.getElementById("shareBody").textContent + ")");
+      btn().click();
+      if (!await until(async () => (await shared(id)) === (act === "on"))) throw new Error(id + ": " + act + " didn't save");
+    };
+    for (const id of [window.__list, "0"]) {
+      await press("on", id);
+      if (!await until(() => document.getElementById("shareLink"))) throw new Error(id + ": no link shown");
+      const link = document.getElementById("shareLink").value;
+      if (!link.endsWith("/?list=" + ftapi.uid + "." + id)) throw new Error("the link: " + link);
+      document.getElementById("shareBox").close();
+    }
+    await press("off", window.__list);
+    document.getElementById("shareBox").close();
+    await press("on", window.__list);
+    document.getElementById("shareBox").close();
+    window.__sharedList = window.__list;
+  });
+  const sharedList = await fan.page.evaluate(() => window.__sharedList);
   await step(fan, "playlists: delete the list", () => firetable.actions.deleteLists([window.__list]));
 
   await step(fan, "profile: avatar style, your Bouletmaton (saved in the builder), public name, featured card", async () => {
@@ -273,7 +298,8 @@ try {
     });
     const refused = fan.denied.slice(before);
     fan.denied.length = before;
-    check(/users\/dj1\/mod/.test(refused.join()) && /Couldn't save the new mod/.test(told),
+    // (one write with its mod log line: js/mod-actions.js)
+    check(/users\/dj1\/mod|update at \/ failed/.test(refused.join()) && /Couldn't save the new mod/.test(told),
       "a refused save shows a message (" + told + ")");
   }
   await step(fan, "log out (closed, offline, status)", () => ftapi.actions.logOut());
@@ -283,10 +309,93 @@ try {
   const mod = await signedIn("modsy@rules.test", MOD);
   check(!mod.denied.length, "signing in" + (mod.denied.length ? " — refused: " + [...new Set(mod.denied)].join("; ") : ""));
   mod.denied.length = 0;
-  await step(mod, "remove a chat message", () => ftapi.actions.deleteChat("fother1"));
+  await step(mod, "remove a chat message (with its mod log line)", () => ftapi.actions.deleteChat("fother1", { id: "dj1", name: "dj1", txt: "hello room" }));
+  await step(mod, "Room safety: slow mode, the new-account wait, links, the word filter (each logged)", async () => {
+    const A = ftapi.actions;
+    const ok = [await A.setRoomSetting("newAccountMinutes", 10, "10 minutes"), await A.setRoomSetting("newAccountMinutes", 0, "off"),
+      await A.setRoomSetting("linksModsOnly", true), await A.setRoomSetting("linksModsOnly", false),
+      await A.setFilterWords("badword\nworse*"), await A.setRoomSetting("slowSeconds", 30, "30 seconds")];
+    if (ok.indexOf(false) !== -1) throw new Error("not saved: " + ok.join());
+  });
+  await step(mod, "the card's menu: Resident DJ on and off, mute a member (js/mod-kit.js)", async (fan) => {
+    await firetable.ui.loadModTools();
+    if (!(await ftapi.actions.setResident(fan, true)) || !(await ftapi.actions.setResident(fan, false))) throw new Error("Resident DJ not saved");
+    if (!(await ftapi.actions.mute(fan, 15 * 60000, "15 minutes"))) throw new Error("the mute wasn't saved");
+  }, FAN);
+  await step(mod, "/lock and /move go to the bot as commands", async () => {
+    firetable.chatCommands.send("/lock");
+    firetable.chatCommands.send("/move dj1 1");
+    await new Promise((r) => setTimeout(r, 500));
+  });
+  await step(mod, "the Mod tab: Room safety, who's muted and the mod log", async () => {
+    firetable.ui.openAccount("mod-tab");
+    for (let i = 0; i < 50 && (document.querySelectorAll("#mo-log li time").length < 8 || !/fan, until/.test(document.getElementById("mo-mutes").textContent)); i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const log = document.getElementById("mo-log").textContent, mutes = document.getElementById("mo-mutes").textContent;
+    if (!/modsy set slow mode to 30 seconds/.test(log) || !/modsy hid a message from dj1/.test(log)) throw new Error("the mod log: " + log);
+    if (!/fan, until/.test(mutes)) throw new Error("who's muted: " + mutes);
+    if (document.getElementById("mo-slow").value !== "30") throw new Error("slow mode shows " + document.getElementById("mo-slow").value);
+    document.getElementById("accountSettingsBox").close();
+  });
   await step(mod, "fix a play's artist and title (history, global tags and the tag log)", () =>
     new Promise((r, j) => ftapi.actions.editTag(1, "dQw4w9WgXcQ", "New Artist - New Title", "h1", "songHistory", (e) => (e ? j(e) : r()))));
   check(!mod.errors.length, "no page errors for the mod" + (mod.errors.length ? ": " + mod.errors.join("; ") : ""));
+
+  console.log("-- a muted member, then slow mode (js/chat-gate.js)");
+  const fan2 = await signedIn("fan@rules.test", FAN);
+  fan2.denied.length = 0;
+  await step(fan2, "muted: the box is off and says until when; a message isn't sent; Hop on still goes", async () => {
+    for (let i = 0; i < 30 && !document.getElementById("newchat").disabled; i++) await new Promise((r) => setTimeout(r, 100));
+    const note = document.getElementById("chatGateNote");
+    if (!document.getElementById("newchat").disabled || !/You're muted until .+ You can still DJ\./.test(note.textContent)) throw new Error("the box: " + (note && note.textContent));
+    if ((await ftapi.actions.sendChat("while muted")) !== false) throw new Error("a muted message was sent");
+    await ftapi.actions.sendBotCommand("!addme");
+  });
+  await step(mod, "unmute (the mute ends now)", async (fan) => {
+    if (!(await ftapi.actions.unmute(fan))) throw new Error("the unmute wasn't saved");
+  }, FAN);
+  await step(fan2, "slow mode: one message goes, the next waits (and says how long); the text stays", async () => {
+    for (let i = 0; i < 30 && document.getElementById("newchat").disabled; i++) await new Promise((r) => setTimeout(r, 100));
+    if (firetable.chatGate.blocked("x")) throw new Error("still held back: " + firetable.chatGate.blocked("x"));
+    const box = document.getElementById("newchat");
+    box.value = "after the mute";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    for (let i = 0; i < 30 && !/Slow mode/.test(document.getElementById("chatGateNote").textContent); i++) await new Promise((r) => setTimeout(r, 100));
+    box.value = "too soon";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    if (box.value !== "too soon" || !/Slow mode: you can send another message in \d+ seconds/.test(document.getElementById("ft-toast").textContent)) {
+      throw new Error("the second message: box " + box.value + ", toast " + document.getElementById("ft-toast").textContent);
+    }
+  });
+  await step(fan2, "log out again", () => ftapi.actions.logOut());
+  check(!fan2.errors.length, "no page errors for the muted member" + (fan2.errors.length ? ": " + fan2.errors.join("; ") : ""));
+
+  console.log("-- a visitor opens shared playlists' links (js/discover-list.js)");
+  {
+    const ctx = await browser.newContext();
+    await stubAvatars(ctx);
+    const page = await ctx.newPage();
+    const denied = [], errors = [];
+    page.on("console", (m) => { if (/permission[_ ]denied/i.test(m.text())) denied.push(m.text().replace(/^.*FIREBASE WARNING:\s*/, "")); });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openPage(page, SITE + "?list=" + FAN + ".0");
+    await page.waitForFunction(() => document.querySelectorAll("#dBrowse .hist-entry").length > 0, null, { timeout: 30000 }).catch(() => {});
+    const seen = await page.evaluate(() => ({
+      hash: location.hash, search: location.search, rows: document.querySelectorAll("#dBrowse .hist-entry").length,
+      facts: document.querySelector("#dBrowse .d-facts") ? document.querySelector("#dBrowse .d-facts").textContent : "",
+      save: !!document.querySelector('#dBrowse .d-saveall[data-list="shared"]')
+    }));
+    check(seen.hash === "#discover/list/" + FAN + ".0" && !seen.search && seen.rows >= 1 && /A playlist by fan/.test(seen.facts) && seen.save,
+      "a visitor sees a shared Default list's songs, whose it is, Play all and Save a copy (" + JSON.stringify(seen) + ")");
+    // the deleted list's share went with it (deleteLists): its link says it isn't shared
+    await page.evaluate((sub) => { location.hash = "#discover/list/" + sub; }, FAN + "." + sharedList);
+    await page.waitForFunction(() => !!document.querySelector("#dBrowse .d-listgone"), null, { timeout: 15000 }).catch(() => {});
+    const goneText = await page.evaluate(() => (document.querySelector("#dBrowse .d-listgone") || {}).textContent || "");
+    check(/isn't shared any more/.test(goneText) && /Go to Discover/.test(goneText), "a deleted list's link says it isn't shared any more, with a way back (" + goneText.slice(0, 80) + ")");
+    check(!denied.length && !errors.length, "the visitor's reads all pass the rules" + (denied.length ? " — refused: " + [...new Set(denied)].join("; ") : "") + (errors.length ? "; errors: " + errors.join("; ") : ""));
+    await ctx.close();
+  }
 
   console.log("-- a visitor's browser reports an error and how fast the visit felt (js/telemetry.js)");
   const vctx = await browser.newContext();
@@ -310,6 +419,7 @@ try {
     reply: mine.some((m) => m.txt === "a reply from the rules test" && m.replyTo === "other1"),
     mention: !(db.mentions && db.mentions[FAN] && db.mentions[FAN].m1),
     lists: !db.playlists || !db.playlists[FAN] || !Object.keys(db.playlists[FAN]).length,
+    shared: !!((db.sharedLists || {})[FAN] || {})["0"] && !((db.sharedLists || {})[FAN] || {})[sharedList],
     queue: Object.keys((db.queues || {})[FAN] || {}).length >= 1,
     prefs: (db.playlistPrefs || {})[FAN] && db.playlistPrefs[FAN].defaultName === "My default",
     turntable: /^[0-9a-f]{1,24}$/.test(me.ttAvatar || "") && /^black;e1faa9,/.test(me.ttLaptop || ""),
@@ -317,6 +427,9 @@ try {
     presence: me.status === false && typeof me.closed === "number" && typeof me.offlineAt === "number" && typeof me.joined === "number",
     grab: !!(db.grabs && db.grabs.dj1 && Object.values(db.grabs.dj1).some((t) => t[FAN])),
     hidden: db.chatFeed.fother1.hidden === true,
+    modLog: ["delete", "newaccount", "links", "words", "slow", "resident", "unresident", "mute", "unmute"].every((act) => Object.values(db.modLog || {}).some((e) => e.act === act && e.by === MOD)),
+    moderation: db.roomSettings.slowSeconds === 30 && db.modSettings.words === "badword\nworse*" && db.muted[FAN].until <= Date.now() && db.users[FAN].resident === false &&
+      typeof (db.lastChat || {})[FAN] === "number" && mine.some((m) => m.txt === "after the mute") && !mine.some((m) => m.txt === "while muted" || m.txt === "too soon"),
     reports: Object.values(db.clientErrors || {}).some((e) => /apply/.test(e.m) && /^js\/helpers\.js/.test(e.f) && e.u === false) &&
       Object.values(db.clientVitals || {}).some((v) => v.view === "live" && typeof v.ttfb === "number"),
     tags: db.songHistory.h1.artist === "New Artist" && db.globalTracks["1dQw4w9WgXcQ"].title === "New Title" && Object.values(db.tagLog || {}).some((t) => t.by === MOD && t.fa === "Old Artist" && t.ft === "Old Title")

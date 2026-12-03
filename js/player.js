@@ -18,7 +18,7 @@
  * Creates the YT.Player instance inside #playerArea.
  */
 function onYouTubeIframeAPIReady() {
-  if (firetable._ytPlayerCreated) return; // called by YouTube and by the check below
+  if (firetable._ytPlayerCreated || ftPopout) return; // called by YouTube and by the check below; a popped-out chat plays nothing
   firetable._ytPlayerCreated = true;
   var frame = document.getElementById('screenFrame');
   var stage = document.getElementById('djStage');
@@ -98,7 +98,7 @@ function keepFocusOut(id) {
 function onPlayerReady(event) {
   firetable.ytLoaded = true;
   keepFocusOut('playerArea'); // the iframe is certainly in place now
-  player.setVolume(firetable.utilities.getEffectiveVolume());
+  player.setVolume(firetable.utilities.getEffectiveVolume(!firetable.preview));
 
   // ── Resume song if one was already playing when YT loaded ──
   // (with nothing playing, the player's placeholder video doesn't start: firetable.media.hush)
@@ -582,7 +582,7 @@ firetable.media = {
     var url = SC_API_TRACK_URL + cid;
     opts = opts || {};
     if (firetable.scwidget) return firetable.scwidget.load(url, opts);
-    if (typeof SC === "undefined" || !SC.Widget) return; // SoundCloud's script was blocked
+    if (typeof SC === "undefined" || !SC.Widget || ftPopout) return; // SoundCloud's script was blocked, or a popped-out chat
     var iframe = document.getElementById("sc-widget");
     var params = new URLSearchParams({ url: url, show_artwork: "false" });
     Object.keys(opts).forEach(function (k) { if (k !== "callback") params.set(k, String(opts[k])); });
@@ -591,7 +591,7 @@ firetable.media = {
     w.bind(SC.Widget.Events.READY, function () {
       // When a SC track starts playing, apply volume + seek
       w.bind(SC.Widget.Events.PLAY, function () {
-        w.setVolume(firetable.utilities.getEffectiveVolume());
+        w.setVolume(firetable.utilities.getEffectiveVolume(!firetable.preview));
         // Previews start where asked; the room's song joins the room where it is now
         if (firetable.preview) {
           if (firetable.scSeek) w.seekTo(firetable.scSeek);

@@ -258,7 +258,8 @@ firetable.actions = firetable.actions || {};
     rename: function (id) { firetable.actions.openRenameList(id); },
     dupes: removeDupes,
     "export": function (id) { firetable.actions.exportList(id, pickedName()); },
-    check: checkBroken
+    check: checkBroken,
+    share: function (id) { firetable.actions.shareList(id, pickedName()); }
   };
 
   function bindListMenu() {
