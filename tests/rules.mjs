@@ -357,6 +357,8 @@ try {
   }, FAN);
   await step(fan2, "slow mode: one message goes, the next waits (and says how long); the text stays", async () => {
     for (let i = 0; i < 30 && document.getElementById("newchat").disabled; i++) await new Promise((r) => setTimeout(r, 100));
+    // this member's chat at the start can be under 30 seconds ago on a fast run: wait out slow mode's countdown
+    for (let i = 0; i < 320 && /^Slow mode/.test(firetable.chatGate.blocked("x")); i++) await new Promise((r) => setTimeout(r, 100));
     if (firetable.chatGate.blocked("x")) throw new Error("still held back: " + firetable.chatGate.blocked("x"));
     const box = document.getElementById("newchat");
     box.value = "after the mute";
