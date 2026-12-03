@@ -419,6 +419,8 @@ firetable.media = {
   /** Seconds before the room's song ends within which its video running out is just the song ending */
   ENDING_S: 5,
   _poster: null,
+  /** @type {boolean}  The room's current song has played here (a pause after that isn't autoplay being held back) */
+  roomPlayed: false,
 
   /** The preview that starts a quarter of the way in when it first plays (null: none waiting). */
   quarterFor: null,
@@ -519,6 +521,9 @@ firetable.media = {
   onYouTubeState: function (state) {
     var m = firetable.media;
     m.ytState = state;
+    if (state === 1 && !firetable.preview) m.roomPlayed = true;
+    // paused by itself part way through: it plays on (js/yt-resume.js); the stall timer below still shows Listen live if it doesn't
+    if (state === 2 && m.roomPlayed && !firetable.preview) ftLazy.own("resume-js", "js/yt-resume.js").then(function () { m.selfResume(); }, function () {});
     if (state === 1 || state === 5) m.noCaptions(player); // playing, or a video cued
     m.poster();
     if (state === 0 && firetable.preview === "discover" && firetable.discover) firetable.discover.onEnded();
@@ -693,6 +698,7 @@ firetable.media = {
     clearTimeout(m._stallTimer);
     m.ytState = null;
     m.ytError = false;
+    m.roomPlayed = false;
     m.hideVideo(); // hide the video again until the new one has been playing a moment
     clearTimeout(m._scTimer);
     m.scBlocked = false;
