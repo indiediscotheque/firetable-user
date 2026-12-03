@@ -8512,6 +8512,13 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
   }
 }
 
+/* a shared list (js/playlist-share.js): anyone with its link can see it */
+.plx-shared {
+  display: inline-flex; align-items: center; gap: .25rem; padding: 0 .45rem;
+  font-size: var(--fs-meta); color: var(--color-accent);
+  & i { font-size: 1rem; }
+}
+
 /* Kept to: a quiet picker that brightens once a list is kept to something */
 #plIndexList .plx-format {
   width: 100%; height: 1.875rem; padding: 0 1.6rem 0 .55rem; line-height: 1.875rem;

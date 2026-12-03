@@ -222,6 +222,31 @@ try {
     }
     if (job) throw new Error("the Spotify job wasn't taken back");
   });
+  await step(fan, "share a playlist and the Default list, stop sharing one and share it again (js/playlist-share.js)", async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn) => { for (let i = 0; i < 80; i++) { if (await fn()) return true; await wait(100); } return false; };
+    const shared = async (id) => (await ftapi.db().ref("sharedLists/" + ftapi.uid + "/" + id).once("value")).exists();
+    const press = async (act, id) => {
+      await firetable.actions.shareList(id, "Rules list");
+      const btn = () => document.querySelector('#shareBox [data-share="' + act + '"]:not(:disabled)');
+      if (!await until(btn)) throw new Error(id + ": no " + act + " button (" + document.getElementById("shareBody").textContent + ")");
+      btn().click();
+      if (!await until(async () => (await shared(id)) === (act === "on"))) throw new Error(id + ": " + act + " didn't save");
+    };
+    for (const id of [window.__list, "0"]) {
+      await press("on", id);
+      if (!await until(() => document.getElementById("shareLink"))) throw new Error(id + ": no link shown");
+      const link = document.getElementById("shareLink").value;
+      if (!link.endsWith("/?list=" + ftapi.uid + "." + id)) throw new Error("the link: " + link);
+      document.getElementById("shareBox").close();
+    }
+    await press("off", window.__list);
+    document.getElementById("shareBox").close();
+    await press("on", window.__list);
+    document.getElementById("shareBox").close();
+    window.__sharedList = window.__list;
+  });
+  const sharedList = await fan.page.evaluate(() => window.__sharedList);
   await step(fan, "playlists: delete the list", () => firetable.actions.deleteLists([window.__list]));
 
   await step(fan, "profile: avatar style, your Bouletmaton (saved in the builder), public name, featured card", async () => {
@@ -288,6 +313,32 @@ try {
     new Promise((r, j) => ftapi.actions.editTag(1, "dQw4w9WgXcQ", "New Artist - New Title", "h1", "songHistory", (e) => (e ? j(e) : r()))));
   check(!mod.errors.length, "no page errors for the mod" + (mod.errors.length ? ": " + mod.errors.join("; ") : ""));
 
+  console.log("-- a visitor opens shared playlists' links (js/discover-list.js)");
+  {
+    const ctx = await browser.newContext();
+    await stubAvatars(ctx);
+    const page = await ctx.newPage();
+    const denied = [], errors = [];
+    page.on("console", (m) => { if (/permission[_ ]denied/i.test(m.text())) denied.push(m.text().replace(/^.*FIREBASE WARNING:\s*/, "")); });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openPage(page, SITE + "?list=" + FAN + ".0");
+    await page.waitForFunction(() => document.querySelectorAll("#dBrowse .hist-entry").length > 0, null, { timeout: 30000 }).catch(() => {});
+    const seen = await page.evaluate(() => ({
+      hash: location.hash, search: location.search, rows: document.querySelectorAll("#dBrowse .hist-entry").length,
+      facts: document.querySelector("#dBrowse .d-facts") ? document.querySelector("#dBrowse .d-facts").textContent : "",
+      save: !!document.querySelector('#dBrowse .d-saveall[data-list="shared"]')
+    }));
+    check(seen.hash === "#discover/list/" + FAN + ".0" && !seen.search && seen.rows >= 1 && /A playlist by fan/.test(seen.facts) && seen.save,
+      "a visitor sees a shared Default list's songs, whose it is, Play all and Save a copy (" + JSON.stringify(seen) + ")");
+    // the deleted list's share went with it (deleteLists): its link says it isn't shared
+    await page.evaluate((sub) => { location.hash = "#discover/list/" + sub; }, FAN + "." + sharedList);
+    await page.waitForFunction(() => !!document.querySelector("#dBrowse .d-listgone"), null, { timeout: 15000 }).catch(() => {});
+    const goneText = await page.evaluate(() => (document.querySelector("#dBrowse .d-listgone") || {}).textContent || "");
+    check(/isn't shared any more/.test(goneText) && /Go to Discover/.test(goneText), "a deleted list's link says it isn't shared any more, with a way back (" + goneText.slice(0, 80) + ")");
+    check(!denied.length && !errors.length, "the visitor's reads all pass the rules" + (denied.length ? " — refused: " + [...new Set(denied)].join("; ") : "") + (errors.length ? "; errors: " + errors.join("; ") : ""));
+    await ctx.close();
+  }
+
   console.log("-- a visitor's browser reports an error and how fast the visit felt (js/telemetry.js)");
   const vctx = await browser.newContext();
   await stubAvatars(vctx);
@@ -310,6 +361,7 @@ try {
     reply: mine.some((m) => m.txt === "a reply from the rules test" && m.replyTo === "other1"),
     mention: !(db.mentions && db.mentions[FAN] && db.mentions[FAN].m1),
     lists: !db.playlists || !db.playlists[FAN] || !Object.keys(db.playlists[FAN]).length,
+    shared: !!((db.sharedLists || {})[FAN] || {})["0"] && !((db.sharedLists || {})[FAN] || {})[sharedList],
     queue: Object.keys((db.queues || {})[FAN] || {}).length >= 1,
     prefs: (db.playlistPrefs || {})[FAN] && db.playlistPrefs[FAN].defaultName === "My default",
     turntable: /^[0-9a-f]{1,24}$/.test(me.ttAvatar || "") && /^black;e1faa9,/.test(me.ttLaptop || ""),

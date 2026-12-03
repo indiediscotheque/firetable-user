@@ -421,7 +421,7 @@ firetable.ui.setupRoomEvents = function () {
 
       if (firetable.ytLoaded && !firetable.preview) {
         if (firetable.scLoaded) firetable.scwidget.pause();
-        var thevol = firetable.utilities.getEffectiveVolume();
+        var thevol = firetable.utilities.getEffectiveVolume(true);
         player.setVolume(thevol);
         if (firetable.scwidget) firetable.scwidget.setVolume(thevol);
         if (!firetable.disableMediaPlayback) player.loadVideoById(data.cid, secSince, "large");
@@ -446,7 +446,7 @@ firetable.ui.setupRoomEvents = function () {
             auto_play: true,
             single_active: false,
             callback: function () {
-              var vol = firetable.utilities.getEffectiveVolume();
+              var vol = firetable.utilities.getEffectiveVolume(true);
               // (YouTube may not have loaded, e.g. blocked by an extension)
               if (firetable.ytLoaded) player.setVolume(vol);
               firetable.scwidget.setVolume(vol);

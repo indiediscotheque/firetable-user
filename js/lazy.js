@@ -440,3 +440,40 @@ firetable.userTip = (function () {
   };
   return stub;
 })();
+
+/*
+ * Snooze this song (js/snooze.js), the first time its button (beside the
+ * volume) or Z is pressed; once it's here it answers its button itself.
+ */
+(function () {
+  var btn = document.getElementById("snoozeBtn");
+  if (!btn) return;
+  btn.addEventListener("click", function first() {
+    btn.removeEventListener("click", first);
+    ftLazy.own("snooze-js", "js/snooze.js").then(function () { firetable.snooze.toggle(); }, function () {
+      btn.addEventListener("click", first);
+      firetable.ui.toast("Couldn't load Snooze. Check your connection and try again.", "error");
+    });
+  });
+})();
+
+/*
+ * Sharing a playlist (js/playlist-share.js), the first time Share is chosen
+ * in the playlist's ⋮ or All playlists' row ⋮. A shared playlist's link,
+ * <site>/?list=<uid>.<listId>, opens its page in Discover
+ * (#discover/list/…, js/discover-list.js).
+ */
+firetable.actions = firetable.actions || {};
+(function () {
+  var stub = firetable.actions.shareList = function (id, name) {
+    return ftLazy.own("share-js", "js/playlist-share.js").then(function () {
+      if (firetable.actions.shareList !== stub) firetable.actions.shareList(id, name);
+    }, function () {
+      firetable.ui.toast("Couldn't load Share. Check your connection and try again.", "error");
+    });
+  };
+  var q = /[?&]list=([A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,40})(?:&|$)/.exec(location.search);
+  if (!q) return;
+  var rest = location.search.replace(/([?&])list=[^&]*&?/, "$1").replace(/[?&]$/, "");
+  try { history.replaceState(history.state, "", location.pathname + rest + "#discover/list/" + q[1]); } catch (e) { /* stays as it is */ }
+})();

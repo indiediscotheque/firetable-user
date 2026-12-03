@@ -114,6 +114,14 @@
 	<meta name="poster-css" content="css/screen-poster.css?v=01.12.08" />
 	<!-- The room's song playing on when it pauses by itself: js/player.js loads it the first time that happens -->
 	<meta name="resume-js" content="js/yt-resume.js?v=01.12.08" />
+	<!-- loaded on first use (js/lazy.js, js/discover.js): Snooze, Share a playlist, a shared playlist's page, a chart's embed code -->
+	<meta name="snooze-js" content="js/snooze.js?v=01.12.08" />
+	<meta name="snooze-css" content="css/snooze.css?v=01.12.08" />
+	<meta name="share-js" content="js/playlist-share.js?v=01.12.08" />
+	<meta name="share-css" content="css/share.css?v=01.12.08" />
+	<meta name="share-link-js" content="js/share-link.js?v=01.12.08" />
+	<meta name="list-page-js" content="js/discover-list.js?v=01.12.08" />
+	<meta name="chart-embed-js" content="js/chart-embed.js?v=01.12.08" />
 </head>
 
 <body>
@@ -248,6 +256,10 @@
 					<i class="material-symbols-outlined" aria-hidden="true">cast</i>
 				</button>
 				<span id="tip-st-cast" role="tooltip" class="ft-tip" style="position-anchor: --tip-st-cast">Play on a speaker or TV</span>
+				<button type="button" class="butt graybutt iconbutt" id="snoozeBtn" aria-label="Snooze this song" aria-pressed="false" style="anchor-name: --tip-snoozeBtn" aria-describedby="tip-snoozeBtn">
+					<i class="material-symbols-outlined" aria-hidden="true">music_off</i>
+				</button>
+				<span id="tip-snoozeBtn" role="tooltip" class="ft-tip" style="position-anchor: --tip-snoozeBtn">Snooze this song</span>
 				<button class="butt graybutt iconbutt" id="fullscreenBtn" aria-label="Full screen" tabindex="0" hidden style="anchor-name: --tip-fullscreenBtn" aria-describedby="tip-fullscreenBtn">
 					<i class="material-symbols-outlined" aria-hidden="true">fullscreen</i>
 				</button>
@@ -928,6 +940,7 @@
 			<button type="button" role="menuitem" class="butt graybutt" data-act="merge"><i class="material-symbols-outlined" aria-hidden="true">merge_type</i> Merge playlists…</button>
 			<button type="button" role="menuitem" class="butt graybutt" data-act="check"><i class="material-symbols-outlined" aria-hidden="true">troubleshoot</i> Check for broken tracks</button>
 			<button type="button" role="menuitem" class="butt graybutt" data-act="export"><i class="material-symbols-outlined" aria-hidden="true">file_download</i> Export as a list of songs</button>
+			<button type="button" role="menuitem" class="butt graybutt" data-act="share"><i class="material-symbols-outlined" aria-hidden="true">share</i> Share…</button>
 			<hr class="ft-menu-sep" />
 			<button type="button" role="menuitem" class="butt graybutt ft-menu-danger" data-act="delete"><i class="material-symbols-outlined" aria-hidden="true">delete</i> Delete this playlist…</button>
 		</div>
@@ -975,6 +988,7 @@
 		<div class="ft-popover-box ft-menu" role="menu" aria-label="Playlist options">
 			<button type="button" role="menuitem" class="butt graybutt" data-act="rename"><i class="material-symbols-outlined" aria-hidden="true">edit</i> Rename</button>
 			<button type="button" role="menuitem" class="butt graybutt" data-act="check"><i class="material-symbols-outlined" aria-hidden="true">troubleshoot</i> Check for broken tracks</button>
+			<button type="button" role="menuitem" class="butt graybutt" data-act="share"><i class="material-symbols-outlined" aria-hidden="true">share</i> Share…</button>
 			<button type="button" role="menuitem" class="butt graybutt ft-menu-danger" data-act="delete"><i class="material-symbols-outlined" aria-hidden="true">delete</i> Delete…</button>
 		</div>
 	</div>
@@ -1334,6 +1348,7 @@
 					<dt><kbd>H</kbd></dt><dd>Fire the song playing ("h0t tracks")</dd>
 					<dt><kbd>G</kbd></dt><dd>Grab it to the playlist you grabbed to last</dd>
 					<dt><kbd>M</kbd></dt><dd>Mute or unmute</dd>
+					<dt><kbd>Z</kbd></dt><dd>Snooze the room's song (quiet for you until the next one), or unsnooze it</dd>
 					<dt><kbd>F</kbd></dt><dd>The full-screen player; <kbd>V</kbd> there turns the video on or off</dd>
 					<dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
 					<dt><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd>The previous or next song in Discover</dd>

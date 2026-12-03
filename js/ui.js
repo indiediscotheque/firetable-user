@@ -927,7 +927,7 @@ function bindLiveTabs() {
 }
 
 /**
- * Keys (1.18): H Fire ("h0t tracks"), G Grab, M mute, L light mode, T the
+ * Keys (1.18): H Fire ("h0t tracks"), G Grab, M mute, Z snooze, L light mode, T the
  * selected songs to the top, ? the list of keys and commands (#helpBox).
  * Never while typing, with Ctrl, Cmd or Alt held, or over a dialog. F, V,
  * Space, / and Shift+arrows are Discover's (discover.js).
@@ -958,7 +958,7 @@ function bindKeys() {
     if (k === "?") { e.preventDefault(); firetable.ui.openHelp(); }
     else if (k === "h" && press("fire")) e.preventDefault();
     else if (k === "g" && press("grab")) e.preventDefault();
-    else if (k === "m" && press("volstatus")) e.preventDefault();
+    else if ((k === "m" && press("volstatus")) || (k === "z" && press("snoozeBtn"))) e.preventDefault();
     else if (k === "l") { e.preventDefault(); firetable.ui.toggleLook(); }
     else if (k === "t" && queue && queue.classList.contains("cr-selecting") && press("cr-bulkTop")) e.preventDefault();
   });

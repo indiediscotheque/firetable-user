@@ -1,0 +1,48 @@
+/* Snooze this song (js/snooze.js loads this the first time it's used) */
+
+/* the line on the stage while snoozed, at the top in the middle, clear of the
+   corners (the stage's tools, "Listen live") */
+.snooze-note {
+    position: absolute;
+    z-index: 4;
+    top: var(--pad3);
+    left: 50%;
+    translate: -50% 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pad2);
+    max-width: calc(100% - 2 * var(--pad4));
+    padding: var(--pad1) var(--pad1) var(--pad1) var(--pad3);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+    color: var(--color-text);
+    box-shadow: 0 0.5rem 1.5rem -0.5rem var(--shadow-color);
+    font-size: var(--fs-meta);
+
+    &[hidden] { display: none; }
+    & > [class*="material-symbols-"] { flex: none; font-size: 1.25rem; }
+    & .snooze-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .butt { flex: none; }
+}
+
+/* on a narrow stage the video toggle shows its icon alone (its words stay its name) */
+@container (max-width: 30rem) {
+    .snooze-note .snooze-video span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* the snooze button lit while it's on (the bar's tone where it's in the bar) */
+#snoozeBtn.on [class*="material-symbols-"] { color: var(--color-accent); }
+
+/* the video hidden while snoozed, if you asked: only the room's song (Discover's
+   own song plays in the same player, body.pb-elsewhere) */
+body.snooze-novideo:not(.pb-elsewhere) #playerArea { visibility: hidden; }
+
+/* the Turntable theme keeps its stage: the line sits on its screen */
+body.tt-skin .snooze-note { top: calc(var(--tt-y, 0px) + 40px * var(--tt-s, 1)); }

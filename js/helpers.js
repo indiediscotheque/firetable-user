@@ -14,11 +14,15 @@ firetable.utilities = {
   /**
    * Return the effective playback volume, respecting mute state.
    * Avoids the `parseInt("0") || DEFAULT_VOLUME` bug that causes loud bursts.
+   * The room's own song (room true) is also silent while you've snoozed it
+   * (js/snooze.js: firetable.snoozedFor is its start time, so the next song,
+   * or a skip, plays at your volume again); previews and Discover aren't.
+   * @param {boolean} [room] - for the room's song
    * @returns {number} 0 when muted, otherwise the stored volume (or DEFAULT_VOLUME).
    */
-  getEffectiveVolume: function () {
-    var muted = localStorage[STORAGE.mute];
-    if (muted && muted !== "false") return 0;
+  getEffectiveVolume: function (room) {
+    var muted = localStorage[STORAGE.mute], s = firetable.song;
+    if ((muted && muted !== "false") || (room && s && s.started && firetable.snoozedFor === s.started)) return 0;
     var vol = parseInt(localStorage[STORAGE.volume], 10);
     return isNaN(vol) ? DEFAULT_VOLUME : vol;
   },
@@ -899,7 +903,7 @@ firetable.utilities = {
 
     var secSince = Math.floor(timeSince / 1000);
 
-    var vol = firetable.utilities.getEffectiveVolume();
+    var vol = firetable.utilities.getEffectiveVolume(true);
 
     if (data.type === MEDIA_YOUTUBE) {
       if (firetable.scLoaded) firetable.scwidget.pause();
