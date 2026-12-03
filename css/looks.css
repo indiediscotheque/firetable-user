@@ -4047,6 +4047,10 @@ input.ft-filter {
     gap: 0;
     min-width: 11rem;
     padding: var(--pad1);
+    /* a long menu on a short window scrolls rather than running off it */
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .ft-menu .ft-menu-danger {

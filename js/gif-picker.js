@@ -167,10 +167,13 @@ firetable.gifPicker = (function () {
     grid.addEventListener("scroll", function () {
       if (state.hasNext && !state.loading && grid.scrollTop + grid.clientHeight > grid.scrollHeight - 160) load();
     }, { passive: true });
+    // the button says it's closed as it closes (toggle comes a moment later)
+    el.addEventListener("beforetoggle", function (e) {
+      if (e.newState === "closed" && button) { button.setAttribute("aria-expanded", "false"); button.classList.remove("on"); }
+    });
     el.addEventListener("toggle", function (e) {
       if (e.newState === "open") return;
       clearTimeout(timer);
-      if (button) { button.setAttribute("aria-expanded", "false"); button.classList.remove("on"); }
       // Escape or a click elsewhere: back to the button, unless the click took focus somewhere
       if (!document.activeElement || document.activeElement === document.body || el.contains(document.activeElement)) {
         if (button && !button.disabled) button.focus();

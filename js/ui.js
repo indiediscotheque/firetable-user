@@ -64,7 +64,7 @@ firetable.ui.positionPopover = function (anchorEl, floatingEl, arrowEl, preferre
         preferredPlacement
           ? FloatingUIDOM.flip()
           : FloatingUIDOM.autoPlacement({ padding: 8 }),
-        FloatingUIDOM.shift({ padding: 8 }),
+        FloatingUIDOM.shift({ padding: 8, crossAxis: true }), // crossAxis: a tall menu stays on screen
         arrowEl ? FloatingUIDOM.arrow({ element: arrowEl, padding: 8 }) : null
       ]
     };
