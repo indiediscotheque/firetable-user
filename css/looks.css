@@ -4985,6 +4985,8 @@ body.d-queue-here .cr-djtag > span {
 
 .chatContent {
     flex: 1;
+    /* a flex item: without this, a one-line reply quote widens the message past the chat */
+    min-width: 0;
 }
 
 /* the role icon is the people list's: filled, and as grey as the name */
@@ -8248,7 +8250,7 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
     cursor: pointer;
 }
 .chatQuote:hover { color: var(--color-text-light); }
-.chatQuote > i { font-size: 0.9rem; transform: scaleX(-1); }
+.chatQuote > i { flex: none; font-size: 0.9rem; transform: scaleX(-1); }
 .chatQuote > b { flex: none; font-weight: 600; color: var(--color-text-light); }
 .chatQuote > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .chatQuote img.emoji { width: 1em; height: 1em; vertical-align: -0.1em; }
