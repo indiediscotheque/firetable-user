@@ -23,14 +23,21 @@
 // Facebook:  FACEBOOK_PAGE_ID, FACEBOOK_PAGE_TOKEN
 // Threads:   THREADS_TOKEN (renewed here weekly), THREADS_USER_ID optional
 // GRAPH_API_VERSION picks the Graph API version (default v23.0).
+//
+// Polls ("which takes number one?", versus.mjs): Threads carries a real one
+// on a text post. Instagram attaches one under a picture's caption with
+// Facebook Login only; with Instagram Login the caption asks for a comment.
 // Never deployed (tools/).
 
 import { http, form, sleep, plain, artists, Handoff } from "../util.mjs";
 import { caption, altText } from "../captions.mjs";
+import { answers } from "../versus.mjs";
 
 const WEEK = 7 * 86400000;
 const ver = (env) => env.GRAPH_API_VERSION || "v23.0";
 const list = (s) => String(s == null ? "" : s).split(",").map((x) => x.trim()).filter(Boolean);
+// a Reel's cover: a moment after the record has slid out of its sleeve (render.mjs, SLIDE), in milliseconds
+const THUMB = "1500";
 /** Many pictures for a carousel, else one. */
 const kitReady = (env) => !!(env.STUDIO_DISCORD_WEBHOOK || (env.STUDIO_TELEGRAM_CHAT_ID && env.TELEGRAM_BOT_TOKEN));
 const carousel = (post) => post.media.slides && post.media.slides.length > 1 ? post.media.slides : null;
@@ -96,14 +103,14 @@ async function igSetup(ctx) {
     const first = plain(artists(sound.artist)[0] || sound.artist);
     return ((j && j.audio) || []).find((a) => plain(a.title) === plain(sound.title) && plain(a.display_artist || "").includes(first)) || null;
   };
-  return { user, call, wait, publish, track };
+  return { user, call, wait, publish, track, music };
 }
 
 export const instagram = {
   name: "instagram",
   needs: ["INSTAGRAM_TOKEN"],
   async publish(post, ctx) {
-    const { user, call, wait, publish, track } = await igSetup(ctx);
+    const { user, call, wait, publish, track, music } = await igSetup(ctx);
     const text = caption(post, "instagram");
     const alt = altText(post);
     const collab = ctx.env.INSTAGRAM_COLLAB === "false" ? [] : [...new Set((post.mentions && post.mentions.instagram) || [])].slice(0, 3);
@@ -144,15 +151,18 @@ export const instagram = {
       ctx.log(`instagram: music "${a.title}" by ${a.display_artist}`);
       const trial = list(ctx.env.INSTAGRAM_TRIAL == null ? "fresh,onthisday,fires" : ctx.env.INSTAGRAM_TRIAL).includes(post.kind);
       creation = (await tolerant((extra) => call(`${user}/media`, {
-        media_type: "REELS", video_url: ctx.url(post.media.video), caption: text, share_to_feed: "true", thumb_offset: "0",
+        media_type: "REELS", video_url: ctx.url(post.media.video), caption: text, share_to_feed: "true", thumb_offset: THUMB,
         audio_configuration: JSON.stringify({ audio_id: String(a.audio_id), audio_volume: 100, video_volume: 1 }), ...extra
       }), [
         ...(collab.length ? [["collaborators", { collaborators: JSON.stringify(collab) }, /collaborat|user/i]] : []),
         ...(trial ? [["Trial Reels", { trial_params: JSON.stringify({ graduation_strategy: "SS_PERFORMANCE" }) }, /trial/i]] : [])
       ])).id;
     } else {
-      creation = (await tolerant((extra) => call(`${user}/media`, { image_url: ctx.url(post.media.image), caption: text, ...extra }), [
-        ["alt text", { alt_text: alt }, /alt/i], ...(collab.length ? [["collaborators", { collaborators: JSON.stringify(collab) }, /collaborat|user/i]] : [])
+      const [a, b] = post.poll ? answers(post.poll, 25) : [];
+      // a real poll under the picture where this login can attach one; the caption says "vote" only when it's there
+      creation = (await tolerant((extra) => call(`${user}/media`, { image_url: ctx.url(post.media.image), caption: caption(post, "instagram", { poll: !!extra.poll_attachment }), ...extra }), [
+        ["alt text", { alt_text: alt }, /alt/i], ...(collab.length ? [["collaborators", { collaborators: JSON.stringify(collab) }, /collaborat|user/i]] : []),
+        ...(post.poll && music ? [["the poll", { poll_attachment: JSON.stringify({ option_a: a, option_b: b }), is_poll_duration_extended: "true" }, /poll|add.?on|22071/i]] : [])
       ])).id;
     }
     await wait(creation);
@@ -233,7 +243,11 @@ export const threads = {
     const alt = altText(post);
     let c;
     const slides = carousel(post);
-    if (slides) {
+    if (post.poll) {
+      // a poll goes on a post of words alone: Threads takes no picture with one
+      const [a, b] = answers(post.poll, 25);
+      c = await call(`${user}/threads`, { media_type: "TEXT", text, poll_attachment: JSON.stringify({ option_a: a, option_b: b }) });
+    } else if (slides) {
       const kids = [];
       for (const s of slides.slice(0, 20)) kids.push((await call(`${user}/threads`, { media_type: "IMAGE", image_url: ctx.url(s), is_carousel_item: "true", alt_text: alt })).id);
       for (const k of kids) await wait(k);

@@ -13,11 +13,17 @@
 // Telegram:  TELEGRAM_BOT_TOKEN (from @BotFather), TELEGRAM_CHAT_ID (the channel,
 //            e.g. @indiediscotheque, with the bot as an admin)
 // Discord:   DISCORD_WEBHOOK_URL (channel → Edit → Integrations → Webhooks)
+//
+// Polls ("which takes number one?", versus.mjs): Mastodon's is the post itself
+// (a post has a poll or pictures, not both), Telegram's a message under the
+// picture, Discord's sits in the same message. Bluesky has none: the picture
+// goes out and the words ask for a reply.
 // Never deployed (tools/).
 
 import sharp from "sharp";
 import { http, form, sleep } from "../util.mjs";
 import { caption, blueskyFacets, pinTitle, linkFor, altText } from "../captions.mjs";
+import { answers } from "../versus.mjs";
 
 const alt = altText;
 /** The pictures for a platform that takes four: a list's hook and its list slides; else the one picture. */
@@ -71,7 +77,7 @@ export const mastodon = {
   async publish(post, ctx) {
     const base = ctx.env.MASTODON_URL.replace(/\/$/, "");
     const auth = { Authorization: "Bearer " + ctx.env.MASTODON_TOKEN };
-    const files = four(post).map((f) => [f, "image/jpeg"]);
+    const files = post.poll ? [] : four(post).map((f) => [f, "image/jpeg"]);
     const ids = [];
     for (const [name, type] of files) {
       const fd = new FormData();
@@ -82,7 +88,8 @@ export const mastodon = {
       ids.push(m.id);
     }
     const st = await http(base + "/api/v1/statuses", { method: "POST", retry: true, headers: { ...auth, "Content-Type": "application/json", "Idempotency-Key": post.id },
-      body: JSON.stringify({ status: caption(post, "mastodon") + (ctx.env.SOCIAL_MASTODON_TAGS ? " " + ctx.env.SOCIAL_MASTODON_TAGS : ""), media_ids: ids, visibility: "public", language: "en" }) });
+      body: JSON.stringify({ status: caption(post, "mastodon") + (ctx.env.SOCIAL_MASTODON_TAGS ? " " + ctx.env.SOCIAL_MASTODON_TAGS : ""), visibility: "public", language: "en",
+        ...(post.poll ? { poll: { options: answers(post.poll, 50), expires_in: post.poll.hours * 3600 } } : { media_ids: ids }) }) });
     return { id: st.id, url: st.url };
   }
 };
@@ -123,7 +130,15 @@ export const telegram = {
     else r = await api("sendPhoto", { photo: ctx.url(post.media.image), caption: text });
     const msg = Array.isArray(r.result) ? r.result[0] : r.result;
     const chat = String(ctx.env.TELEGRAM_CHAT_ID);
-    return { id: msg && msg.message_id, url: chat.startsWith("@") && msg ? `https://t.me/${chat.slice(1)}/${msg.message_id}` : null };
+    let pollId = null;
+    if (post.poll) {
+      // the picture is out: a poll that won't send isn't a reason to send the picture again
+      try {
+        const p = await api("sendPoll", { question: post.title.slice(0, 300), options: answers(post.poll, 100).map((text) => ({ text })), is_anonymous: true });
+        pollId = p.result && p.result.message_id;
+      } catch (err) { ctx.log("telegram: the poll didn't send: " + String(err.message).slice(0, 160)); }
+    }
+    return { id: msg && msg.message_id, pollId, url: chat.startsWith("@") && msg ? `https://t.me/${chat.slice(1)}/${msg.message_id}` : null };
   }
 };
 
@@ -138,7 +153,8 @@ export const discord = {
       method: "POST", headers: { "Content-Type": "application/json" },
       // the song's video as a link of its own: Discord shows its player
       body: JSON.stringify({ content: post.listen || undefined, embeds: [{ title: (post.emoji ? post.emoji + " " : "") + post.title.slice(0, 240), description: caption(post, "discord").slice(0, 4000),
-        url: linkFor(post, "discord") || undefined, color, image: { url: ctx.url(post.media.image) }, timestamp: new Date().toISOString() }] })
+        url: linkFor(post, "discord") || undefined, color, image: { url: ctx.url(post.media.image) }, timestamp: new Date().toISOString() }],
+        ...(post.poll ? { poll: { question: { text: post.title.slice(0, 300) }, answers: answers(post.poll, 55).map((text) => ({ poll_media: { text } })), duration: post.poll.hours, allow_multiselect: false } } : {}) })
     });
     return { id: r.id, url: null };
   }
