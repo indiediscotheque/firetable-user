@@ -2323,6 +2323,18 @@ try {
       const hover = flat(rules).filter((r) => r.selectorText && /\.pb-vol:hover/.test(r.selectorText) && /#pv-vol/.test(r.selectorText));
       out.volHover = hover.some((r) => /ol-skin/.test(r.selectorText) && r.style.backgroundImage === "none") + "," + (getComputedStyle(vol).backgroundImage === "none");
     } else out.volHover = "no slider";
+    // a notice with a button (Saved, Undo) is there to be pressed while it shows, and gone from the page after:
+    // it mustn't lie unseen over the reply box, taking its clicks
+    const toast = $("ft-toast");
+    firetable.ui.toast("Saved to Default Playlist", "success", { duration: 400, action: { label: "Undo", fn() {} } });
+    await until(() => toast.classList.contains("show"), 2000);
+    await wait(250);
+    const undo = toast.querySelector(".ft-toast-action").getBoundingClientRect();
+    const pressable = document.elementFromPoint(undo.left + undo.width / 2, undo.top + undo.height / 2) === toast.querySelector(".ft-toast-action");
+    await until(() => !toast.classList.contains("show") && getComputedStyle(toast).display === "none", 3000);
+    const reply = box.getBoundingClientRect();
+    out.toastGone = pressable + "," + (getComputedStyle(toast).display === "none") + "," +
+      [0.1, 0.5, 0.9].every((f) => document.elementFromPoint(reply.left + reply.width * f, reply.top + reply.height / 2) === box);
     // folding the folders is kept
     $("ol-menu").click();
     out.fold = document.body.getAttribute("data-ol-nav") === "shut" && !shown("ol-folders") && localStorage.getItem("firetableEmailNav") === "0";
@@ -2376,6 +2388,7 @@ try {
   check(ol.presence && !ol.presence.includes("false"), "People: here or away is a badge on the face's lower right, not under it (" + ol.presence + ")");
   check(ol.peopleType === "true,true,true", "People is set in one type: headings, names, and what's said about them (" + ol.peopleType + ")");
   check(ol.volHover === "true,true", "the volume keeps the program's plain slider when pointed at (" + ol.volHover + ")");
+  check(ol.toastGone === "true,true,true", "a notice with a button can be pressed while it shows, and is off the page after: the reply box under it takes clicks (" + ol.toastGone + ")");
   check(ol.songLine, "a song starting is a line in the thread, its note beside its words");
   check(ol.dark, "Dark mode, in View, draws the program's dark theme and back, and is kept on this device (" + ol.darkInfo + ")");
   check(ol.folders === "drafts:playlists,true,notes:cards,true,people:cards,true,inbox:history,true" && ol.follows, "the folders are Live's views: Inbox is Recent, Drafts your playlists, Notes your cards, the group who's here (" + ol.folders + ")");

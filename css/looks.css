@@ -7177,6 +7177,16 @@ select.im-tag.im-pick {
     gap: var(--pad3);
     pointer-events: auto;
 }
+/* Gone, it mustn't lie over the page: the display above outlives the popover's own "closed", and it was an
+   unseen box at the foot of the page that took the clicks meant for what's under it (the chat box, in the
+   email view) and kept its button in the tab order. */
+#ft-toast.has-action:not(.show) { pointer-events: none; }
+@supports selector(:popover-open) {
+    #ft-toast.has-action:not(:popover-open) { display: none; }
+}
+@supports not selector(:popover-open) {
+    #ft-toast.has-action:not(.\:popover-open) { display: none; }
+}
 
 .ft-toast-action {
     flex: none;
