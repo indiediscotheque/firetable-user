@@ -363,7 +363,9 @@ try {
     const box = document.getElementById("newchat");
     box.value = "after the mute";
     box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    for (let i = 0; i < 30 && !/Slow mode/.test(document.getElementById("chatGateNote").textContent); i++) await new Promise((r) => setTimeout(r, 100));
+    // until the first one is saved and slow mode's clock has started again. Not the note under the box: it can still
+    // show the last second of the countdown this message waited out, and the next one would go before this one is in
+    for (let i = 0; i < 50 && !/^Slow mode/.test(firetable.chatGate.blocked("x")); i++) await new Promise((r) => setTimeout(r, 100));
     box.value = "too soon";
     box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     if (box.value !== "too soon" || !/Slow mode: you can send another message in \d+ seconds/.test(document.getElementById("ft-toast").textContent)) {
