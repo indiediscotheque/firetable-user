@@ -116,11 +116,11 @@ const GRID = {
   reel: { x: 96, top: SAFE.top, logo: 48, kicker: 28, bottom: SAFE.bottom, right: SAFE.right, cover: 500, title: 68, titleMax: 176, artist: 44, meta: 28, foot: 30, after: 26 },
   story: { x: 96, top: 250, logo: 58, kicker: 34, bottom: 1640, right: 984, cover: 760, title: 100, titleMax: 250, artist: 56, meta: 34, foot: 36, after: 40 }
 };
-const frameOf = (format) => format === "feed" ? FEED : STORY;
-const gridOf = (format) => GRID[format] || GRID.reel;
+export const frameOf = (format) => format === "feed" ? FEED : STORY;
+export const gridOf = (format) => GRID[format] || GRID.reel;
 
 /** Parts stacked down the left edge from `y`, `gap` apart, dropping the last ones that won't fit above `room`. */
-function stack(layers, x, y, parts, room, gap) {
+export function stack(layers, x, y, parts, room, gap) {
   const keep = [...parts];
   while (keep.length > 1 && y + keep.reduce((h, p) => h + p.height + gap, 0) - gap > room) keep.pop();
   for (const p of keep) { layers.push({ input: p.input, left: x, top: y }); y += p.height + gap; }
@@ -164,7 +164,7 @@ export async function songScene(s, format = "reel") {
     const b = await rankBadge(s.rank, Math.round(C * 0.2), accent);
     top.push({ input: b.input, left: cx - Math.round(b.width * 0.16), top: cy - Math.round(b.height * 0.16) });
   }
-  return { F, accent, base, disc, shine: shine(D), cover: coverPng, top, pos: { disc: [dx, dy], cover: [cx, cy], D } };
+  return { F, accent, base, disc, shine: shine(D), cover: coverPng, top, pos: { disc: [dx, dy], cover: [cx, cy], D, C } };
 }
 
 /** The scene as one picture: a JPEG (the record still, a little turned). */
@@ -182,7 +182,7 @@ export async function sceneStill(scene) {
 
 // ---------------------------------------------------------------- lists
 
-const finish = (F, accent, layers, cover, veil) => backdrop(F, accent, cover, veil).then((b) => sharp(b).composite(layers).flatten({ background: BG })
+export const finish = (F, accent, layers, cover, veil) => backdrop(F, accent, cover, veil).then((b) => sharp(b).composite(layers).flatten({ background: BG })
   .jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: "4:4:4" }).toBuffer());
 
 /** One row of a list: its rank, cover, song and artist, and its note ("New", "↑3") as a tag on the right. */
@@ -313,9 +313,15 @@ export async function haveFfmpeg() {
 const ENCODE = ["-c:v", "libx264", "-preset", "medium", "-crf", "19", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS), "-g", String(FPS),
   "-c:a", "aac", "-b:a", "64k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"];
 
+// how long the record takes to slide out of its sleeve as a video opens (and back in as it ends)
+export const SLIDE = 0.9;
+
 /**
- * A song scene as a silent video that loops seamlessly: the record makes
- * whole turns, so the last frame leads straight into the first.
+ * A song scene as a silent video that loops seamlessly. It opens on movement,
+ * since a feed decides in its first second or two whether a video is worth
+ * showing on: the record slides out of the sleeve, turns, and slides back in
+ * at the end. It makes whole turns and ends where it began, so the last frame
+ * leads straight into the first.
  * @param {object} scene from songScene(…, "story")
  * @param {{duration: number, out: string, tmp: string}} o
  */
@@ -324,11 +330,14 @@ export async function songVideo(scene, o) {
   const f = (n, b) => { const p = join(o.tmp, n); writeFileSync(p, b); return p; };
   const base = f("base.png", scene.base), disc = f("disc.png", scene.disc), sh = f("shine.png", scene.shine), cover = f("cover.png", scene.cover);
   const D = o.duration, [dx, dy] = scene.pos.disc, [cx, cy] = scene.pos.cover;
+  // tucked behind the sleeve at both ends, out at its usual place between, easing to a stop
+  const tucked = cx + Math.round((scene.pos.C - scene.pos.D) / 2);
+  const x = `'${tucked}+${dx - tucked}*(1-pow(1-min(1,min(t,${D}-t)/${SLIDE}),2))'`;
   const turn = D / Math.max(1, Math.round(D / 3.6)); // whole turns, about one every 3.6 s
   const loop = (p) => ["-loop", "1", "-framerate", String(FPS), "-t", String(D), "-i", p];
   const g = [
     `[1:v]format=rgba,rotate=a='t*2*PI/${turn.toFixed(4)}':c=none:ow=iw:oh=ih[disc]`,
-    `[0:v][disc]overlay=${dx}:${dy}[a]`, `[a][2:v]overlay=${dx}:${dy}[b]`, `[b][3:v]overlay=${cx}:${cy},format=yuv420p[v]`
+    `[0:v][disc]overlay=x=${x}:y=${dy}[a]`, `[a][2:v]overlay=x=${x}:y=${dy}[b]`, `[b][3:v]overlay=${cx}:${cy},format=yuv420p[v]`
   ];
   await ffmpeg([...loop(base), ...loop(disc), ...loop(sh), ...loop(cover), "-f", "lavfi", "-t", String(D), "-i", "anullsrc=r=48000:cl=stereo",
     "-filter_complex", g.join(";"), "-map", "[v]", "-map", "4:a", "-t", String(D), ...ENCODE, o.out]);

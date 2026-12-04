@@ -10,6 +10,8 @@
 //   rising     Wednesday    what's climbing: carousel
 //   newweek    Friday       New Music Friday: the week's best new releases
 //   fires      Saturday     the week's most-fired song
+//   versus     Thursday     the two songs at the top of the running chart, and
+//                           a poll: which takes number one? Monday's chart answers
 //   spotlight  every day    one new release the room has been playing; on a
 //                           day without one, the song first played on this
 //                           day in an earlier year (onthisday)
@@ -30,10 +32,11 @@ import { online } from "./data.mjs";
 import { http, plain, artists, artistSlug, releaseDay, num, plural, zoned, isoWeek, dayRange } from "./util.mjs";
 import { wasPosted, markPosted } from "./state.mjs";
 import { roomGenre, phrase, tagsFor, topicOf } from "./keywords.mjs";
+import { hookFor, promptFor } from "./hooks.mjs";
+import { pollFact, versusPost } from "./versus.mjs";
 
 const DAY = 86400000;
 const short = (s) => createHash("sha1").update(String(s)).digest("hex").slice(0, 10);
-const pick = (list, seed) => list[parseInt(short(seed), 16) % list.length];
 const songKey = (t) => (Number(t.type || 1)) + "_" + t.cid;
 /**
  * A song whatever upload it was played from: its artist and title, matched
@@ -54,13 +57,11 @@ const listenUrl = (t) => Number(t.type || 1) === 1 && t.cid ? "https://www.youtu
 const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 const isBot = (ctx, name) => !name || ctx.bots.has(String(name).toLowerCase());
 
-// a question or nudge under each post: comments, saves and sends are what the feeds rank on
-const PROMPTS = {
-  song: ["Save it for your next playlist.", "Send this to someone who needs it in their headphones.", "Repeat or skip? Tell us below.",
-    "Which song should we play after this? Drop it in the comments.", "Late night or first thing in the morning? Tell us when it fits."],
-  list: ["Which one's your number one? Tell us below.", "Save this for your next playlist.", "Swipe through: what did we miss?", "Send it to a friend who needs new music."],
-  throwback: ["Still on repeat? Tell us below.", "Who else remembers this one?", "Save it for your next throwback playlist."]
-};
+/** A post's closing line (hooks.mjs), with what it asks for kept on the post so its results count for that way. */
+function asked(ctx, group, seed) {
+  const p = promptFor(ctx, group, seed);
+  return { prompt: p.text, variant: { ["prompt:" + group]: p.way } };
+}
 
 // ---------------------------------------------------------------- shared
 
@@ -124,7 +125,7 @@ function newPost(ctx, kind, id, o) {
     id, kind, at: ctx.now, emoji: o.emoji || "", title: o.title, hook: o.hook, facts: (o.facts || []).filter(Boolean), prompt: o.prompt || "",
     cta: o.cta || `Listen live, 24/7, on ${ctx.room}`, link: o.link, tags: o.tags || [], topic: o.topic || (o.tags || [])[0] || "",
     searchTitle: o.searchTitle || o.title, sound: o.sound || null, listen: o.listen || null, mentions: o.mentions || {}, media: o.media,
-    targets: o.targets || "song", color: o.color || null, platforms: {}
+    targets: o.targets || "song", color: o.color || null, variant: o.variant || {}, poll: o.poll || null, platforms: {}
   };
 }
 
@@ -138,9 +139,12 @@ async function songPost(ctx, kind, id, t, o) {
     cover: p.cover, kicker: o.kicker, title: t.t, artist: t.a, meta: o.meta(genre), site: ctx.host
   });
   const year = zoned(ctx.now, ctx.tz).y;
+  // the first line, written the way that's done best so far (hooks.mjs, learn.mjs)
+  const hook = hookFor(ctx, kind, { t, g, like, room: ctx.room, now: ctx.now, ...o.hookData }, id);
+  const end = asked(ctx, o.prompts || "song", id);
   return newPost(ctx, kind, id, {
-    emoji: o.emoji, title: `${t.a} - ${t.t}`, hook: o.hook(g), facts: [...o.facts, like.length ? `Sounds like ${like.join(", ")}.` : ""],
-    prompt: pick(PROMPTS[o.prompts || "song"], id), link: await pageFor(ctx, t.a, o.fallback || ""),
+    emoji: o.emoji, title: `${t.a} - ${t.t}`, hook: hook.text, facts: [...o.facts(hook.way), like.length && hook.way !== "like" ? `Sounds like ${like.join(", ")}.` : ""],
+    prompt: end.prompt, variant: { ["hook:" + kind]: hook.way, ...end.variant }, link: await pageFor(ctx, t.a, o.fallback || ""),
     tags: tagsFor(o.tags, [genre]), topic: topicOf([genre], o.tags[0]),
     searchTitle: o.searchTitle ? o.searchTitle(g, year) : `${t.a} - ${t.t}`, sound: { title: t.t, artist: t.a }, listen: listenUrl(t),
     mentions: await accountsFor(t.a, ctx.state), media: files, color: accent
@@ -170,8 +174,7 @@ export async function spotlight(ctx) {
   return songPost(ctx, "fresh", "fresh:" + songKey(t), t, {
     kicker: friday ? "New Music Friday" : "New release", emoji: "🆕",
     meta: (genre) => [genre, "Out " + releaseDay(t.rel), t.plays ? plural(t.plays, "play", "plays") + " in the room" : ""],
-    hook: (g) => pick([`New ${g || "music"} from ${t.a}: "${t.t}"`, `${g ? cap(g) + " new release" : "New release"}: ${t.a}, "${t.t}"`, `${t.a} is back with "${t.t}"${g ? `, new ${g}` : ""}`], t.cid).replace(/\s+/g, " "),
-    facts: [`Out ${releaseDay(t.rel)}${t.al && !plain(t.al).startsWith(plain(t.t)) && t.al.length < 60 ? ` on ${t.al}` : ""}.`],
+    facts: () => [`Out ${releaseDay(t.rel)}${t.al && !plain(t.al).startsWith(plain(t.t)) && t.al.length < 60 ? ` on ${t.al}` : ""}.`],
     tags: friday ? ["NewMusicFriday", "NewMusic"] : ["NewMusic", "NewRelease"], fallback: "music/new/",
     searchTitle: (g, y) => `${t.a} - ${t.t} (New ${g ? cap(g) + " " : ""}${y})`
   });
@@ -186,8 +189,7 @@ export async function onthisday(ctx) {
   return songPost(ctx, "onthisday", "otd-song:" + songKey(t), t, {
     kicker: `On this day · ${year}`, emoji: "📅", prompts: "throwback",
     meta: (genre) => [genre, plural(t.plays, "play", "plays") + " here"],
-    hook: (g) => `${ago === 1 ? "A year" : ago + " years"} ago today, ${t.a}'s "${t.t}" first played in ${ctx.room}${g ? ` (${g})` : ""}`,
-    facts: [`${plural(t.plays, "play", "plays")} since, and still on rotation.`],
+    hookData: { ago }, facts: (way) => [way === "stat" ? "Still on rotation." : `${plural(t.plays, "play", "plays")} since, and still on rotation.`],
     tags: ["Throwback", "OnThisDay"], searchTitle: (g) => `${t.a} - ${t.t} | ${g ? cap(g) + " " : ""}throwback from ${year}`
   });
 }
@@ -208,8 +210,7 @@ export async function fires(ctx) {
   return songPost(ctx, "fires", "fires-song:" + songKey(t), t, {
     kicker: "The room's favourite this week", emoji: "🔥",
     meta: (genre) => [genre, plural(t.fires, "fire", "fires") + " from the room"],
-    hook: (g) => `The song the room loved most this week: ${t.a}, "${t.t}"${g ? ` (${g})` : ""}`,
-    facts: [`${plural(t.fires, "fire", "fires")} from listeners while it played.`],
+    facts: (way) => [way === "stat" ? "A fire is how a listener says they love a song while it plays." : `${plural(t.fires, "fire", "fires")} from listeners while it played.`],
     tags: ["NowPlaying", "NewMusic"], fallback: "music/charts/"
   });
 }
@@ -290,10 +291,14 @@ export async function chart(ctx) {
     meta: (r) => [r.g, plural(r.plays, "play", "plays"), move(r) === "New" ? "New this week" : move(r)]
   });
   const g = topGenres(m.genres);
+  const hook = hookFor(ctx, "chart", { rows, top: m.top, words: genreWords(g), room: ctx.room }, "chart:" + wk);
+  const end = asked(ctx, "list", "chart:" + wk);
+  // Thursday's poll asked which song would take number one (versus.mjs): how it went
+  const called = await pollFact(ctx, wk, c.rows).catch(() => "");
   return newPost(ctx, "chart", "chart:" + wk, {
-    emoji: "📊", title: `Top ${rows.length} ${genreWords(g)} songs this week (${range})`,
-    hook: `This week's top ${rows.length} ${genreWords(g)} songs, by plays in ${ctx.room}`,
-    facts: [`Number one: ${m.top.a}, "${m.top.t}".`, numbered(rows.slice(0, 5))], prompt: pick(PROMPTS.list, wk),
+    emoji: "📊", title: `Top ${rows.length} ${genreWords(g)} songs this week (${range})`, hook: hook.text,
+    facts: [hook.way === "one" ? "" : `Number one: ${m.top.a}, "${m.top.t}".`, numbered(rows.slice(0, 5)), called],
+    prompt: end.prompt, variant: { "hook:chart": hook.way, ...end.variant },
     link: ctx.site + "music/charts/week/" + wk + "/", tags: tagsFor(["MusicChart", "Top10", "NewMusic"], g), topic: "MusicChart",
     searchTitle: `Top ${rows.length} ${genreWords(g, "indie & dance").replace(" and ", " & ")} songs this week (${range})`,
     sound: { title: m.top.t, artist: m.top.a, note: "the number one" }, mentions: m.mentions, media: m.media, targets: "list"
@@ -322,7 +327,7 @@ export async function newweek(ctx) {
   return newPost(ctx, "newweek", "newweek:" + week, {
     emoji: "🆕", title: `New Music Friday: ${rows.length} new ${genreWords(g)} songs`,
     hook: `New Music Friday: ${rows.length} new ${genreWords(g)} songs we played this week`,
-    facts: [rows.slice(0, 6).map((r) => `· ${r.a} - ${r.t}`).join("\n")], prompt: pick(PROMPTS.list, week),
+    facts: [rows.slice(0, 6).map((r) => `· ${r.a} - ${r.t}`).join("\n")], ...asked(ctx, "list", "newweek:" + week),
     link: ctx.site + "music/new/", tags: tagsFor(["NewMusicFriday", "NewMusic"], g), topic: "NewMusicFriday",
     searchTitle: `New Music Friday: new ${genreWords(g, "indie & dance").replace(" and ", " & ")} songs (${range})`,
     sound: { title: rows[0].t, artist: rows[0].a }, mentions: m.mentions, media: m.media, targets: "list"
@@ -346,7 +351,7 @@ export async function rising(ctx) {
   return newPost(ctx, "rising", "rising:" + week, {
     emoji: "📈", title: `Rising: ${rows[0].a} - ${rows[0].t} and ${rows.length - 1} more`,
     hook: `${rows.length} ${genreWords(g)} songs climbing fast in ${ctx.room}`,
-    facts: [numbered(rows)], prompt: pick(PROMPTS.list, "rising" + week), link: ctx.site + "music/",
+    facts: [numbered(rows)], ...asked(ctx, "list", "rising:" + week), link: ctx.site + "music/",
     tags: tagsFor(["NewMusic", "NowPlaying"], g), topic: topicOf(g, "NewMusic"), sound: { title: rows[0].t, artist: rows[0].a },
     mentions: m.mentions, media: m.media, targets: "rising"
   });
@@ -372,7 +377,7 @@ export async function wrapped(ctx) {
     emoji: "🎁", title: `Best ${genreWords(g)} songs of ${y}: ${ctx.room} Wrapped`,
     hook: `${ctx.room} Wrapped ${y}: the year's top ${rows.length} ${genreWords(g)} songs, from ${num(c.plays)} plays`,
     facts: [`Number one: ${m.top.a}, "${m.top.t}".`, numbered(rows.slice(0, 5)), topArtists.length ? "Most played artists: " + topArtists.join(", ") + "." : ""],
-    prompt: pick(PROMPTS.list, "wrapped" + y), link: ctx.site + "music/charts/year/" + y + "/",
+    ...asked(ctx, "list", "wrapped:" + y), link: ctx.site + "music/charts/year/" + y + "/",
     tags: tagsFor(["Wrapped", "BestOf" + y, "Top10"], g), topic: "BestOf" + y,
     searchTitle: `Best ${genreWords(g, "indie & dance").replace(" and ", " & ")} songs of ${y}: the top ${rows.length}`,
     sound: { title: m.top.t, artist: m.top.a, note: "the number one" }, mentions: m.mentions, media: m.media, targets: "list"
@@ -428,7 +433,7 @@ export async function theme(ctx) {
   writeFileSync(join(ctx.out, base + "-story.jpg"), await titleFrame(frame, "story"));
   return newPost(ctx, "theme", "theme-recap:" + k, {
     emoji: "🎛️", title: `Theme recap: ${n.theme}`, hook: `That's a wrap on "${n.theme}": ${plural(n.n, "song", "songs")}, every one on the playlist`,
-    facts: [top.length ? "A few of them: " + top.slice(0, 3).map((r) => `${r.a} - ${r.t}`).join(", ") + "." : ""], prompt: pick(PROMPTS.list, k),
+    facts: [top.length ? "A few of them: " + top.slice(0, 3).map((r) => `${r.a} - ${r.t}`).join(", ") + "." : ""], ...asked(ctx, "list", "theme-recap:" + k),
     cta: "Every song, in order", link: ctx.site + "music/themes/" + k + "/", tags: tagsFor(["Playlist"], [roomGenre(n.theme)]), topic: "Playlist",
     media: { image: base + "-feed.jpg", story: base + "-story.jpg", video: null }, targets: "image"
   });
@@ -460,10 +465,15 @@ export async function busy(ctx) {
   });
 }
 
-export const KINDS = { chart, newweek, rising, fires, wrapped, theme, spotlight, onthisday, busy };
+// ---------------------------------------------------------------- versus
+
+/** Thursday: the two songs at the top of the running chart, and a poll on which takes number one (versus.mjs). */
+export const versus = (ctx) => versusPost(ctx, { prepare, newPost });
+
+export const KINDS = { chart, newweek, rising, fires, wrapped, theme, versus, spotlight, onthisday, busy };
 // what a scheduled run tries, in this order: the weekly posts first, so they get the day's budget.
 // On This Day runs inside spotlight, on days without a new release to show.
-export const AUTO = ["chart", "newweek", "rising", "fires", "wrapped", "theme", "spotlight", "busy"];
+export const AUTO = ["chart", "newweek", "rising", "fires", "wrapped", "theme", "versus", "spotlight", "busy"];
 
 export function setupDirs(ctx) {
   mkdirSync(ctx.out, { recursive: true });

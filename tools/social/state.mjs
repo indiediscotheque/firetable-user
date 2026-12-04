@@ -1,7 +1,8 @@
 // What the social posting remembers between runs: what's been posted (so
 // nothing goes out twice), the queue of posts still going out to some
 // platforms, what went where this past week (the budgets in run.mjs), the
-// platforms' refreshed tokens, and the lookups (lookup.mjs).
+// platforms' refreshed tokens, the lookups (lookup.mjs), and how each post
+// did (results: metrics.mjs reads them back, learn.mjs writes the next post from them).
 //
 // One JSON file. The workflow keeps it on the web server, outside the site's
 // folder (never served), and fetches it before each run and puts it back after.
@@ -12,7 +13,7 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from "fs";
 const DAY = 86400000;
 
 export function emptyState() {
-  return { v: 1, posted: {}, queue: [], sent: [], daily: {}, tokens: {}, cache: {}, media: [], seeded: {}, last: {} };
+  return { v: 1, posted: {}, queue: [], sent: [], daily: {}, tokens: {}, cache: {}, media: [], seeded: {}, last: {}, results: {} };
 }
 
 export function loadState(file) {
