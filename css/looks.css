@@ -484,6 +484,16 @@ button {
     font-optical-sizing: auto;
 }
 
+/* Text fields keep their direction. Chrome and Edge on Windows flip a focused
+   field to right-to-left on Ctrl+Right Shift (it sets dir="rtl"), and a
+   stray press left the chat box typing "backwards" from the right edge. The
+   text itself still picks its own direction, line by line, so Hebrew or
+   Arabic reads right to left as it should. */
+:where(textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) {
+    direction: ltr;
+    unicode-bidi: plaintext;
+}
+
 h2 {
     font-size: 1.2rem;
     font-weight: 700;
