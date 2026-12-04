@@ -633,8 +633,10 @@ html body.ol-skin #pv-vol {
     border: 0;
     box-shadow: none;
 }
-html body.ol-skin #pv-vol::-webkit-slider-runnable-track { height: 4px; background: var(--ol-fg3); border: 0; border-radius: 2px; box-shadow: none; }
-html body.ol-skin #pv-vol::-moz-range-track { height: 4px; background: var(--ol-fg3); border: 0; border-radius: 2px; }
+/* pointed at, the room fills it in the song's colour: here it's the program's slider, blue up to the thumb, the same pointed at or not */
+html body.ol-skin .pb-vol:hover #pv-vol { background: none; }
+html body.ol-skin #pv-vol::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--ol-brand) var(--pct), var(--ol-fg3) var(--pct)); border: 0; border-radius: 2px; box-shadow: none; }
+html body.ol-skin #pv-vol::-moz-range-track { height: 4px; background: linear-gradient(90deg, var(--ol-brand) var(--pct), var(--ol-fg3) var(--pct)); border: 0; border-radius: 2px; }
 html body.ol-skin #pv-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; background: var(--ol-brand); border: 3px solid var(--ol-bg1); border-radius: 50%; box-shadow: 0 0 0 1px var(--ol-stroke1); }
 html body.ol-skin #pv-vol::-moz-range-thumb { width: 10px; height: 10px; background: var(--ol-brand); border: 3px solid var(--ol-bg1); border-radius: 50%; box-shadow: 0 0 0 1px var(--ol-stroke1); }
 html body.ol-skin #pv-vol:focus-visible { outline: 2px solid var(--ol-fg1); outline-offset: 2px; }
@@ -1329,7 +1331,9 @@ html body.ol-skin #usersStats i { font-size: 16px; }
 html body.ol-skin #usersStats .listenerType:has(span:empty) { display: none; }
 html body.ol-skin #mainGrid #allUsersWrap { flex: 1 1 0; min-height: 0; margin: 0; padding: 0 8px 8px; background: none; }
 html body.ol-skin #mainGrid :is(#usersWaitlist, #allUsers) { margin: 0; padding: 0; }
-html body.ol-skin #usersbox :is(.waitlist-label, .pe-groupHead) {
+/* One type for the whole list, the program's: a group's name is 12px semibold, a person or a place 14px,
+   and everything said about them 12px grey. No capitals, italics or letter-spacing (the room's own labels have all three). */
+html body.ol-skin #usersbox :is(.waitlist-label, .pe-groupHead, .pe-audHead) {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -1343,7 +1347,8 @@ html body.ol-skin #usersbox :is(.waitlist-label, .pe-groupHead) {
     letter-spacing: 0;
     text-transform: none;
 }
-html body.ol-skin #usersbox :is(.waitlist-label, .pe-groupHead) > span:first-child { display: none; }
+html body.ol-skin #usersbox :is(.waitlist-label, .pe-groupHead, .pe-audHead) > span:first-child { display: none; }
+html body.ol-skin #usersbox :is(.pe-count, .pe-audHead > span:last-child) { color: var(--ol-fg3); font-weight: 400; letter-spacing: 0; }
 html body.ol-skin #usersbox .pe-groupHead[hidden] { display: none; }
 html body.ol-skin #usersbox .waitlist-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); }
 html body.ol-skin #usersbox .wlAddMeBtn span { display: none; }
@@ -1351,9 +1356,55 @@ html body.ol-skin #usersbox :is(.prson, .waitlist-item) { min-height: 44px; marg
 html body.ol-skin #usersbox :is(.prson, .waitlist-item):hover { background: var(--ol-bg3); }
 html body.ol-skin #usersbox .prson .ft-avatar { width: 32px; height: 32px; }
 html body.ol-skin #usersbox :is(.prsnName, .waitlist-name) { color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
-html body.ol-skin #usersbox .pe-meta { color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #usersbox .pe-meta { gap: 8px; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #usersbox :is(.pe-you, .pe-next, .pe-gone, .pe-plays, .pe-away, .pe-audN, .waitlist-pos, .waitlist-empty-msg, .wl-lockNote) {
+    color: var(--ol-fg3);
+    font: 400 12px/16px var(--ol-font);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    text-transform: none;
+}
+html body.ol-skin #usersbox :is(.pe-you, .pe-next, .pe-gone) { text-transform: capitalize; }
+html body.ol-skin #usersbox :is(.prsnRole, .pe-meta [class*="material-symbols-"], .deckDepartureBtn i, .wl-pos-icon) { font-size: 16px; line-height: 1; }
+/* someone in line is a row like anyone else: the face first, their place at the end */
+html body.ol-skin #usersbox .waitlist-item { gap: 8px; }
+html body.ol-skin #usersbox .waitlist-item .ft-avatar { order: 0; width: 32px; height: 32px; }
+html body.ol-skin #usersbox .waitlist-item .waitlist-name { order: 1; }
+html body.ol-skin #usersbox .waitlist-item .prsnRole { order: 2; }
+html body.ol-skin #usersbox .waitlist-item .deckDepartureBtn { order: 3; }
+html body.ol-skin #usersbox .waitlist-item .waitlist-pos { order: 4; width: auto; min-width: 16px; }
+html body.ol-skin #usersbox .waitlist-item :is(span.waitlist-pos, .wl-pos-num)::before { content: "#"; }
+/* listening elsewhere (the radio, guests): the same headings, and rows with the flag under the faces */
+html body.ol-skin #usersbox #pe-audience { margin: 0; padding: 0; }
+html body.ol-skin #usersbox .pe-audRow { gap: 8px; min-height: 32px; margin: 0; padding: 0 8px; border: 0; border-radius: 4px; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+html body.ol-skin #usersbox .pe-audRow:hover { background: var(--ol-bg3); }
+html body.ol-skin #usersbox .pe-flag { width: 32px; font-size: 16px; }
+html body.ol-skin #usersbox .pe-audName { color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+html body.ol-skin #usersbox .pe-audRow.is-unplaced .pe-audName { color: var(--ol-fg3); }
+html body.ol-skin #usersbox .pe-audRow.is-live .pe-flag { color: var(--ol-brand); }
 html body.ol-skin #usersbox .pe-now { color: var(--ol-brand); animation: none; }
-html body.ol-skin #usersbox .pe-dot { border-color: var(--ol-bg1); }
+/* presence, as the program draws it: a badge on the face's lower right, a green tick here, a yellow clock away.
+   (The room's own dot sits under the face's edge at this size.) */
+html body.ol-skin #usersbox .pe-dot {
+    left: 30px;
+    top: calc(50% + 6px);
+    bottom: auto;
+    z-index: 3;
+    width: 10px;
+    height: 10px;
+    background: var(--ol-bg1);
+    box-shadow: 0 0 0 2px var(--ol-bg1);
+}
+html body.ol-skin #usersbox .pe-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-online);
+    -webkit-mask: var(--oi-here) center / 10px 10px no-repeat;
+    mask: var(--oi-here) center / 10px 10px no-repeat;
+}
+html body.ol-skin #usersbox .prson.idle .pe-dot::after { background: var(--color-away); -webkit-mask-image: var(--oi-away); mask-image: var(--oi-away); }
+html body.ol-skin #usersbox .prson:hover .pe-dot { background: var(--ol-bg3); box-shadow: 0 0 0 2px var(--ol-bg3); }
 html body.ol-skin #usersbox #themeSlot { display: none; }
 
 /* ── Notes: your cards (they're pictures; they keep their own look) ────────── */

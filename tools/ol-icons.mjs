@@ -37,6 +37,7 @@ const ICONS = {
   density: "text_density_20_regular", moon: "weather_moon_20_regular", "moon-on": "weather_moon_20_filled", pane: "panel_left_20_regular", undo: "arrow_undo_20_regular",
   // the list and the message
   filter: "filter_20_regular", sort: "arrow_sort_20_regular", select: "checkbox_unchecked_20_regular", menu: "navigation_20_regular",
+  here: "presence_available_10_filled", away: "presence_away_10_filled",
   back: "arrow_left_20_regular", check: "checkmark_20_regular", close: "dismiss_20_regular", edit: "edit_20_regular",
   doc: "document_20_regular", image: "image_20_regular", attach: "attach_20_regular", emoji: "emoji_20_regular", gif: "gif_20_regular",
   like: "thumb_like_20_regular", "like-on": "thumb_like_20_filled", send: "send_20_filled", link: "link_20_regular",
