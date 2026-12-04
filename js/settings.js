@@ -105,13 +105,12 @@ firetable.ui = firetable.ui || {};
 
   /**
    * Light mode on or off (js/head.js keeps the choice on this device). The
-   * Turntable theme has its own look, so there it only says so.
+   * Turntable theme and the email theme have their own look, so there it only says so.
    */
   firetable.ui.toggleLook = function () {
     var look = ftLook.toggle();
-    if (firetable.tt && firetable.tt.isOn()) {
-      firetable.ui.toast((look === "light" ? "Light mode is on" : "Light mode is off") + ". You'll see it when you leave the Turntable theme.");
-    }
+    var theme = firetable.tt && firetable.tt.isOn() ? "the Turntable theme" : firetable.ol && firetable.ol.isOn() ? "the email view" : "";
+    if (theme) firetable.ui.toast((look === "light" ? "Light mode is on" : "Light mode is off") + ". You'll see it when you leave " + theme + ".");
     return look;
   };
 

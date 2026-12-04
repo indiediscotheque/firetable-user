@@ -5,8 +5,9 @@
  * (js/fire-reactions.js). A slash command does something instead of being
  * sent: /mod and /unmod a name, /block and /unblock someone, /hot and /storm
  * (fire and rain), /shrug, /tableflip and /unflip (sent with their faces),
- * /turntable (or /tt) the Turntable theme, /light, /dark and /auto the look
- * (only here, never sent). An unknown command does nothing.
+ * /turntable (or /tt) the Turntable theme, /email the email theme (the room
+ * drawn as a mail program, for listening at work), /light, /dark and /auto
+ * the look (only here, never sent). An unknown command does nothing.
  *
  * Mods also have /mute name [5m|15m|1h|1d], /unmute name, /slow [seconds|off],
  * /lock, /unlock, /move name 2 and /maxlength 10|off (js/mod-kit.js, loaded
@@ -51,6 +52,7 @@ firetable.chatCommands = {
     unflip: function (args) { ftapi.actions.sendChat((args ? args + " " : "") + "┬─┬ ノ( ゜-゜ノ)"); },
     turntable: function () { if (firetable.tt) firetable.tt.toggle(); },
     tt: function () { if (firetable.tt) firetable.tt.toggle(); },
+    email: function () { if (firetable.ol) firetable.ol.toggle(); },
     // light mode, the dark site, or the device's own setting (js/head.js): only here, never sent
     light: function (args, name) { firetable.chatCommands.look(name); },
     dark: function (args, name) { firetable.chatCommands.look(name); },

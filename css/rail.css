@@ -39,19 +39,19 @@
     }
 
     /* ── The grid: a toolbar, a wider middle, chat as it was ── */
-    :root.rail body:not(.tt-skin) #mainGrid {
+    :root.rail body:not(.tt-skin, .ol-skin) #mainGrid {
         grid-template-columns: var(--rail-w) var(--col-mid-rail) auto;
     }
     /* Discover: the right column keeps its width (or its strip, folded too:
        js/side-panel.js), and the middle takes the rest */
-    :root.rail body.ft-discover:not(.tt-skin) #mainGrid {
+    :root.rail body.ft-discover:not(.tt-skin, .ol-skin) #mainGrid {
         grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--col-right);
     }
-    :root.rail.side-shut body.ft-discover:not(.tt-skin) #mainGrid {
+    :root.rail.side-shut body.ft-discover:not(.tt-skin, .ol-skin) #mainGrid {
         grid-template-columns: var(--rail-w) minmax(0, 1fr) 3.5rem;
     }
     /* A visitor's Live: the stage and the welcome take the middle */
-    :root.rail body:not(.tt-skin):not(.ft-discover) #mainGrid.login {
+    :root.rail body:not(.tt-skin, .ol-skin):not(.ft-discover) #mainGrid.login {
         grid-template-columns: var(--rail-w) minmax(0, 1fr);
     }
 
@@ -59,7 +59,7 @@
        The stage is 16:9 up to a third of the screen's height, so a wider middle
        only made it a thin band: folded, it may grow a little taller with it (the
        DJs and the video with it, js/discover.css sizes them from it). */
-    :root.rail body:not(.tt-skin) #mainGrid:not(.login) #djStage {
+    :root.rail body:not(.tt-skin, .ol-skin) #mainGrid:not(.login) #djStage {
         --stage-max-height: 38vh;
     }
 
@@ -69,7 +69,7 @@
        Playlists is always there, so its tab steps aside (with it picked, Recent
        is the other side). Each side is about the width the middle has with the
        column open, the width its rows are made for. */
-    :root.rail.rail-desk body:not(.tt-skin):not(.ft-discover) #mainGrid:not(.login) {
+    :root.rail.rail-desk body:not(.tt-skin, .ol-skin):not(.ft-discover) #mainGrid:not(.login) {
         grid-template-columns: var(--rail-w) calc(var(--col-mid-rail) * 0.52) calc(var(--col-mid-rail) * 0.48) auto;
         grid-template-areas:
             "people stage stage chat"
@@ -87,7 +87,7 @@
     }
 
     /* ── The toolbar ── */
-    :root.rail:not(.rail-peek) body:not(.tt-skin) {
+    :root.rail:not(.rail-peek) body:not(.tt-skin, .ol-skin) {
         /* The header becomes the toolbar itself, the column's full height: its
            top part, then the list under it (the people, or Discover's views,
            which keep their own places in the grid), then its buttons at the
@@ -454,7 +454,7 @@
     }
 
     /* ── Peek: the column, whole, over the middle for a moment ── */
-    :root.rail.rail-peek body:not(.tt-skin) {
+    :root.rail.rail-peek body:not(.tt-skin, .ol-skin) {
         & #topbar,
         & #usersbox,
         & #mainGrid.login:not(.pre-auth) #pe-here:not(:empty),
@@ -486,7 +486,7 @@
 
 /* Folding and opening: the column fades in to its new shape (js/rail.js swap) */
 @media (prefers-reduced-motion: no-preference) {
-    :root.rail-fade body:not(.tt-skin) :is(#topbar, #usersbox, #pe-here, #dRail) {
+    :root.rail-fade body:not(.tt-skin, .ol-skin) :is(#topbar, #usersbox, #pe-here, #dRail) {
         animation: rail-fade 200ms var(--ease-out, ease-out);
     }
 }

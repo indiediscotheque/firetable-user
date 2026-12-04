@@ -2179,6 +2179,149 @@ try {
   check(tt.liveListen, "Back in Live, Listen live is Live's own (its pill, on one line) (" + tt.liveListenInfo + ")");
   check(tt.off && tt.liveFace && tt.noTtFaceInLive, "Back to Live: Live as it was, with Live's avatars");
 
+  console.log("-- the email theme: /email in chat draws Live as a mail program; folders are Live's views, Flag is Fire, the switch leaves");
+  const ol = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await wait(100); } return false; };
+    const $ = (id) => document.getElementById(id);
+    const shown = (id) => { const el = $(id); return !!el && getComputedStyle(el).display !== "none" && el.getClientRects().length > 0; };
+    const out = {};
+    location.hash = "#live";
+    await wait(300);
+    // as a member (this page is a visitor's): the room's panels in, someone signed in
+    const shellWasIn = !!$("appShell"), loginWas = $("mainGrid").classList.contains("login");
+    if (firetable.appShell && !$("appShell")) $("mainGrid").append(firetable.appShell);
+    $("mainGrid").classList.remove("login");
+    const realUid = ftapi.uid, realName = ftapi.uname;
+    ftapi.uid = "smoke";
+    ftapi.uname = "smoke";
+    const hadSmoke = ftapi.users.smoke ? Object.assign({}, ftapi.users.smoke) : null;
+    ftapi.users.smoke = ftapi.users.smoke || { username: "smoke", status: true };
+    ftapi.events.emit("usersChanged", ftapi.users);
+    await wait(200);
+    localStorage.removeItem("firetableEmail");
+    out.before = { inPage: !!document.querySelector("link.ol-css"), stub: firetable.ol.isOn() === false,
+      fetched: performance.getEntriesByType("resource").some((e) => /olskin|ol-chrome|ol-mail|img\/ol\//.test(e.name)) };
+    const player = $("playerArea"), src = player.getAttribute("src");
+    const title = document.title, icon = document.querySelector('link[rel="icon"]').getAttribute("href");
+    const box = $("newchat"), hint = box.getAttribute("placeholder"), view = firetable.nav.view;
+    const look = document.documentElement.getAttribute("data-look");
+    ftapi.events.emit("newChat", { chatID: "smkol" + Date.now(), feedID: "f", id: "dj1", name: "dj1", txt: "ol test", time: Date.now() });
+    // typed in chat
+    box.value = "/email";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    out.on = await until(() => document.body.classList.contains("ol-skin") && firetable.ol.isOn() && $("ol-folders") && $("ol-ribbon"));
+    await wait(300);
+    out.kept = localStorage.getItem("firetableEmail") === "1";
+    out.light = document.documentElement.getAttribute("data-look") === "light";
+    out.tab = [document.title, document.querySelector('link[rel="icon"]').getAttribute("href")].join(" | ");
+    out.tabOk = /^Mail - .+ - Outlook$/.test(document.title) && /img\/ol\/mail\.svg/.test(document.querySelector('link[rel="icon"]').getAttribute("href"));
+    // the song is the message: its subject, who it's from, the theme as its category
+    const words = (id) => $(id).textContent.replace(/\s+/g, " ").trim();
+    out.subject = words("ol-subject");
+    out.message = out.subject === (words("artist") ? words("artist") + " - " + words("track") : words("track")) && words("ol-from").length > 0 && /^To: /.test(words("ol-to"));
+    out.pill = !$("themeSlot") || $("themeSlot").closest("#ol-cat") !== null;
+    // nothing of the stage shows: no decks, no fire, no video; faces are initials
+    out.plain = !shown("deck") && getComputedStyle($("fyre")).visibility === "hidden" && getComputedStyle($("screenBox")).opacity === "0";
+    out.plainInfo = [shown("deck"), getComputedStyle($("fyre")).visibility, getComputedStyle($("screenBox")).opacity, document.querySelectorAll(".ft-avatar:not(.skel):not([data-ol-i])").length].join("|");
+    const face = document.querySelector("#chats .ft-avatar[data-ol-i]");
+    out.faces = !!face && /^"?[A-Z0-9]{1,2}"?$/.test(getComputedStyle(face, "::before").content) && document.querySelectorAll(".ft-avatar:not(.skel):not([data-ol-i])").length === 0;
+    // the folders are Live's views
+    const folder = (name) => document.querySelector('#ol-folders [data-ol-list="' + name + '"]');
+    const VIEW = { drafts: "playlists", notes: "cards", inbox: "history" }; // Live's view changes after a short fade
+    const at = async (name) => { folder(name).click(); await until(() => !VIEW[name] || firetable.nav.view === VIEW[name], 3000); await wait(150); return document.body.getAttribute("data-ol-list") + ":" + firetable.nav.view; };
+    out.folders = [await at("drafts"), shown("queuebox") && !shown("thehistoryWrap"), await at("notes"), shown("cardsWrap"), await at("people"), shown("usersbox") && !shown("cardsWrap"),
+      await at("inbox"), shown("thehistoryWrap") && !shown("usersbox")].join(",");
+    // Live changing its own view moves the folder
+    firetable.nav.setView("playlists");
+    await until(() => document.body.getAttribute("data-ol-list") === "drafts", 3000);
+    out.follows = document.body.getAttribute("data-ol-list") === "drafts" && folder("drafts").getAttribute("aria-current") === "true";
+    // Search filters the folder you're in
+    const q = $("ol-q");
+    q.value = "moon";
+    q.dispatchEvent(new Event("input", { bubbles: true }));
+    out.search = $("queueFilter").value === "moon";
+    // and what it typed leaves with the folder
+    folder("inbox").click();
+    out.search = out.search && $("queueFilter").value === "" && q.value === "";
+    await at("drafts");
+    // the ribbon is the player bar's own buttons, renamed; every one says what it really is
+    const as = (id) => { const el = $(id); return el ? el.getAttribute("data-ol-as") : "none"; };
+    out.ribbon = [as("fire"), as("grab"), as("st-grabPick"), as("snoozeBtn"), as("songlink"), as("skipTrigger")].join(",");
+    out.inBar = $("fire").closest("#dMini") !== null && $("ol-ribbon").closest("#dMini") !== null;
+    out.named = [...document.querySelectorAll("[data-ol]")].every((b) => (b.getAttribute("aria-label") || b.getAttribute("title") || b.textContent).trim().length > 0);
+    // Flag and the message's thumbs-up are Fire itself
+    let fires = 0;
+    const count = (e) => { if (e.target.closest("#fire")) { fires++; e.stopPropagation(); e.preventDefault(); } };
+    window.addEventListener("click", count, true);
+    $("fire").hidden = false;
+    $("ol-like").hidden = false;
+    $("ol-like").click();
+    window.removeEventListener("click", count, true);
+    out.fire = fires === 1;
+    // Reply starts a line to the DJ in the chat box; the box is "Reply all"
+    box.value = "";
+    $("ol-reply").click();
+    const dj = (firetable.song || {}).djname;
+    out.reply = document.activeElement === box && box.getAttribute("placeholder") === "Reply all" && (!dj || box.value === "@" + dj + " ");
+    box.value = "";
+    // View: the screen comes back in the message when asked for
+    $("ol-tab-view").click();
+    $("ol-media").click();
+    await wait(100);
+    out.view = document.body.getAttribute("data-ol-tab") === "view" && document.body.classList.contains("ol-media") && $("ol-media").getAttribute("aria-pressed") === "true" && shown("pv-vol") && !shown("ol-new");
+    $("ol-media").click();
+    $("ol-tab-home").click();
+    // folding the folders is kept
+    $("ol-menu").click();
+    out.fold = document.body.getAttribute("data-ol-nav") === "shut" && !shown("ol-folders") && localStorage.getItem("firetableEmailNav") === "0";
+    $("ol-menu").click();
+    out.fold = out.fold && shown("ol-folders") && localStorage.getItem("firetableEmailNav") === null;
+    // only for someone signed in: a visitor sees the site as it is, and the theme is back with them
+    ftapi.uid = null;
+    document.body.classList.add("smk-ol");
+    out.visitor = await until(() => !document.body.classList.contains("ol-skin") && document.title !== out.tab.split(" | ")[0]);
+    ftapi.uid = "smoke";
+    document.body.classList.remove("smk-ol");
+    out.back = await until(() => document.body.classList.contains("ol-skin"));
+    // Discover is itself
+    document.body.classList.add("ft-discover");
+    out.discover = await until(() => !document.body.classList.contains("ol-skin"));
+    document.body.classList.remove("ft-discover");
+    await until(() => document.body.classList.contains("ol-skin"));
+    out.same = $("playerArea") === player && player.getAttribute("src") === src;
+    // the way out: the switch at the top right
+    $("ol-exit").click();
+    await wait(300);
+    out.off = !document.body.classList.contains("ol-skin") && !firetable.ol.isOn() && localStorage.getItem("firetableEmail") === null && !shown("ol-folders") && !shown("ol-read") &&
+      !document.body.hasAttribute("data-ol-list") && document.documentElement.getAttribute("data-look") === look;
+    out.restored = document.title === title && document.querySelector('link[rel="icon"]').getAttribute("href") === icon && box.getAttribute("placeholder") === hint &&
+      $("queueFilter").value === "" && (!$("themeSlot") || $("themeSlot").closest("#ol-cat") === null);
+    out.restoredInfo = [document.title, box.getAttribute("placeholder"), $("queueFilter").value].join(" | ");
+    firetable.nav.setView(view);
+    ftapi.uid = realUid;
+    ftapi.uname = realName;
+    if (hadSmoke) ftapi.users.smoke = hadSmoke; else delete ftapi.users.smoke;
+    ftapi.events.emit("usersChanged", ftapi.users);
+    if (!shellWasIn) (firetable.appShell = $("appShell")).remove();
+    $("mainGrid").classList.toggle("login", loginWas);
+    localStorage.removeItem("firetableEmailNav");
+    return out;
+  });
+  check(!ol.before.inPage && !ol.before.fetched && ol.before.stub, "nothing of the email theme (its scripts, stylesheets or icon) is fetched until someone goes in (" + JSON.stringify(ol.before) + ")");
+  check(ol.on && ol.kept && ol.light, "/email in chat turns the email theme on, light whatever the look, and it's kept on this device");
+  check(ol.tabOk, "the tab is a mailbox's while it's on: its title and its icon (" + ol.tab + ")");
+  check(ol.message && ol.pill, "the song is the message: its subject is the artist and title, it's from the DJ, and the room's theme is its category (" + ol.subject + ")");
+  check(ol.plain && ol.faces, "no decks, fire or video show, and every face is its initials (" + ol.plainInfo + ")");
+  check(ol.folders === "drafts:playlists,true,notes:cards,true,people:cards,true,inbox:history,true" && ol.follows, "the folders are Live's views: Inbox is Recent, Drafts your playlists, Notes your cards, the group who's here (" + ol.folders + ")");
+  check(ol.search, "Search filters the folder you're in");
+  check(ol.ribbon === "Flag,Archive,Move to,Snooze,Forward,Delete" && ol.inBar && ol.named, "the ribbon is the player bar's own buttons, renamed, each with its real name (" + ol.ribbon + ")");
+  check(ol.fire && ol.reply, "the message's thumbs-up is Fire, and Reply starts a line to the DJ in the chat box");
+  check(ol.view && ol.fold, "View has the volume and brings the screen back when asked; the folders fold, and stay folded");
+  check(ol.visitor && ol.back && ol.discover, "a visitor never sees it, and Discover is itself; it's back with Live and the member");
+  check(ol.same, "going in and out never touches the room's player (the same frame, the same video)");
+  check(ol.off && ol.restored, "the New Outlook switch leaves: Live as it was, its title, icon, look and chat box back (" + ol.restoredInfo + ")");
+
   console.log("-- the stage's volume slider (a native range input)");
   const vol = await page.evaluate(async () => {
     const s = document.getElementById("slider");

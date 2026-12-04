@@ -121,6 +121,14 @@ const VIEWS = [
       if (pick && pick.open) pick.close();
     });
   }, after: (role, page) => page.evaluate(() => { if (firetable.tt.isOn()) firetable.tt.leave(); }) },
+  // the email theme (js/olskin.js): Live as a mail program (signed in only: a visitor's shot is Live itself)
+  { name: "live-email", run: async (page) => {
+    await liveTab("mm-history")(page);
+    await page.evaluate(async () => {
+      if (ftapi.uid && !firetable.ol.isOn()) firetable.ol.toggle();
+      for (let i = 0; i < 80 && ftapi.uid && !document.body.classList.contains("ol-skin"); i++) await new Promise((r) => setTimeout(r, 100));
+    });
+  }, after: (role, page) => page.evaluate(() => { if (firetable.ol.isOn()) firetable.ol.leave(); }) },
   { name: "live-notlive", run: (page) => go(page, "#live"),
     after: (role, page) => page.evaluate(() => { const b = document.querySelector("#st-notlive .st-nl-go"); if (b) b.click(); }) },
   // the stage's states, last: changing the decks adds lines to the chat

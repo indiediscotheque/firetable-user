@@ -1298,7 +1298,7 @@ button.track-warning {
    community, mentions and you. Visitors have no account menu:
    theirs stay in the header. Not in the Turntable theme, whose bar and menu
    are its own. */
-body:not(.tt-skin) #mainGrid:not(.login):not(.pre-auth) :is(#nav-look, #tip-nav-look, #roomInfo, #tip-roomInfo) { display: none; }
+body:not(.tt-skin, .ol-skin) #mainGrid:not(.login):not(.pre-auth) :is(#nav-look, #tip-nav-look, #roomInfo, #tip-roomInfo) { display: none; }
 body.tt-skin #nav-acctAbout { display: none; }
 /* the toolbar's buttons: wide screens only (below, and css/rail.css) */
 #nav-railBtn,
@@ -3754,21 +3754,21 @@ input.ft-filter {
    glyphs and their tooltips do the work. */
 .cr-toolLabel { display: none; }
 @media only screen and (min-width: 1200px) {
-    body:not(.tt-skin) #queueFilterForm :is(#cr-showOnly, #cr-sort, #cr-select) {
+    body:not(.tt-skin, .ol-skin) #queueFilterForm :is(#cr-showOnly, #cr-sort, #cr-select) {
         display: inline-flex;
         align-items: center;
         gap: 0.3rem;
         width: auto;
         padding: 0 0.75rem 0 0.5rem;
     }
-    body:not(.tt-skin) #queueFilterForm .cr-toolLabel {
+    body:not(.tt-skin, .ol-skin) #queueFilterForm .cr-toolLabel {
         display: inline;
         font-size: 0.75rem;
         font-weight: 600;
         white-space: nowrap;
     }
     /* the name is on the button, so the tooltip would say it twice */
-    body:not(.tt-skin) #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #tip-cr-select) { display: none; }
+    body:not(.tt-skin, .ol-skin) #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #tip-cr-select) { display: none; }
 }
 #cr-showOnly { position: relative; flex: none; }
 #cr-showOnly.is-on { color: var(--color-accent); }
@@ -4712,7 +4712,7 @@ body.d-queue-here .cr-djtag > span {
     padding: var(--pad2) var(--pad4) 0;
 }
 @media only screen and (min-width: 1024px) {
-    :is(#usersbox, :root:is(:not(.rail), .rail-peek) body:not(.tt-skin) #topbar) {
+    :is(#usersbox, :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) #topbar) {
         & #themePill {
             display: flex;
             flex-direction: column;
@@ -4774,7 +4774,7 @@ body.d-queue-here .cr-djtag > span {
         & #themePillText code { font-size: 0.875em; }
     }
     @media (hover: hover) {
-        :is(#usersbox, :root:is(:not(.rail), .rail-peek) body:not(.tt-skin) #topbar) #themePill:hover { background: var(--color-bg-t1); }
+        :is(#usersbox, :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) #topbar) #themePill:hover { background: var(--color-bg-t1); }
     }
 }
 
@@ -5544,7 +5544,7 @@ img.emoji,
    given up on the left as #queuebox does, with the filter bar giving it up on
    the right as .queuetop does, so every edge lines up. Turntable's side panel
    keeps its own inset. */
-body:not(.tt-skin) {
+body:not(.tt-skin, .ol-skin) {
     & #thehistoryWrap { padding-inline-start: var(--scroll-gutter, 0px); }
     & #thehistoryWrap #histFilterBar { padding-inline: 0; margin-inline-end: var(--scroll-gutter, 0px); }
     & #thehistory { padding-inline: 0; }
@@ -7773,7 +7773,7 @@ html#about body {
        the column's bottom right (its lists end with room for it), its icon
        showing what a click does: collapse while the column shows, open while
        it's the toolbar. Not in the Turntable theme, which has its own layout. */
-    body:not(.tt-skin) #nav-railBtn {
+    body:not(.tt-skin, .ol-skin) #nav-railBtn {
         grid-area: people;
         align-self: end;
         justify-self: end;
@@ -7792,21 +7792,21 @@ html#about body {
         background: none;
     }
     @media (hover: hover) {
-        body:not(.tt-skin) #nav-railBtn:hover { background: var(--color-bg-t1); }
+        body:not(.tt-skin, .ol-skin) #nav-railBtn:hover { background: var(--color-bg-t1); }
     }
     /* with no plate under it, the people list fades out over its last 2.5rem
        as it scrolls, so no row runs into the icon (the list's end, with its
        3rem of room, is never faded). Discover's views stop above it already */
-    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin) :is(#allUsersWrap, #mainGrid.login:not(.pre-auth) #pe-here:not(:empty)) {
+    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) :is(#allUsersWrap, #mainGrid.login:not(.pre-auth) #pe-here:not(:empty)) {
         -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent calc(100% - 0.25rem));
         mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent calc(100% - 0.25rem));
     }
-    :root.rail:not(.rail-peek) body:not(.tt-skin) #nav-railBtn .nav-railClose,
-    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin) #nav-railBtn .nav-railOpen { display: none; }
+    :root.rail:not(.rail-peek) body:not(.tt-skin, .ol-skin) #nav-railBtn .nav-railClose,
+    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) #nav-railBtn .nav-railOpen { display: none; }
     /* the column's lists end with room for it (not in the Turntable theme: its
        layout is its own, and stays exactly as it is) */
-    body:not(.tt-skin) :is(#allUsersWrap, #dRail) { padding-bottom: 3rem; }
-    body:not(.tt-skin) #mainGrid.login:not(.pre-auth) #pe-here:not(:empty) { padding-bottom: 3.5rem; }
+    body:not(.tt-skin, .ol-skin) :is(#allUsersWrap, #dRail) { padding-bottom: 3rem; }
+    body:not(.tt-skin, .ol-skin) #mainGrid.login:not(.pre-auth) #pe-here:not(:empty) { padding-bottom: 3.5rem; }
 
 
     /* The column is narrow: under the logo, Discover | Live takes the first
@@ -7980,14 +7980,14 @@ body.media-off .q-art.no-art {
    Room panel has People here of its own. */
 #pe-here { display: none; }
 @media only screen and (min-width: 1024px) {
-    body:not(.tt-skin) #mainGrid.login:not(.pre-auth) #pe-here:not(:empty) {
+    body:not(.tt-skin, .ol-skin) #mainGrid.login:not(.pre-auth) #pe-here:not(:empty) {
         display: block;
         grid-area: people;
         min-height: 0;
         overflow: auto;
         padding: var(--topbar-h, 10rem) var(--pad4) var(--pad4);
     }
-    body:not(.tt-skin) #mainGrid.login:not(.pre-auth):has(#pe-here:not(:empty)) #roomPulse { display: none; }
+    body:not(.tt-skin, .ol-skin) #mainGrid.login:not(.pre-auth):has(#pe-here:not(:empty)) #roomPulse { display: none; }
 }
 body.ft-discover #pe-here { display: none !important; }
 .pe-head {

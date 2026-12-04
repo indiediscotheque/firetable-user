@@ -5,7 +5,8 @@
  * 2. Light mode (ftLook): data-look="light" on <html>, and the color-scheme
  *    and theme-color metas (before this in <head>), so even the blank page
  *    before the stylesheets is the right colour. The stage, the full-screen
- *    player and the Turntable theme stay dark (css/looks.css, js/ttskin.js).
+ *    player and the Turntable theme stay dark (css/looks.css, js/ttskin.js);
+ *    the email theme is light (js/olskin.js).
  * 4. The chat in its own window (?popout=chat, js/popout.js): html.popout
  *    and its stylesheet (css/popout.css), so the window paints as just the
  *    chat. (Below 3 in the file, but it runs first: a popped-out chat has no
@@ -53,14 +54,15 @@ var ftLook = (function () {
     return pref;
   }
 
-  /** Turntable is on: it's drawn dark whatever the look. */
-  function turntable() {
-    return !!(document.body && document.body.classList.contains("tt-skin"));
+  /** A theme that's on has its own look whatever the choice: Turntable dark, the email theme (js/olskin.js) light. */
+  function themed() {
+    var c = document.body && document.body.classList;
+    return !c ? null : c.contains("tt-skin") ? "dark" : c.contains("ol-skin") ? "light" : null;
   }
 
   /** Put the look on the page: data-look on <html>, the browser's bar colour, every control's state. */
   function apply() {
-    var look = turntable() ? "dark" : wanted();
+    var look = themed() || wanted();
     if (look === "light") root.setAttribute("data-look", "light");
     else root.removeAttribute("data-look");
     // the browser's own drawing (the blank page before the stylesheets, scrollbars,

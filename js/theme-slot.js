@@ -9,7 +9,8 @@
  * in Discover (a row under Discover | Live), with the column folded (the
  * toolbar's theme icon, css/rail.css), on phones and tablets, for a visitor
  * (whose column is #pe-here, drawn whole by js/people.js), and in the
- * Turntable theme (js/ttskin.js), which shows the theme its own way.
+ * Turntable theme (js/ttskin.js), which shows the theme its own way. In the
+ * email theme (js/olskin.js) it sits beside the message's subject (#ol-cat).
  *
  * The element itself moves, never a copy (ids are an API): while it's in the
  * column a comment keeps its place in the header, as js/discover.js keeps the
@@ -47,18 +48,32 @@ firetable.themeSlot = (function () {
     if (focused) slot.querySelector("#themePill").focus({ preventScroll: true });
   }
 
+  /** The email theme (js/olskin.js) keeps it beside the message's subject, as a category: where that is. */
+  function inMessage() {
+    return document.body.classList.contains("ol-skin") ? document.getElementById("ol-cat") : null;
+  }
+
+  /** Leaving the header: a comment keeps its place there. */
+  function keepHome(slot) {
+    if (home) return;
+    home = document.createComment("themeSlot");
+    slot.parentNode.insertBefore(home, slot);
+  }
+
   /** Put the theme where it belongs now (nothing moves while it's there already). */
   function place() {
     var slot = slotEl || (slotEl = document.getElementById("themeSlot"));
     var box = document.getElementById("usersbox"); // a member's room panels only (#appShell)
     var grid = document.getElementById("mainGrid");
+    var message = inMessage();
     if (!slot) return;
-    if (box && grid && !grid.classList.contains("login") && inColumn()) {
+    if (message) {
+      if (slot.parentNode === message) return;
+      keepHome(slot);
+      move(slot, message, null);
+    } else if (box && grid && !grid.classList.contains("login") && inColumn()) {
       if (slot.parentNode === box) return;
-      if (!home) {
-        home = document.createComment("themeSlot");
-        slot.parentNode.insertBefore(home, slot);
-      }
+      keepHome(slot);
       var stats = document.getElementById("usersStats");
       move(slot, box, stats && stats.parentNode === box ? stats.nextSibling : box.firstChild);
     } else if (home && home.parentNode) {

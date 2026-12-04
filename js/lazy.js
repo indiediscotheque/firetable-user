@@ -180,6 +180,47 @@ firetable.tt = (function () {
 })();
 
 /*
+ * The email theme's stand-in (js/olskin.js: Live drawn as a mail program, for
+ * listening at work): /email in chat loads it and goes in; on a device where
+ * it was left on, it loads with the page.
+ */
+firetable.ol = (function () {
+  "use strict";
+  var started = null, stub;
+
+  /** The real theme, loaded and started (once). */
+  function real() {
+    if (!started) {
+      started = Promise.all([ftLazy.own("ol-chrome-js", "js/ol-chrome.js"), ftLazy.own("ol-mail-js", "js/ol-mail.js")]).then(function () {
+        return ftLazy.own("ol-js", "js/olskin.js");
+      }).then(function () {
+        if (firetable.ol === stub) throw new Error("js/olskin.js didn't set up the theme");
+        firetable.ol.init();
+      });
+      started.catch(function (err) {
+        started = null; // try again next time
+        console.error("[firetable] the email theme:", err);
+        if (firetable.ui && firetable.ui.toast) firetable.ui.toast("The email view didn't load. Try again in a moment.", "error");
+      });
+    }
+    return started;
+  }
+
+  stub = {
+    init: function () {
+      if (ftPopout) return; // a popped-out chat is only the chat
+      var on = null;
+      try { on = localStorage.getItem(STORAGE.olSkin); } catch (e) { /* storage blocked */ }
+      if (on === "1") real();
+    },
+    toggle: function () { real().then(function () { firetable.ol.toggle(); }, function () {}); },
+    leave: function () {},
+    isOn: function () { return false; }
+  };
+  return stub;
+})();
+
+/*
  * Going to an @mention in the room's chat (js/mention-jump.js, loaded the
  * first time a mention is tapped). A tapped notification that opens the app
  * comes with #mentions/<message id>: that's Live (#live) from the start, so
@@ -314,7 +355,7 @@ firetable.rail = (function () {
     if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.isComposing) return false;
     var t = e.target;
     if (/^(input|textarea|select)$/i.test(t.tagName || "") || t.isContentEditable) return false;
-    if (document.querySelector("dialog[open]") || document.body.classList.contains("tt-skin")) return false;
+    if (document.querySelector("dialog[open]") || document.body.classList.contains("tt-skin") || document.body.classList.contains("ol-skin")) return false;
     return !!(window.matchMedia && window.matchMedia("(min-width: 1024px)").matches);
   }
   document.addEventListener("keydown", function (e) {
