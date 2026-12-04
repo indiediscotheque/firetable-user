@@ -1271,6 +1271,9 @@ html body.ol-skin #cardsWrap { padding: 8px 12px; overflow: hidden auto; }
 body.ol-skin :is(.ft-popover, dialog, #ft-toast, #ft-tooltip, #ft-user-tip, .ft-tip, #stealContain) { font-family: var(--ol-font); }
 body.ol-skin .ft-popover-box { border: 1px solid var(--ol-stroke2); box-shadow: var(--ol-shadow16); }
 body.ol-skin .ft-arrow { display: none; }
+/* the account menu's Email view, on (Live's own stylesheet draws it off) */
+#nav-emailView[aria-checked="true"] .nav-lookSwitch { background: var(--color-accent); }
+#nav-emailView[aria-checked="true"] .nav-lookSwitch::after { transform: translateX(0.75rem); background: var(--color-on-accent); }
 
 @media (prefers-reduced-motion: no-preference) {
     .ol-btn, .ol-tab, .ol-folder, .ol-app, .ol-top { transition: background-color 100ms ease; }

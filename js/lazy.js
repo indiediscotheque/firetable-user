@@ -181,8 +181,9 @@ firetable.tt = (function () {
 
 /*
  * The email theme's stand-in (js/olskin.js: Live drawn as a mail program, for
- * listening at work): /email in chat loads it and goes in; on a device where
- * it was left on, it loads with the page.
+ * listening at work): /email (or /outlook) in chat, or Email view in the
+ * account menu, loads it and goes in; on a device where it was left on, it
+ * loads with the page.
  */
 firetable.ol = (function () {
   "use strict";
@@ -217,6 +218,13 @@ firetable.ol = (function () {
     leave: function () {},
     isOn: function () { return false; }
   };
+  // the account menu's Email view: the same switch as /email
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#nav-emailView")) return;
+    var menu = document.getElementById("nav-accountMenu");
+    if (menu && menu.matches(":popover-open")) menu.hidePopover();
+    firetable.ol.toggle();
+  });
   return stub;
 })();
 

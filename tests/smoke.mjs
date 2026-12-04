@@ -2298,6 +2298,14 @@ try {
     out.restored = document.title === title && document.querySelector('link[rel="icon"]').getAttribute("href") === icon && box.getAttribute("placeholder") === hint &&
       $("queueFilter").value === "" && (!$("themeSlot") || $("themeSlot").closest("#ol-cat") === null);
     out.restoredInfo = [document.title, box.getAttribute("placeholder"), $("queueFilter").value].join(" | ");
+    // the other ways in and out: Email view in the account menu (a switch that says which it is), and /outlook
+    const item = $("nav-emailView");
+    out.item = !!item && item.getAttribute("aria-checked") === "false" && item.querySelector("i").textContent === "mail";
+    item.click();
+    out.itemOn = await until(() => document.body.classList.contains("ol-skin") && item.getAttribute("aria-checked") === "true");
+    box.value = "/outlook";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    out.outlook = await until(() => !document.body.classList.contains("ol-skin") && item.getAttribute("aria-checked") === "false" && document.title === title);
     firetable.nav.setView(view);
     ftapi.uid = realUid;
     ftapi.uname = realName;
@@ -2321,6 +2329,7 @@ try {
   check(ol.visitor && ol.back && ol.discover, "a visitor never sees it, and Discover is itself; it's back with Live and the member");
   check(ol.same, "going in and out never touches the room's player (the same frame, the same video)");
   check(ol.off && ol.restored, "the New Outlook switch leaves: Live as it was, its title, icon, look and chat box back (" + ol.restoredInfo + ")");
+  check(ol.item && ol.itemOn && ol.outlook, "Email view in the account menu (a mail icon and a switch) goes in, and /outlook is /email (" + [ol.item, ol.itemOn, ol.outlook] + ")");
 
   console.log("-- the stage's volume slider (a native range input)");
   const vol = await page.evaluate(async () => {

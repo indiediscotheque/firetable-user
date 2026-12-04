@@ -26,7 +26,8 @@
  * Immersive reader, in View, shows it and the cover in the message. The tab's
  * title and icon are a mailbox's while it's on.
  *
- * Ways out: /email again, or the New Outlook switch at the top right. It's
+ * Ways in: /email or /outlook in chat, or Email view in the account menu.
+ * Ways out: any of those again, or the New Outlook switch at the top right. It's
  * kept on this device, is Live's alone (Discover is itself, and the theme is
  * back with Live), and only shows for someone signed in: a visitor sees the
  * site, and the way to log in, as they are.
@@ -397,6 +398,8 @@ firetable.ol = (function () {
 
   /** The room's own pieces find their places again: the theme's pill, the screen, the stage's fire. */
   function settle() {
+    var item = $id("nav-emailView"); // the account menu's switch says which it is
+    if (item) item.setAttribute("aria-checked", S.active ? "true" : "false");
     if (firetable.themeSlot) firetable.themeSlot.place();
     window.dispatchEvent(new Event("resize"));
   }
