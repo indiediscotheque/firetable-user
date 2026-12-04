@@ -2200,6 +2200,10 @@ try {
     ftapi.events.emit("usersChanged", ftapi.users);
     await wait(200);
     localStorage.removeItem("firetableEmail");
+    localStorage.removeItem("firetableEmailDark");
+    // a room that sets its own logo puts it on the element itself (js/init.js)
+    const logoWas = $("roomlogo").style.backgroundImage;
+    $("roomlogo").style.backgroundImage = "url(img/idlogo2.png)";
     out.before = { inPage: !!document.querySelector("link.ol-css"), stub: firetable.ol.isOn() === false,
       fetched: performance.getEntriesByType("resource").some((e) => /olskin|ol-chrome|ol-mail|img\/ol\//.test(e.name)) };
     const player = $("playerArea"), src = player.getAttribute("src");
@@ -2272,6 +2276,25 @@ try {
     out.view = document.body.getAttribute("data-ol-tab") === "view" && document.body.classList.contains("ol-media") && $("ol-media").getAttribute("aria-pressed") === "true" && shown("pv-vol") && !shown("ol-new");
     $("ol-media").click();
     $("ol-tab-home").click();
+    // the room's logo never shows in the bar along the top, even one set on the element itself
+    out.logo = getComputedStyle($("roomlogo")).backgroundSize === "0px 0px" && getComputedStyle($("roomlogo"), "::after").content === '"Outlook"';
+    // a song starting is a line in the thread: its note sits beside its words, not on them
+    $("chats").insertAdjacentHTML("beforeend", '<div class="newChat nowplayn npmsgsmkol"><span class="material-symbols-outlined" aria-hidden="true">music_note_2</span>' +
+      '<div class="npmsg">DJ <strong>dj1</strong> started playing <strong>A Song</strong> by <strong>Someone</strong></div><span class="chatTime npmsg-time">11:49am</span><span class="npmsg-fires"></span></div>');
+    const line = $("chats").querySelector(".npmsgsmkol"), note = line.querySelector(".material-symbols-outlined").getBoundingClientRect(), said = line.querySelector(".npmsg").getBoundingClientRect();
+    out.songLine = note.width > 0 && note.right <= said.left + 0.5 && getComputedStyle(line.querySelector(".material-symbols-outlined")).position === "static";
+    line.remove();
+    // Dark mode, in View: the program's dark theme, the theme's own (the room's look is left alone), kept on this device
+    const bg = () => getComputedStyle(document.body).backgroundColor;
+    const lightBg = bg();
+    $("ol-dark").click();
+    await wait(100);
+    out.dark = document.body.classList.contains("ol-dark") && document.documentElement.getAttribute("data-look") === null && $("ol-dark").getAttribute("aria-pressed") === "true" &&
+      localStorage.getItem("firetableEmailDark") === "1" && bg() === "rgb(31, 31, 31)" && getComputedStyle($("topbar")).backgroundColor === "rgb(10, 10, 10)";
+    out.darkInfo = [bg(), getComputedStyle($("topbar")).backgroundColor, document.documentElement.getAttribute("data-look")].join(" | ");
+    $("ol-dark").click();
+    await wait(100);
+    out.dark = out.dark && !document.body.classList.contains("ol-dark") && document.documentElement.getAttribute("data-look") === "light" && bg() === lightBg && localStorage.getItem("firetableEmailDark") === null;
     // folding the folders is kept
     $("ol-menu").click();
     out.fold = document.body.getAttribute("data-ol-nav") === "shut" && !shown("ol-folders") && localStorage.getItem("firetableEmailNav") === "0";
@@ -2314,13 +2337,16 @@ try {
     if (!shellWasIn) (firetable.appShell = $("appShell")).remove();
     $("mainGrid").classList.toggle("login", loginWas);
     localStorage.removeItem("firetableEmailNav");
+    $("roomlogo").style.backgroundImage = logoWas;
     return out;
   });
   check(!ol.before.inPage && !ol.before.fetched && ol.before.stub, "nothing of the email theme (its scripts, stylesheets or icon) is fetched until someone goes in (" + JSON.stringify(ol.before) + ")");
   check(ol.on && ol.kept && ol.light, "/email in chat turns the email theme on, light whatever the look, and it's kept on this device");
   check(ol.tabOk, "the tab is a mailbox's while it's on: its title and its icon (" + ol.tab + ")");
   check(ol.message && ol.pill, "the song is the message: its subject is the artist and title, it's from the DJ, and the room's theme is its category (" + ol.subject + ")");
-  check(ol.plain && ol.faces, "no decks, fire or video show, and every face is its initials (" + ol.plainInfo + ")");
+  check(ol.plain && ol.faces && ol.logo, "no decks, fire, video or logo show, and every face is its initials (" + ol.plainInfo + ")");
+  check(ol.songLine, "a song starting is a line in the thread, its note beside its words");
+  check(ol.dark, "Dark mode, in View, draws the program's dark theme and back, and is kept on this device (" + ol.darkInfo + ")");
   check(ol.folders === "drafts:playlists,true,notes:cards,true,people:cards,true,inbox:history,true" && ol.follows, "the folders are Live's views: Inbox is Recent, Drafts your playlists, Notes your cards, the group who's here (" + ol.folders + ")");
   check(ol.search, "Search filters the folder you're in");
   check(ol.ribbon === "Flag,Archive,Move to,Snooze,Forward,Delete" && ol.inBar && ol.named, "the ribbon is the player bar's own buttons, renamed, each with its real name (" + ol.ribbon + ")");

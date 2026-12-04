@@ -86,6 +86,7 @@ firetable.olChrome = (function () {
       button({ id: "ol-replyall", act: "replyall", icon: "reply-all", text: "Reply all", real: "Chat with the room" }) +
       button({ id: "ol-media", act: "media", icon: "immersive", text: "Immersive reader", real: "Show the video and the cover in the message", attrs: ' aria-pressed="false"' }) +
       button({ id: "ol-density", act: "density", icon: "density", text: "Density", real: "Density: compact, cozy or comfortable" }) +
+      button({ id: "ol-dark", act: "dark", icon: "moon", text: "Dark mode", real: "Dark mode, in the email view only (the room keeps its own look)", attrs: ' aria-pressed="false"' }) +
       '<span class="ol-sep ol-sep1" aria-hidden="true"></span><span class="ol-sep ol-sep2" aria-hidden="true"></span><span class="ol-sep ol-sep3" aria-hidden="true"></span>' +
       "</span>";
   }

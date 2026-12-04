@@ -20,7 +20,8 @@
  *   finds tracks to add;
  * - Search filters the folder you're in; Enter finds tracks;
  * - the bell is your mentions, and your account is where it always is.
- * Each button's real name is its tooltip.
+ * Each button's real name is its tooltip. It's light, as the program starts;
+ * Dark mode, in View, draws it as the program's dark theme (kept on the device).
  *
  * The video keeps playing out of sight (nothing here pauses or reloads it);
  * Immersive reader, in View, shows it and the cover in the message. The tab's
@@ -55,6 +56,7 @@ firetable.ol = (function () {
     title: null,      // the page's own title and icon, to put back
     icon: null,
     box: null,        // the chat box's own placeholder
+    dark: false,      // its own Dark mode (View), kept on this device
     asked: null,      // the view a folder asked Live for (it changes after a fade)
     searched: {},     // the room's filters Search has typed in, to clear when the folder changes
     watchers: [], timer: 0
@@ -124,9 +126,15 @@ firetable.ol = (function () {
   /** The ribbon's own buttons: the player bar is built again when someone signs in or out, without them. */
   function ribbon() {
     var bar = $id("dMini");
-    if (bar && !$id("ol-ribbon")) bar.insertAdjacentHTML("beforeend", CHROME.ribbon());
+    if (bar && !$id("ol-ribbon")) {
+      bar.insertAdjacentHTML("beforeend", CHROME.ribbon());
+      pressed("ol-dark", S.dark);
+      pressed("ol-media", document.body.classList.contains("ol-media"));
+    }
     MAIL.ribbon();
   }
+
+  function pressed(id, on) { var b = $id(id); if (b) b.setAttribute("aria-pressed", on ? "true" : "false"); }
 
   // ─── Folders, tabs and panes ──────────────────────────────────────────────
 
@@ -199,10 +207,18 @@ firetable.ol = (function () {
     if (b && narrow.matches) b.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
+  /** Dark mode: the theme's own, whatever the room's look is (js/head.js draws the page's look from it). */
+  function setDark(on) {
+    S.dark = !!on;
+    store.set(STORAGE.olDark, S.dark ? "1" : null);
+    document.body.classList.toggle("ol-dark", S.dark && S.active);
+    pressed("ol-dark", S.dark);
+    ftLook.apply();
+  }
+
   function setMedia(on) {
     document.body.classList.toggle("ol-media", on);
-    var b = $id("ol-media");
-    if (b) b.setAttribute("aria-pressed", on ? "true" : "false");
+    pressed("ol-media", on);
     window.dispatchEvent(new Event("resize")); // the screen measures itself again
   }
 
@@ -277,7 +293,8 @@ firetable.ol = (function () {
     like: function () { press("fire"); },
     forward: function () { press("songlink"); },
     media: function () { setMedia(!document.body.classList.contains("ol-media")); },
-    density: nextDensity
+    density: nextDensity,
+    dark: function () { setDark(!S.dark); }
   };
 
   function bind() {
@@ -372,7 +389,7 @@ firetable.ol = (function () {
     S.active = true;
     build();
     document.body.classList.add("ol-skin");
-    ftLook.apply(); // the theme is drawn light whatever the look (js/head.js)
+    setDark(store.get(STORAGE.olDark) === "1"); // light, or its own dark, whatever the room's look (js/head.js)
     setTab(S.tab);
     setNav(store.get(STORAGE.olNav) !== "0");
     setList(Object.keys(VIEWS).filter(function (n) { return VIEWS[n] === firetable.nav.view; })[0] || "inbox", true);
@@ -385,7 +402,7 @@ firetable.ol = (function () {
 
   function hide() {
     S.active = false;
-    document.body.classList.remove("ol-skin", "ol-media", "ol-drawer");
+    document.body.classList.remove("ol-skin", "ol-dark", "ol-media", "ol-drawer");
     ["data-ol-list", "data-ol-tab", "data-ol-pane", "data-ol-nav"].forEach(function (a) { document.body.removeAttribute(a); });
     ftLook.apply(); // the look as it was chosen comes back
     var box = $id("newchat");

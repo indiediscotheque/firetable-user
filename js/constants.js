@@ -72,6 +72,7 @@ var STORAGE = {
   ttLayout:           "firetableTurntableLayout", // the theme's sidebars: "one" or "two"
   olSkin:             "firetableEmail",       // "1": the email theme is on, on this device (js/olskin.js)
   olNav:              "firetableEmailNav",    // "0": the email theme's folders are hidden
+  olDark:             "firetableEmailDark",   // "1": the email theme is drawn dark
   rail:               "firetableRail",        // the left column on this device, a person's choice (js/rail.js): "1" folded into a toolbar, "0" open; none: the width's default (folded on a smaller computer screen once the device has signed in). js/head.js reads it before this file loads
   side:               "firetableSide",        // "1": Discover's right column is folded to a strip on this device (js/side-panel.js). js/head.js reads it before this file loads
   look:               "firetableLook",        // light mode: "light" or "auto" (none: the dark site). js/head.js reads it before this file loads"

@@ -54,10 +54,10 @@ var ftLook = (function () {
     return pref;
   }
 
-  /** A theme that's on has its own look whatever the choice: Turntable dark, the email theme (js/olskin.js) light. */
+  /** A theme that's on has its own look whatever the choice: Turntable dark, the email theme (js/olskin.js) light, or dark when its own Dark mode is on. */
   function themed() {
     var c = document.body && document.body.classList;
-    return !c ? null : c.contains("tt-skin") ? "dark" : c.contains("ol-skin") ? "light" : null;
+    return !c ? null : c.contains("tt-skin") ? "dark" : c.contains("ol-skin") ? (c.contains("ol-dark") ? "dark" : "light") : null;
   }
 
   /** Put the look on the page: data-look on <html>, the browser's bar colour, every control's state. */

@@ -34,7 +34,7 @@ const ICONS = {
   more: "more_horizontal_20_regular", "more-v": "more_vertical_20_regular", immersive: "immersive_reader_20_regular",
   aloud: "read_aloud_20_regular", "aloud-off": "speaker_mute_20_regular", sync: "arrow_sync_20_regular", refresh: "arrow_clockwise_20_regular",
   popout: "open_20_regular", window: "window_new_20_regular", maximize: "full_screen_maximize_20_regular", play: "play_20_filled", stop: "stop_20_filled",
-  density: "text_density_20_regular", pane: "panel_left_20_regular", undo: "arrow_undo_20_regular",
+  density: "text_density_20_regular", moon: "weather_moon_20_regular", "moon-on": "weather_moon_20_filled", pane: "panel_left_20_regular", undo: "arrow_undo_20_regular",
   // the list and the message
   filter: "filter_20_regular", sort: "arrow_sort_20_regular", select: "checkbox_unchecked_20_regular", menu: "navigation_20_regular",
   back: "arrow_left_20_regular", check: "checkmark_20_regular", close: "dismiss_20_regular", edit: "edit_20_regular",
