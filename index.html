@@ -60,6 +60,14 @@
 	<meta name="tt-css" content="css/ttskin.css?v=01.12.08" />
 	<!-- and its script, the same way (js/lazy.js loads it; until then firetable.tt is a stand-in there) -->
 	<meta name="tt-js" content="js/ttskin.js?v=01.12.08" />
+	<!-- The email theme (js/olskin.js: /email in chat draws Live as a mail program): its stylesheets, scripts and tab icon wait here
+	     the same way, so nobody downloads them until they go in -->
+	<meta name="ol-css" content="css/olskin.css?v=01.12.08" />
+	<meta name="ol-icons-css" content="css/olskin-icons.css?v=01.12.08" />
+	<meta name="ol-chrome-js" content="js/ol-chrome.js?v=01.12.08" />
+	<meta name="ol-mail-js" content="js/ol-mail.js?v=01.12.08" />
+	<meta name="ol-js" content="js/olskin.js?v=01.12.08" />
+	<meta name="ol-icon" content="img/ol/mail.svg?v=01.12.08" />
 	<!-- and the laptops' format it needs, loaded just before it -->
 	<meta name="tt-laptop-js" content="js/ttlaptop.js?v=01.12.08" />
 	<!-- and who may wear which avatar, and when (seasonal, supermods'), also just before it -->
@@ -1351,6 +1359,7 @@
 			<button type="button" role="menuitem" class="butt graybutt nav-acctItem" data-acct="account-tab"><i class="material-symbols-outlined" aria-hidden="true">manage_accounts</i>Account and sign-in</button>
 			<button type="button" role="menuitem" class="butt graybutt nav-acctItem" data-acct="settings-tab"><i class="material-symbols-outlined" aria-hidden="true">settings</i>Settings</button>
 			<button type="button" role="menuitemcheckbox" aria-checked="false" class="butt graybutt nav-acctItem" id="nav-acctLook"><i class="material-symbols-outlined" aria-hidden="true">light_mode</i>Light mode<span class="nav-lookSwitch" aria-hidden="true"></span></button>
+			<button type="button" role="menuitemcheckbox" aria-checked="false" class="butt graybutt nav-acctItem" id="nav-emailView"><i class="material-symbols-outlined" aria-hidden="true">mail</i>Email view<span class="nav-lookSwitch" aria-hidden="true"></span></button>
 			<button type="button" role="menuitem" class="butt graybutt nav-acctItem" data-acct="mod-tab" id="nav-acctMod" hidden><i class="material-symbols-outlined" aria-hidden="true">shield</i>Mod tools</button>
 			<!-- only in the Turntable theme (js/ttskin.js) -->
 			<button type="button" role="menuitem" class="butt graybutt nav-acctItem" id="nav-ttAvatar" hidden><i class="material-symbols-outlined" aria-hidden="true">face</i>Turntable avatar</button>
@@ -1396,6 +1405,7 @@
 					<dt><code>/block name</code>, <code>/unblock name</code></dt><dd>Stop or start seeing someone's chat</dd>
 					<dt><code>/shrug</code>, <code>/tableflip</code>, <code>/unflip</code>, <code>/storm</code></dt><dd>Say it with feeling</dd>
 					<dt><code>/light</code>, <code>/dark</code>, <code>/auto</code></dt><dd>Light mode, the dark site, or whichever this device is set to (only you see it)</dd>
+					<dt><code>/email</code>, <code>/outlook</code></dt><dd>The email view, for listening at work: the room drawn as a mail program, with nothing left out (again, or its switch at the top right, to leave). It's in your account menu too</dd>
 					<dt><code>:co</code></dt><dd>Type a colon and two letters for matching emoji: <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>Tab</kbd> or <kbd>Enter</kbd> put it in, <kbd>Esc</kbd> closes</dd>
 				</dl>
 				<h3>The bot</h3>

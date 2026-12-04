@@ -1078,7 +1078,7 @@ body.ft-discover #dSide #actualChat {
     body.ft-discover #mainGrid.login { --col-left: 18rem; }
     /* search is the column's own box, right under the header (as on a phone,
        and in the toolbar: css/rail.css) */
-    body.ft-discover:not(.tt-skin) #dSearchOpen { display: none; }
+    body.ft-discover:not(.tt-skin, .ol-skin) #dSearchOpen { display: none; }
     body.ft-discover #mainGrid {
         grid-template-columns: var(--col-left) minmax(0, 1fr) var(--col-right);
     }
@@ -1104,7 +1104,7 @@ body.ft-discover #dSide #actualChat {
     /* The right column folds to a strip and opens again (js/side-panel.js): its
        button at the column's top right, past its tabs; folded, the strip's, with
        Chat's unread count. Not in the Turntable theme (its own layout) */
-    body.ft-discover:not(.tt-skin) {
+    body.ft-discover:not(.tt-skin, .ol-skin) {
         & #nav-sideBtn {
             grid-column: 3;
             grid-row: 1 / -1;
@@ -1125,7 +1125,7 @@ body.ft-discover #dSide #actualChat {
         }
         & .d-sidetabs { padding-right: 2.5rem; }
     }
-    :root.side-shut body.ft-discover:not(.tt-skin) {
+    :root.side-shut body.ft-discover:not(.tt-skin, .ol-skin) {
         & #mainGrid { grid-template-columns: var(--col-left) minmax(0, 1fr) 3.5rem; }
         & #dSide > * { display: none; }
         & #nav-sideBtn { justify-self: center; margin: var(--pad2) 0 0; }
@@ -1642,7 +1642,7 @@ body.ft-has-discover #djStage .avtr { height: max(5rem, min(26cqw, var(--stage-m
         /* with no DJ standing at the right, the card's words have the width ("Last played: …") */
         &:has(#djStage.st-empty) #nowplaying { margin-right: var(--pad3); }
         /* (not in the Turntable theme, whose room keeps the note where it was, over its floor's middle) */
-        body:not(.tt-skin) & #djStage.st-empty > .st-state {
+        body:not(.tt-skin, .ol-skin) & #djStage.st-empty > .st-state {
             left: var(--pad4);
             right: calc(var(--dj-side-w) + var(--pad3) * 2);
             bottom: var(--pad3);
@@ -1936,7 +1936,7 @@ body.ft-discover #dSide #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #ti
        Turntable theme the room stays over its Queue tab: ttskin.css) */
     body.ft-has-discover #mm-playlists { display: none; }
     body.nt-library #minimodeoptions { display: none; }
-    body.nt-library:not(.pv-full-on):not(.tt-skin) #stage {
+    body.nt-library:not(.pv-full-on):not(.tt-skin, .ol-skin) #stage {
         position: fixed !important;
         left: -10000px;
         top: 0;
@@ -1955,7 +1955,7 @@ body.ft-discover #dSide #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #ti
        would stop counting as a narrow stage, and the DJs up next and the open
        spots, which a narrow stage hands to the People tab (ui.js
        applyDeckPlacement), would go back into it and out of reach. */
-    body:not(.ft-discover):not(.pv-full-on):not(.tt-skin) #mainGrid:is(.mmqueue, .mmusrs):not(.login):not(.pre-auth) #stage {
+    body:not(.ft-discover):not(.pv-full-on):not(.tt-skin, .ol-skin) #mainGrid:is(.mmqueue, .mmusrs):not(.login):not(.pre-auth) #stage {
         position: fixed !important;
         left: -10000px;
         top: 0;
@@ -2489,7 +2489,7 @@ body.pv-full-closing #mainGrid #stage { opacity: 0; transition: opacity 0.25s ea
    is a row across for members too (css/looks.css). The Turntable theme's bar
    keeps its own */
 @media only screen and (min-width: 640px) and (max-width: 1023px) and (min-height: 401px) {
-    body:not(.tt-skin) #modeTabs { flex: none; width: auto; margin: 0 var(--pad1); border-bottom: 0; }
+    body:not(.tt-skin, .ol-skin) #modeTabs { flex: none; width: auto; margin: 0 var(--pad1); border-bottom: 0; }
     #modeTabs .tab { flex: none; padding: 0 var(--pad3); }
     #topbarUtils { order: 11; }
 }

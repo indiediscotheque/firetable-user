@@ -189,6 +189,7 @@ firetable.init = function () {
   firetable.push.init();
   firetable.snow.init();
   if (firetable.tt) firetable.tt.init();
+  if (firetable.ol) firetable.ol.init();
 };
 
 // ─── Auto-start ──────────────────────────────────────────────────────────────
