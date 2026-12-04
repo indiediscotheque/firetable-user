@@ -2236,6 +2236,26 @@ try {
     const at = async (name) => { folder(name).click(); await until(() => !VIEW[name] || firetable.nav.view === VIEW[name], 3000); await wait(150); return document.body.getAttribute("data-ol-list") + ":" + firetable.nav.view; };
     out.folders = [await at("drafts"), shown("queuebox") && !shown("thehistoryWrap"), await at("notes"), shown("cardsWrap"), await at("people"), shown("usersbox") && !shown("cardsWrap"),
       await at("inbox"), shown("thehistoryWrap") && !shown("usersbox")].join(",");
+    // who's here and who's away is a badge on each face's lower right (a tick, or a clock), on top of the face
+    await at("people");
+    out.presence = [...document.querySelectorAll("#allUsers .prson")].filter((r) => r.querySelector(".pe-dot")).map((r) => {
+      const d = r.querySelector(".pe-dot"), b = d.getBoundingClientRect(), f = r.querySelector(".ft-avatar").getBoundingClientRect();
+      return b.width === 10 && Math.abs(b.right - f.right) <= 1 && Math.abs(b.bottom - f.bottom) <= 1 && getComputedStyle(d).zIndex === "3" &&
+        getComputedStyle(d, "::after").maskImage.includes("svg");
+    }).join(",");
+    // one type for the list: headings 12px semibold, names 14px, what's said about them 12px; no capitals, italics or spacing
+    $("pe-audience").insertAdjacentHTML("beforeend", '<h3 class="pe-group pe-audHead smkolAud"><span class="material-symbols-outlined" aria-hidden="true">radio</span>On the radio <span>1</span></h3>' +
+      '<ul class="pe-audList smkolAud"><li class="pe-audRow"><span class="pe-flag"></span><span class="pe-audName">Austria</span><span class="pe-audN">1</span></li></ul>');
+    const audWas = $("pe-audience").hidden;
+    $("pe-audience").hidden = false;
+    const type = (sel) => [...document.querySelectorAll("#usersbox " + sel)].filter((e) => e.offsetParent).map((e) => { const c = getComputedStyle(e);
+      return [c.fontSize, c.fontWeight, c.fontStyle, c.textTransform === "uppercase" ? "caps" : "", c.letterSpacing].join("/"); });
+    const all = (list, want) => list.length > 0 && list.every((t) => t === want);
+    out.peopleType = [all(type(".waitlist-label, .pe-groupHead, .pe-audHead"), "12px/600/normal//normal"), all(type(".prsnName, .waitlist-name, .pe-audName"), "14px/400/normal//normal"),
+      all(type(".pe-you, .pe-next, .pe-plays, .pe-audN, .waitlist-empty-msg, .pe-count"), "12px/400/normal//normal")].join(",");
+    document.querySelectorAll(".smkolAud").forEach((e) => e.remove());
+    $("pe-audience").hidden = audWas;
+    await at("inbox");
     // Live changing its own view moves the folder
     firetable.nav.setView("playlists");
     await until(() => document.body.getAttribute("data-ol-list") === "drafts", 3000);
@@ -2295,6 +2315,14 @@ try {
     $("ol-dark").click();
     await wait(100);
     out.dark = out.dark && !document.body.classList.contains("ol-dark") && document.documentElement.getAttribute("data-look") === "light" && bg() === lightBg && localStorage.getItem("firetableEmailDark") === null;
+    // the volume (View's Zoom) is the program's slider: pointing at it doesn't fill it in the song's colour
+    const vol = $("pv-vol");
+    if (vol) {
+      const rules = [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules]; } catch (e) { return []; } });
+      const flat = (list) => list.flatMap((r) => r.cssRules && r.cssRules.length && !r.selectorText ? flat([...r.cssRules]) : [r]);
+      const hover = flat(rules).filter((r) => r.selectorText && /\.pb-vol:hover/.test(r.selectorText) && /#pv-vol/.test(r.selectorText));
+      out.volHover = hover.some((r) => /ol-skin/.test(r.selectorText) && r.style.backgroundImage === "none") + "," + (getComputedStyle(vol).backgroundImage === "none");
+    } else out.volHover = "no slider";
     // folding the folders is kept
     $("ol-menu").click();
     out.fold = document.body.getAttribute("data-ol-nav") === "shut" && !shown("ol-folders") && localStorage.getItem("firetableEmailNav") === "0";
@@ -2345,6 +2373,9 @@ try {
   check(ol.tabOk, "the tab is a mailbox's while it's on: its title and its icon (" + ol.tab + ")");
   check(ol.message && ol.pill, "the song is the message: its subject is the artist and title, it's from the DJ, and the room's theme is its category (" + ol.subject + ")");
   check(ol.plain && ol.faces && ol.logo, "no decks, fire, video or logo show, and every face is its initials (" + ol.plainInfo + ")");
+  check(ol.presence && !ol.presence.includes("false"), "People: here or away is a badge on the face's lower right, not under it (" + ol.presence + ")");
+  check(ol.peopleType === "true,true,true", "People is set in one type: headings, names, and what's said about them (" + ol.peopleType + ")");
+  check(ol.volHover === "true,true", "the volume keeps the program's plain slider when pointed at (" + ol.volHover + ")");
   check(ol.songLine, "a song starting is a line in the thread, its note beside its words");
   check(ol.dark, "Dark mode, in View, draws the program's dark theme and back, and is kept on this device (" + ol.darkInfo + ")");
   check(ol.folders === "drafts:playlists,true,notes:cards,true,people:cards,true,inbox:history,true" && ol.follows, "the folders are Live's views: Inbox is Recent, Drafts your playlists, Notes your cards, the group who's here (" + ol.folders + ")");
