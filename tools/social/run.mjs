@@ -365,7 +365,7 @@ async function check() {
   const dir = argv[1] || join(root, "social-check");
   mkdirSync(dir, { recursive: true });
   const art = await squareCover(readFileSync(root + "img/og.png"));
-  const look = { cover: art, kicker: "New release", title: "Röyksopp & Robyn, 坂本龍一 and a title long enough to wrap", artist: "Artist & Another", meta: ["Nu-Disco", "Out Nov 20", "4 plays in the room"], site: "indiediscotheque.com" };
+  const look = { cover: art, kicker: "New release", rank: 1, page: "2 / 12", title: "Röyksopp & Robyn, 坂本龍一 and a title long enough to wrap", artist: "Artist & Another", meta: ["Nu-Disco", "Out Nov 20", "4 plays in the room"], site: "indiediscotheque.com" };
   const story = await songScene(look, "reel");
   const feed = await songScene(look, "feed");
   writeFileSync(join(dir, "story.jpg"), await sceneStill(await songScene(look, "story")));

@@ -25,6 +25,7 @@ import { writeFileSync, mkdirSync } from "fs";
 import { join } from "path";
 import { catalog, coverFor, accountsFor } from "./lookup.mjs";
 import { songScene, sceneStill, songVideo, listFrame, titleFrame, slideshowVideo, plainCover } from "./render.mjs";
+import { LIVE } from "./ground.mjs";
 import { online } from "./data.mjs";
 import { http, plain, artists, artistSlug, releaseDay, num, plural, zoned, isoWeek, dayRange } from "./util.mjs";
 import { wasPosted, markPosted } from "./state.mjs";
@@ -232,18 +233,21 @@ async function listMedia(ctx, base, o) {
   for (const l of looks.slice(0, 5)) genres.push((await genreOf(ctx, l.r, l.p.info)).genre);
   const covers = looks.slice(0, 4).map((l) => l.p.cover);
   const save = async (name, jpg) => { writeFileSync(join(ctx.out, name), jpg); return name; };
-  const rankKicker = (i) => o.ranked === false ? o.kicker : `#${i + 1} · ${o.kicker}`;
+  // a ranked list wears each song's place on its cover's corner; a carousel's slides say where they are in it
+  const rankOf = (i) => o.ranked === false ? undefined : i + 1;
+  const total = looks.length + (o.hook === "title" ? 2 : 1);
+  const songLook = (i, page) => ({ cover: looks[i].p.cover, kicker: o.kicker, rank: rankOf(i), title: looks[i].r.t, artist: looks[i].r.a, meta: o.meta ? o.meta(looks[i].r) : [], site: ctx.host, page });
   // the hook: the top song itself, or (New Music Friday, Wrapped) the covers and the headline
   const top = looks[0];
-  const hookLook = { cover: top.p.cover, kicker: o.kicker + (o.stamp ? " · " + o.stamp : ""), title: top.r.t, artist: top.r.a, meta: o.hookMeta ? o.hookMeta(top.r) : [], site: ctx.host };
+  const hookLook = { cover: top.p.cover, kicker: o.kicker + (o.stamp ? " · " + o.stamp : ""), rank: rankOf(0), title: top.r.t, artist: top.r.a, meta: o.hookMeta ? o.hookMeta(top.r) : [], site: ctx.host };
   const titleLook = { kicker: o.kicker, title: o.title, sub: o.sub, big: o.big, bigLabel: o.bigLabel, covers, site: ctx.host };
-  const hook = await save(base + "-1.jpg", o.hook === "title" ? await titleFrame(titleLook, "feed") : await sceneStill(await songScene(hookLook, "feed")));
+  const swipe = { page: "Swipe →" };
+  const hook = await save(base + "-1.jpg", o.hook === "title" ? await titleFrame({ ...titleLook, ...swipe }, "feed") : await sceneStill(await songScene({ ...hookLook, ...swipe }, "feed")));
   const slides = [hook];
   for (let i = o.hook === "title" ? 0 : 1; i < looks.length; i++) {
-    const { r, p } = looks[i];
-    slides.push(await save(`${base}-${slides.length + 1}.jpg`, await sceneStill(await songScene({ cover: p.cover, kicker: rankKicker(i), title: r.t, artist: r.a, meta: o.meta ? o.meta(r) : [], site: ctx.host }, "feed"))));
+    slides.push(await save(`${base}-${slides.length + 1}.jpg`, await sceneStill(await songScene(songLook(i, `${slides.length + 1} / ${total}`), "feed"))));
   }
-  slides.push(await save(`${base}-${slides.length + 1}.jpg`, await titleFrame({ kicker: "Listen live", title: o.closing || "Hear them all, live, 24/7", sub: "Every song is on our site", covers, site: ctx.host }, "feed")));
+  slides.push(await save(`${base}-${slides.length + 1}.jpg`, await titleFrame({ kicker: "Listen live", title: o.closing || "Hear them all, live, 24/7", sub: "Every song is on our site", covers, site: ctx.host, page: `${total} / ${total}` }, "feed")));
   const glance = [hook];
   for (let i = 0; i < looks.length && glance.length < 4; i += 5) {
     glance.push(await save(`${base}-list${glance.length}.jpg`, await listFrame({ kicker: o.kicker, title: o.listTitle || o.title,
@@ -254,10 +258,7 @@ async function listMedia(ctx, base, o) {
   if (ctx.video) {
     // about 3 s a song and longer on the top one: 30-40 s, where Reels do best
     const frames = [{ jpg: await titleFrame(titleLook, "reel"), dur: 2.5 }];
-    for (let i = looks.length - 1; i >= 0; i--) {
-      const { r, p } = looks[i];
-      frames.push({ jpg: await sceneStill(await songScene({ cover: p.cover, kicker: rankKicker(i), title: r.t, artist: r.a, meta: o.meta ? o.meta(r) : [], site: ctx.host }, "reel")), dur: i === 0 ? 5 : 3 });
-    }
+    for (let i = looks.length - 1; i >= 0; i--) frames.push({ jpg: await sceneStill(await songScene(songLook(i), "reel")), dur: i === 0 ? 5 : 3 });
     video = base + ".mp4";
     await slideshowVideo(frames, { out: join(ctx.out, video), tmp: join(ctx.tmp, base) });
   }
@@ -380,6 +381,9 @@ export async function wrapped(ctx) {
 
 // ---------------------------------------------------------------- theme
 
+// a theme as the room types it ("alt dance . synthpop . nudisco") with proper dots between its parts
+const themeWords = (s) => String(s).replace(/\s+[.|/]\s+/g, " · ");
+
 export async function theme(ctx) {
   const now = String((await ctx.data.read("theme")) || "").trim();
   // the first run only notes the theme; a preview (--force) shows it as new
@@ -390,7 +394,7 @@ export async function theme(ctx) {
     console.log(`theme: new theme "${now}"`);
     const playing = (await ctx.data.read("songToPlay")) || null;
     const p = playing && playing.cid ? await prepare(ctx, { a: playing.artist, t: playing.title, cid: playing.cid, type: playing.type, image: playing.image }) : null;
-    const frame = { kicker: "New theme", title: now, sub: "Bring songs that fit and take a turn on the decks", covers: [p ? p.cover : await plainCover()], site: ctx.host };
+    const frame = { kicker: "New theme", title: themeWords(now), sub: "Bring songs that fit and take a turn on the decks", covers: [p ? p.cover : await plainCover()], site: ctx.host };
     const base = "theme-" + short(id);
     writeFileSync(join(ctx.out, base + "-feed.jpg"), await titleFrame(frame, "feed"));
     writeFileSync(join(ctx.out, base + "-story.jpg"), await titleFrame(frame, "story"));
@@ -418,7 +422,7 @@ export async function theme(ctx) {
   const covers = [];
   for (const r of top) covers.push((await prepare(ctx, r)).cover);
   const days = Math.max(1, Math.round((n.to - n.from) / DAY));
-  const frame = { kicker: "Theme recap", title: n.theme, sub: `${plural(n.n, "song", "songs")}${days > 1 ? ` over ${days} days` : ""}`, covers, site: ctx.host };
+  const frame = { kicker: "Theme recap", title: themeWords(n.theme), sub: `${plural(n.n, "song", "songs")}${days > 1 ? ` over ${days} days` : ""}`, covers, site: ctx.host };
   const base = "recap-" + short(k);
   writeFileSync(join(ctx.out, base + "-feed.jpg"), await titleFrame(frame, "feed"));
   writeFileSync(join(ctx.out, base + "-story.jpg"), await titleFrame(frame, "story"));
@@ -441,7 +445,7 @@ export async function busy(ctx) {
   ctx.state.last.busy = ctx.now;
   console.log(`busy: ${people.length} in the room`);
   const p = playing && playing.cid ? await prepare(ctx, { a: playing.artist, t: playing.title, cid: playing.cid, type: playing.type, image: playing.image }) : null;
-  const frame = { kicker: "Live now", big: String(people.length), bigLabel: "listening right now", covers: [p ? p.cover : await plainCover()],
+  const frame = { kicker: "Live now", accent: LIVE, big: String(people.length), bigLabel: "listening right now", covers: [p ? p.cover : await plainCover()],
     title: playing ? playing.title : ctx.room, sub: playing ? playing.artist : "", lines: [table.length ? plural(table.length, "DJ", "DJs") + " on the decks" : ""], site: ctx.host };
   const id = "busy:" + ctx.now;
   const base = "busy-" + short(id);

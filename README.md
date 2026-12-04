@@ -258,12 +258,14 @@ Posts name songs and artists, never the room's DJs.
 
 **Artists:** their accounts come from MusicBrainz (exact name matches only). They're @-mentioned and invited as Instagram collaborators (`INSTAGRAM_COLLAB=false` turns that off).
 
-**Design** (`render.mjs`):
-- **One left edge:** everything hangs from it, so every post reads as one series. The room's mark with the post's subject sits at the top, then the album cover, the song, the artist and a line of facts, then the address alone at the foot. The record slides out of the sleeve to the right and runs off the edge.
-- **The ground** is the room's near-black, lit by the song's own colour with a little grain. The cover and its colour are what change from post to post.
+**Design** (`render.mjs`; its colours and ground are `ground.mjs`, its parts `pieces.mjs`):
+- **One left edge:** everything hangs from it, so every post reads as one series. At the top the room's mark, and beside it what the post is as a tag in the post's colour ("New release", "Weekly chart · Nov 23–29"); then the album cover, the song, the artist and its facts as tags; at the foot a gold "Listen live" and the address. The record slides out of the sleeve to the right.
+- **The ground** is the cover itself, blurred to fill the frame and darkened towards the foot, with a little grain: every post takes its own cover's colours, so no two in a feed look alike, and the frame around them is always the room's. The post's colour (its tag, its rank, the ring on the record) is the cover's liveliest hue, not its average, which is mud; a grey cover gets the room's gold.
+- **Type is sized for a phone**, where a 1080 px frame is about 390 points wide: a feed title is 84 px (30 pt), nothing is under 26 px. A title stays on one line when it fits there a little smaller, so a last word never drops to a line of its own.
+- **Charts:** a song's place is a numbered disc on its cover's corner. A number a post is about ("11,801 plays in 2026", "6 listening right now") is a line of its own in the post's colour, never over the covers. "Live now" is the one red tag.
 - **Three layouts:** 4:5 for feeds; 9:16 for videos, with everything between y 290 and 1250 and left of x 930, clear of the Reels, TikTok and Shorts buttons and captions and inside Instagram's 3:4 grid crop; 9:16 for Stories, which only need about 250 px clear at the top and bottom, so the cover and type are larger.
 - **Song videos** run 30 seconds and loop seamlessly (the record makes whole turns).
-- **Carousels** open on a hook (the number one, or the covers), then one song a slide (each stands alone, since Instagram can re-show a carousel from slide 2), then a "listen live" slide. Platforms that take 4 pictures get the hook and the list, five songs a slide.
+- **Carousels** open on a hook (the number one, or the covers) that says "Swipe →", then one song a slide (each stands alone, since Instagram can re-show a carousel from slide 2) with its place in the carousel at the foot ("3 / 12"), then a "listen live" slide. Platforms that take 4 pictures get the hook and the list, five songs a slide, what's new marked with a filled tag.
 
 **Setting up** (repository secrets; a platform is left out until its secrets are set; `node tools/social/run.mjs platforms` lists what's set and each budget):
 

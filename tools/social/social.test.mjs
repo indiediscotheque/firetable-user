@@ -14,6 +14,7 @@ import { songOf } from "./content.mjs";
 import { targetsFor, configured, withinBudget, budgets, onFailure, release } from "./run.mjs";
 import { emptyState, saveState, loadState, markPosted, count, today } from "./state.mjs";
 import { oneLine, usable } from "./render.mjs";
+import { vivid } from "./ground.mjs";
 
 const post = (o = {}) => ({
   id: "fresh:1_abc", kind: "fresh", emoji: "🆕", title: "Röyksopp & Robyn - Do It Again", targets: "song",
@@ -215,4 +216,11 @@ test("drawing helpers", () => {
   assert.equal(usable("#7f7f7f"), "#cc9933"); // grey: the room's gold
   assert.equal(usable("nonsense"), "#cc9933");
   assert.match(usable("#0a2a10"), /^#[0-9a-f]{6}$/);
+  // a cover's colour is its liveliest hue, not its average: a little neon pink on black is pink, not grey
+  const px = (n, rgb) => Array.from({ length: n }, () => rgb).flat();
+  const pink = vivid(Buffer.from([...px(900, [8, 8, 10]), ...px(100, [255, 40, 160])]));
+  assert.match(pink, /^#f[0-9a-f]2[0-9a-f]a[0-9a-f]$/);
+  assert.notEqual(usable(pink), "#cc9933");
+  assert.equal(vivid(Buffer.from(px(1000, [120, 120, 124]))), null); // a grey cover has none: the room's gold
+  assert.equal(usable(vivid(Buffer.from(px(1000, [120, 120, 124])))), "#cc9933");
 });
