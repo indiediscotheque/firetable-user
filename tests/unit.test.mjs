@@ -1665,6 +1665,34 @@ test("the phone's tab bar lights the tab for where you are: Discover, Live, Libr
   });
 });
 
+// ─── The player bar's click zones (js/bar-tap.js) ───────────────────────────
+test("the player bar opens the full-screen player only clear of its controls: a button keeps its column, the progress line a band", async () => {
+  const r = await run(() => {
+    const T = firetable.barTap, k = T.KEEP;
+    const bar = { left: 0, right: 1000, top: 800, bottom: 872 };
+    const play = { left: 480, right: 520, top: 816, bottom: 856 };       // a button
+    const volume = { left: 800, right: 896, top: 834, bottom: 838 };     // a short slider
+    const line = { left: 0, right: 1000, top: 793, bottom: 808 };        // the progress line, along the top edge
+    const clear = (x, y, boxes) => T.clear(x, y, bar, boxes || [play, volume, line], k);
+    return {
+      keep: k,
+      empty: clear(300, 840),
+      beside: [clear(480 - k, 840), clear(480 - k - 1, 840), clear(520 + k, 840), clear(520 + k + 1, 840)],
+      column: [clear(500, 810 + k), clear(500, 870), clear(470, 870)],
+      slider: [clear(850, 820), clear(850, 860), clear(800 - k - 1, 836)],
+      line: [clear(300, 808 + k), clear(300, 808 + k + 1)],
+      none: clear(500, 840, [])
+    };
+  });
+  assert.ok(r.keep >= 8, "a margin wide enough to matter (" + r.keep + "px)");
+  assert.equal(r.empty, true, "the bar's empty space opens it");
+  assert.deepEqual(r.beside, [false, true, false, true], "a button keeps the margin either side, and no more");
+  assert.deepEqual(r.column, [false, false, false], "above and below a button, to the bar's edges, is the button's");
+  assert.deepEqual(r.slider, [false, false, true], "a short slider keeps its column as a button does");
+  assert.deepEqual(r.line, [false, true], "the progress line keeps a band, not the whole bar");
+  assert.equal(r.none, true);
+});
+
 // ─── Without jQuery: the parts taken off it (CLAUDE.md, "jQuery") ───────────
 
 test("a list of songs: a CSV export by its columns, else one song per line (js/import-songs.js)", async () => {

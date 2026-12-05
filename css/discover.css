@@ -1249,12 +1249,13 @@ body.ft-discover #dSide #actualChat {
 .pb-title, .pb-artist { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The bar, as YouTube Music's (the owner, November 22, 2026): a click or tap on
-   the bar opens the full-screen player (js/discover.js barTapOpens), so there's
-   no ⌃; the song in two lines, the title, then where it's from as a mark (the
+   the bar's empty stretches opens the full-screen player (js/bar-tap.js, which
+   sets data-can-open while a mouse is over one: beside a button or a slider a click
+   does nothing, so there's no hand), so there's no ⌃; the song in two lines, the title, then where it's from as a mark (the
    room's red dot, a ring when you aren't listening, Discover's compass) beside
    the artist. The words (Live, who's on deck, how many are here) stay for
    screen readers. The song fills its room, so the buttons beside it stay put. */
-.pb { cursor: pointer; }
+.pb[data-can-open] { cursor: pointer; }
 .pb-text { flex: 1 1 0; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title title" "src artist"; align-items: center; column-gap: 0.375rem; row-gap: 0.125rem; }
 .pb-text .pb-title { grid-area: title; font-size: var(--fs-body); }
 .pb-text .pb-artist { grid-area: artist; font-size: var(--fs-meta); }

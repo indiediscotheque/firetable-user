@@ -3455,23 +3455,13 @@ firetable.discover = (function () {
 
   // ─── Events ─────────────────────────────────────────────────────────────
 
-  // The player bar opens the full-screen player wherever it's clicked or
-  // tapped, as YouTube Music's does (the owner, November 22, 2026); its buttons
-  // still do their own thing. On a phone the title and artist open it too
-  // (the song's page and the artist are a tap away there); with a mouse
-  // they're links of their own.
-  function barTapOpens(t) {
-    if (!t.closest || !t.closest("#dMini")) return false;
-    var hit = t.closest("button, a, input, select, label, [role='button']");
-    if (!hit || hit.classList.contains("d-mini-open")) return true;
-    var phone = matchMedia("(max-width: 639px)").matches;
-    return phone && (hit.classList.contains("d-sheetlink") || !!hit.closest(".pb-artist"));
-  }
-
+  // The player bar opens the full-screen player from its empty stretches (clear
+  // of its buttons and sliders: js/bar-tap.js), as YouTube Music's does (the
+  // owner, November 22 and December 5, 2026).
   function onClick(e) {
     var t = e.target;
     var b;
-    if (barTapOpens(t)) { e.preventDefault(); return openFull(document.getElementById("pv-art")); }
+    if (firetable.barTap.opens(e)) { e.preventDefault(); return openFull(document.getElementById("pv-art")); }
     if ((b = t.closest("#modeTabs [data-mode]"))) return setMode(b.getAttribute("data-mode"), { remember: true });
     if ((b = t.closest("#nav-tabs [data-tab]"))) return tabBar.go(b.getAttribute("data-tab"));
     if (soundMap && (b = t.closest("#dBrowse .d-mapg, #dBrowse .d-mapnext")) && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
