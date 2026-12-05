@@ -3215,7 +3215,40 @@ try {
     await close();
     return out;
   });
+  // real clicks on the bar (js/bar-tap.js): beside a control (sel), by its box; or in the empty stretch after it
+  // ("after": midway to the next control on its right). Resolves whether the full-screen player opened, and closes it.
+  const barSpot = (sel, where) => page.evaluate(([sel, where]) => {
+    const bar = document.getElementById("dMini");
+    // the first match that's on screen (which of the song's buttons the bar has depends on who's looking), else play
+    const el = [...bar.querySelectorAll(sel)].find((x) => x.offsetParent && x.getBoundingClientRect().width) || bar.querySelector(".pb-main");
+    const box = bar.getBoundingClientRect(), b = el.getBoundingClientRect();
+    const midX = b.left + b.width / 2, midY = b.top + b.height / 2;
+    if (where === "above") return [midX, (box.top + b.top) / 2];
+    if (where === "below") return [midX, (b.bottom + box.bottom) / 2];
+    if (where === "left") return [b.left - 6, midY];
+    if (where === "right") return [b.right + 6, midY];
+    // the nearest control to its right that doesn't open the player itself
+    const next = [...bar.querySelectorAll("button, a, input")].filter((el) => el.offsetParent && !el.classList.contains("d-mini-open"))
+      .map((el) => el.getBoundingClientRect().left).filter((x) => x > b.right + 1).sort((x, y) => x - y)[0];
+    return [(b.right + (next || box.right)) / 2, midY, Math.round((next || box.right) - b.right)];
+  }, [sel, where]);
+  const barClick = async (sel, where) => {
+    const at = await barSpot(sel, where);
+    // the control itself isn't what's under the pointer: the bar's own space is
+    const onBar = await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return !!el && !!el.closest("#dMini") && !el.closest("button, a, input"); }, at);
+    await page.mouse.click(at[0], at[1]);
+    await sleep(300);
+    const open = await page.evaluate(() => document.body.classList.contains("pv-full-on"));
+    // closed all the way (it shrinks back into the bar, over it meanwhile) before the next click
+    if (open) await page.evaluate(() => document.getElementById("pv-fclose").click());
+    await page.waitForFunction(() => !document.body.classList.contains("pv-full-on"), null, { timeout: 5000 });
+    return (onBar ? "" : "not the bar's space: ") + (open ? "opens" : "stays");
+  };
+  const phoneTaps = { above: await barClick(".pb-keep :is(button, a)", "above"), below: await barClick(".pb-main", "below"), beside: await barClick(".pb-keep :is(button, a)", "left"),
+    blank: await barClick(".pb-title .d-sheetlink", "after") };
   await page.setViewportSize({ width: 1280, height: 720 });
+  check(phoneTaps.above === "stays" && phoneTaps.below === "stays" && phoneTaps.beside === "stays" && phoneTaps.blank === "opens",
+    "phone: a tap that just misses a button (above or beside the song's first button, below play) doesn't open the full-screen player; the blank space after the title does (" + JSON.stringify(phoneTaps) + ")");
   check(phoneRow.inBar && phoneRow.fire === "44x44" && phoneRow.main === "44x44" && phoneRow.grab === "44x44" && phoneRow.pick === "hidden" && phoneRow.open === "gone" && phoneRow.text >= 140,
     "phone: Fire, Grab and play are 44px, the ▾ and ⌃ are gone from the bar, and the song has more room (" + JSON.stringify(phoneRow) + ")");
   check(phoneRow.fireWord === "none", "phone: Fire is its flame alone, the word stays for computers (" + phoneRow.fireWord + ")");
@@ -3234,11 +3267,6 @@ try {
     out.pill = parseFloat(getComputedStyle(bar.querySelector(".pb-kind")).fontSize);
     const status = bar.querySelector(".pb-src > span:last-child");
     out.status = status ? Math.round(status.getBoundingClientRect().width) + ":" + (status.textContent.length > 0) : "none";
-    // a click on the bar's own space
-    bar.querySelector(".pb-now").dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    await wait(300);
-    out.spaceOpens = isOpen();
-    await close();
     // the title is still the song's page
     const link = bar.querySelector("#pv-title .d-sheetlink");
     if (link) link.click();
@@ -3251,7 +3279,37 @@ try {
   });
   check(wideBar.expand === "gone" && wideBar.pill === 0 && /^1:true$/.test(wideBar.status),
     "computer: no ⌃ and no LIVE pill on the bar; who's on deck stays for screen readers (" + JSON.stringify(wideBar) + ")");
-  check(wideBar.spaceOpens && wideBar.titleSheet, "computer: a click on the bar opens the full-screen player; the title still opens the song's page (" + JSON.stringify(wideBar) + ")");
+  check(wideBar.titleSheet, "computer: the title still opens the song's page, not the full-screen player (" + JSON.stringify(wideBar) + ")");
+
+  console.log("-- the bar opens the full-screen player from its empty stretches only: a near miss of a button or a slider does nothing (js/bar-tap.js)");
+  const wideTaps = {
+    aboveKeep: await barClick(".pb-keep :is(button, a)", "above"), besideKeep: await barClick(".pb-keep :is(button, a)", "left"), belowPlay: await barClick(".pb-main", "below"), besidePlay: await barClick(".pb-main", "right"),
+    aboveVolume: await barClick("#pv-vol", "above"), belowVolume: await barClick("#pv-vol", "below"), byHairline: await barClick("#songlink", "right"),
+    aboveFull: await barClick("#fullscreenBtn", "above"), underTitle: await barClick("#pv-title .d-sheetlink", "above"),
+    afterPlay: await barClick(".pb-main", "after"), afterTitle: await barClick("#pv-title .d-sheetlink", "after")
+  };
+  const stretch = (await barSpot(".pb-main", "after"))[2];
+  check(["aboveKeep", "besideKeep", "belowPlay", "besidePlay", "aboveVolume", "belowVolume", "byHairline", "aboveFull", "underTitle"].every((k) => wideTaps[k] === "stays"),
+    "computer: a click just above, below or beside the song's buttons, play, the volume, full screen or the title does nothing (" + JSON.stringify(wideTaps) + ")");
+  check(wideTaps.afterPlay === "opens" && wideTaps.afterTitle === "opens" && stretch > 60,
+    "computer: the empty stretches (after the title, between play and the tools: " + stretch + "px) still open it (" + JSON.stringify(wideTaps) + ")");
+  // the hand shows only where a click would open it
+  const hand = async (sel, where) => {
+    const at = await barSpot(sel, where);
+    await page.mouse.move(at[0], at[1]);
+    return page.evaluate(() => getComputedStyle(document.getElementById("dMini")).cursor);
+  };
+  const hands = { empty: await hand(".pb-main", "after"), near: await hand(".pb-main", "right"), above: await hand("#pv-vol", "above"), back: await hand("#pv-title .d-sheetlink", "after") };
+  check(hands.empty === "pointer" && hands.near !== "pointer" && hands.above !== "pointer" && hands.back === "pointer",
+    "computer: the mouse is a hand over the bar only where a click opens the player (" + JSON.stringify(hands) + ")");
+  // the keyboard's way in is the cover (Enter on it), whatever is beside it
+  await page.focus("#pv-art");
+  await page.keyboard.press("Enter");
+  await sleep(300);
+  const coverKey = await page.evaluate(() => document.body.classList.contains("pv-full-on"));
+  await page.evaluate(() => document.getElementById("pv-fclose").click());
+  await sleep(500);
+  check(coverKey, "the cover still opens the full-screen player from the keyboard");
 
   console.log("-- the bar's Fire says its word from 1440px, as the bar's other words (the owner, November 25, 2026)");
   const fireWord = async (w, h) => {
@@ -3690,6 +3748,18 @@ try {
     out.edge.drag = fill.style.width + "|" + track.classList.contains("is-scrubbing") + "|" + (tip() ? tip().textContent : "none");
     seekEl.dispatchEvent(new Event("change", { bubbles: true }));
     out.edge.let = !track.classList.contains("is-scrubbing") && !tip();
+    // a click that just misses the progress line doesn't open the full-screen player; lower down, over the
+    // song's length (clear of every button), it does (js/bar-tap.js)
+    const lenBox = document.getElementById("dLen").getBoundingClientRect(), lineBox = track.getBoundingClientRect();
+    const clickAt = async (y) => {
+      el().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: lenBox.left + lenBox.width / 2, clientY: y }));
+      await wait(300);
+      const open = document.body.classList.contains("pv-full-on");
+      if (open) { firetable.discover.closeFull(); await wait(500); }
+      return open;
+    };
+    out.edge.missStays = !(await clickAt(lineBox.bottom + 6));
+    out.edge.lowerOpens = await clickAt(lenBox.top + lenBox.height / 2);
     document.querySelector("#dMini .pb-main").click();
     await wait(100);
     out.paused = snap().cls;
@@ -3816,6 +3886,7 @@ try {
     "the progress is a line along the bar's whole top edge, and the transport is previous, play, next (" + JSON.stringify(bar.edge) + ")");
   check(bar.edge.tip === "1:40" && bar.edge.drag === "25%|true|0:50" && bar.edge.let && bar.live.noTip,
     "pointing at the progress shows the time under the pointer, dragging moves the fill, and the room's song shows neither (" + JSON.stringify(bar.edge) + ")");
+  check(bar.edge.missStays && bar.edge.lowerOpens, "a click that just misses the progress line doesn't open the full-screen player; clear of it, the bar's empty space does (" + JSON.stringify(bar.edge) + ")");
 
   console.log("-- at 1440, where the bar's words show, play stays in its exact middle beside a pick's tools, in Discover and in Live");
   const barSize = dPage.viewportSize();
