@@ -2335,6 +2335,14 @@ try {
     const reply = box.getBoundingClientRect();
     out.toastGone = pressable + "," + (getComputedStyle(toast).display === "none") + "," +
       [0.1, 0.5, 0.9].every((f) => document.elementFromPoint(reply.left + reply.width * f, reply.top + reply.height / 2) === box);
+    // Conversation History is the chat: the message's side (a phone's way over to it), the reply box ready, and Back undoes it
+    const convo = $("ol-fChat");
+    convo.click();
+    await wait(100);
+    out.convo = [convo.tagName === "BUTTON" && /chat/i.test(convo.title), document.body.getAttribute("data-ol-pane") === "read", document.body.classList.contains("ol-convo"), document.activeElement === box].join();
+    $("ol-back").click();
+    out.convo += "," + (document.body.getAttribute("data-ol-pane") === "list" && !document.body.classList.contains("ol-convo"));
+    box.blur();
     // folding the folders is kept
     $("ol-menu").click();
     out.fold = document.body.getAttribute("data-ol-nav") === "shut" && !shown("ol-folders") && localStorage.getItem("firetableEmailNav") === "0";
@@ -2389,6 +2397,7 @@ try {
   check(ol.peopleType === "true,true,true", "People is set in one type: headings, names, and what's said about them (" + ol.peopleType + ")");
   check(ol.volHover === "true,true", "the volume keeps the program's plain slider when pointed at (" + ol.volHover + ")");
   check(ol.toastGone === "true,true,true", "a notice with a button can be pressed while it shows, and is off the page after: the reply box under it takes clicks (" + ol.toastGone + ")");
+  check(ol.convo === "true,true,true,true,true", "Conversation History opens the chat, the reply box ready, and Back returns to the list (" + ol.convo + ")");
   check(ol.songLine, "a song starting is a line in the thread, its note beside its words");
   check(ol.dark, "Dark mode, in View, draws the program's dark theme and back, and is kept on this device (" + ol.darkInfo + ")");
   check(ol.folders === "drafts:playlists,true,notes:cards,true,people:cards,true,inbox:history,true" && ol.follows, "the folders are Live's views: Inbox is Recent, Drafts your playlists, Notes your cards, the group who's here (" + ol.folders + ")");

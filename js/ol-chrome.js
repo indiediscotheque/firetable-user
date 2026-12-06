@@ -112,7 +112,7 @@ firetable.olChrome = (function () {
       decor("ol-folder", "sent", "Sent Items") + decor("ol-folder", "trash", "Deleted Items") +
       decor("ol-folder", "junk", "Junk Email") + decor("ol-folder", "archive", "Archive") +
       folder("notes", "note", "Notes", "Your cards") +
-      decor("ol-folder", "folder", "Conversation History") +
+      button({ id: "ol-fChat", cls: "ol-folder", act: "chat", icon: "folder", text: "Conversation History", real: "The chat: the room's conversation, under the song" }) +
       group("Groups") +
       folder("people", "group", room, "People: who's here, the decks and the waitlist", "ol-nPeople");
   }
