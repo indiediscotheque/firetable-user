@@ -189,8 +189,11 @@ firetable.ol = (function () {
     });
   }
 
-  /** Narrow screens show the list or the message, one at a time. */
-  function setPane(pane) { document.body.setAttribute("data-ol-pane", pane === "read" ? "read" : "list"); }
+  /** Narrow screens show the list or the message, one at a time (`chatFirst`: the message folded to its heading, for the chat under it). */
+  function setPane(pane, chatFirst) {
+    document.body.setAttribute("data-ol-pane", pane === "read" ? "read" : "list");
+    document.body.classList.toggle("ol-convo", pane === "read" && !!chatFirst);
+  }
 
   function setNav(open) {
     document.body.setAttribute("data-ol-nav", open ? "open" : "shut");
@@ -235,6 +238,19 @@ firetable.ol = (function () {
     }
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
+  }
+
+  /**
+   * Conversation History: the room's chat, at its latest line. It's under the
+   * song's message, so on a phone (one pane at a time) this is the way over to
+   * it; with a keyboard the reply box is ready to type in.
+   */
+  function conversation() {
+    setDrawer(false);
+    setPane("read", true);
+    firetable.utilities.scrollToBottom();
+    var box = $id("newchat");
+    if (box && !window.matchMedia("(pointer: coarse)").matches) box.focus();
   }
 
   /** Find tracks, in your playlists, looking for `query` if there is one. */
@@ -290,6 +306,7 @@ firetable.ol = (function () {
     "new": function () { findTracks(""); },
     reply: function () { reply(true); },
     replyall: function () { reply(false); },
+    chat: conversation,
     like: function () { press("fire"); },
     forward: function () { press("songlink"); },
     media: function () { setMedia(!document.body.classList.contains("ol-media")); },
@@ -402,7 +419,7 @@ firetable.ol = (function () {
 
   function hide() {
     S.active = false;
-    document.body.classList.remove("ol-skin", "ol-dark", "ol-media", "ol-drawer");
+    document.body.classList.remove("ol-skin", "ol-dark", "ol-media", "ol-drawer", "ol-convo");
     ["data-ol-list", "data-ol-tab", "data-ol-pane", "data-ol-nav"].forEach(function (a) { document.body.removeAttribute(a); });
     ftLook.apply(); // the look as it was chosen comes back
     var box = $id("newchat");

@@ -1466,7 +1466,11 @@ html body.ol-skin #dMini { overflow: auto hidden; scrollbar-width: none; }
     /* the song is every folder's first message here: it's the way to the message and the chat */
     body.ol-skin #ol-now, body.ol-skin[data-ol-list="inbox"] #ol-now.ol-idle { display: grid; }
     #ol-back { display: inline-flex; }
-    html body.ol-skin #mainGrid #stage #djStage { min-height: 0; }
+    /* (a phone's stage is given its size from outside, and holds nothing up: here it's as tall as what it says,
+       or its yellow bar lies over the attachment above it) */
+    html body.ol-skin #mainGrid #stage #djStage { min-height: 0; contain: none; }
+    /* Conversation History: the message is its heading, and the chat has the rest of the screen */
+    html body.ol-skin.ol-convo #mainGrid #stage > :is(#nowplaying, #themebox) { display: none; }
     /* the blue bar: the launcher, Search, the way out, the bell and you */
     html body.ol-skin #roomlogo, #ol-exit .ol-lbl,
     html body.ol-skin #topbarUtils :is(#socialTrigger, #roomInfo) { display: none; }
