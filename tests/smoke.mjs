@@ -7063,15 +7063,15 @@ console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent 
     await gp.keyboard.press("Escape");
     const esc = await gp.evaluate(() => ({ open: document.getElementById("gifPicker").matches(":popover-open"), focus: document.activeElement && document.activeElement.id, expanded: document.getElementById("chatAdd").getAttribute("aria-expanded") }));
     check(!esc.open && esc.focus === "chatAdd" && esc.expanded === "false", "Escape closes the picker and focus goes back to the \"+\" (" + JSON.stringify(esc) + ")");
-    // the GIF as the chat shows it: a picture, with Show images off
+    // the GIF as the chat shows it: a picture with Show images on, a link with it off
     const shown = await gp.evaluate(() => {
       const was = firetable.showImages;
-      firetable.showImages = false;
-      const html = firetable.ui.formatChatText("https://static.klipy.com/ii/c2/md.gif");
+      const html = (on) => { firetable.showImages = on; return firetable.ui.formatChatText("https://static.klipy.com/ii/c2/md.gif"); };
+      const out = { on: html(true), off: html(false) };
       firetable.showImages = was;
-      return html;
+      return out;
     });
-    check(/<img [^>]*alt="GIF"/.test(shown), "a GIF from KLIPY shows as a picture in chat, with Show images off");
+    check(/<img [^>]*alt="GIF"/.test(shown.on) && !/<img/.test(shown.off), "a GIF from KLIPY shows as a picture in chat with Show images on, and as a link with it off");
 
     // ── Pop out chat ──
     const pop = await gp.evaluate(() => {

@@ -389,7 +389,7 @@ test("chatImages.setEnabled: turns links already in chat into pictures and back"
   assert.deepEqual(r, { on: [1, 2], off: [0, "https://x.test/cat.png"] });
 });
 
-test("chat: a GIF from the GIF picker (KLIPY) shows even with images off, unless GIFs are off too", async () => {
+test("chat: \"Show images\" covers GIFs from the GIF picker (KLIPY) too, and \"Show GIFs\" can keep them as links", async () => {
   const gif = "https://static.klipy.com/ii/abc/12/34/sm.gif";
   const r = await run((g) => {
     const was = [firetable.showImages, firetable.showGifs];
@@ -399,23 +399,23 @@ test("chat: a GIF from the GIF picker (KLIPY) shows even with images off, unless
       return firetable.ui.formatChatText(t);
     };
     const out = {
-      off: html(false, true, g), gifsOff: html(false, false, g), other: html(false, true, "https://x.test/cat.gif"),
-      lookalike: html(false, true, "https://static.klipy.com.evil.test/a.gif"), plain: html(false, true, "http://static.klipy.com/a.gif"),
-      isGif: [g, "https://static2.klipy.com/b.webp", "https://static.klipy.com/page", "https://media.giphy.com/media/x/giphy.gif"].map((u) => firetable.chatImages.isGif(u))
+      on: html(true, true, g), imagesOff: html(false, true, g), gifsOff: html(true, false, g), otherGifsOff: html(true, false, "https://x.test/cat.gif"),
+      lookalike: html(false, true, "https://static.klipy.com.evil.test/a.gif"),
+      isGif: [g, "https://static2.klipy.com/b.webp", "https://static.klipy.com/page", "https://media.giphy.com/media/x/giphy.gif", "http://static.klipy.com/a.gif"].map((u) => firetable.chatImages.isGif(u))
     };
     [firetable.showImages, firetable.showGifs] = was;
     return out;
   }, gif);
-  assert.match(r.off, /<img [^>]*src="https:\/\/static\.klipy\.com\/ii\/abc\/12\/34\/sm\.gif"/);
-  assert.match(r.off, /alt="GIF"/);
+  assert.match(r.on, /<img [^>]*src="https:\/\/static\.klipy\.com\/ii\/abc\/12\/34\/sm\.gif"/);
+  assert.match(r.on, /alt="GIF"/);
+  assert.doesNotMatch(r.imagesOff, /<img/, "images off means GIFs too");
   assert.doesNotMatch(r.gifsOff, /<img/);
-  assert.doesNotMatch(r.other, /<img/, "other pictures still wait for Show images");
+  assert.match(r.otherGifsOff, /<img/, "Show GIFs is about the GIF button's GIFs only");
   assert.doesNotMatch(r.lookalike, /<img/);
-  assert.doesNotMatch(r.plain, /<img/, "https only");
-  assert.deepEqual(r.isGif, [true, true, false, false]);
+  assert.deepEqual(r.isGif, [true, true, false, false, false]);
 });
 
-test("chatImages.setGifs: GIFs already in chat become links and back, and the choice is kept", async () => {
+test("chatImages: GIFs already in chat follow both toggles, the choice is kept, and Show GIFs is greyed out with images off", async () => {
   const r = await run(() => {
     const shell = firetable.appShell;
     const box = document.getElementById("actualChat") || shell.querySelector("#actualChat");
@@ -424,17 +424,21 @@ test("chatImages.setGifs: GIFs already in chat become links and back, and the ch
     line.innerHTML = firetable.ui.textToLinks("https://static.klipy.com/ii/a/sm.gif");
     box.appendChild(line);
     const was = [firetable.showImages, firetable.showGifs];
-    firetable.showImages = false;
+    const toggle = document.getElementById("showGifsToggle"), sub = document.getElementById("showGifsLine");
+    firetable.chatImages.setEnabled(true);
     firetable.chatImages.setGifs(true);
-    const on = line.querySelectorAll("img").length;
+    const on = [line.querySelectorAll("img").length, toggle.disabled, sub.classList.contains("is-disabled")];
     firetable.chatImages.setGifs(false);
-    const off = [line.querySelectorAll("img").length, localStorage[STORAGE.showGifs]];
+    const gifsOff = [line.querySelectorAll("img").length, localStorage[STORAGE.showGifs]];
+    firetable.chatImages.setGifs(true);
+    firetable.chatImages.setEnabled(false);
+    const imagesOff = [line.querySelectorAll("img").length, toggle.disabled, sub.classList.contains("is-disabled")];
     firetable.chatImages.setGifs(was[1]);
-    firetable.showImages = was[0];
+    firetable.chatImages.setEnabled(was[0]);
     line.remove();
-    return { on, off };
+    return { on, gifsOff, imagesOff };
   });
-  assert.deepEqual(r, { on: 1, off: [0, "false"] });
+  assert.deepEqual(r, { on: [1, false, false], gifsOff: [0, "false"], imagesOff: [0, true, true] });
 });
 
 test("chatUpload: the size a picture is sent at, what can't be sent, and what api/imgbb.php may answer", async () => {

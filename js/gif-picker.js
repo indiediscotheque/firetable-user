@@ -10,7 +10,8 @@
  * - Arrow keys move between GIFs, Tab moves on, Enter sends, Escape closes
  *   and focus goes back to the "+".
  * - A GIF is sent as its link alone (the md GIF on static.klipy.com): the
- *   chat shows it as a picture (js/chat-images.js, "Show GIFs in chat"), and
+ *   chat shows it as a picture (js/chat-images.js: "Show images in chat",
+ *   then "Show GIFs in chat"; with either off, the sender is told once), and
  *   the bot's database rules let a link from KLIPY's hosts through even when
  *   links are from mods only (firetable-hostbot firebase-rules.json).
  * - KLIPY is told which GIF was sent (their share trigger), with an id kept
@@ -29,6 +30,7 @@ firetable.gifPicker = (function () {
   var el = null, grid = null, status = null, more = null, search = null, arrow = null, button = null;
   var state = { q: "", page: 0, hasNext: false, loading: null, seen: {} };
   var timer = 0;
+  var hinted = false; // told this visit that GIFs show as links for them
 
   // ── What KLIPY is asked, and what it answers (no page needed: unit tests) ──
 
@@ -267,6 +269,14 @@ firetable.gifPicker = (function () {
     grid.insertAdjacentHTML("beforeend", html);
   }
 
+  /** With pictures or GIFs off, say once why the GIF just sent shows as a link. */
+  function hintLinks() {
+    if (hinted || (firetable.showImages && firetable.showGifs !== false)) return;
+    hinted = true;
+    firetable.ui.toast("Sent. GIFs show as links for you until \"Show images in chat\"" +
+      (firetable.showImages ? " and \"Show GIFs in chat\" are" : " is") + " on (Settings → Chat).", "notice");
+  }
+
   /** Send a GIF: its link alone, then tell KLIPY. */
   function choose(b) {
     var g = state.seen[b.getAttribute("data-gif")];
@@ -276,6 +286,7 @@ firetable.gifPicker = (function () {
     var box = document.getElementById("newchat");
     if (box && !box.disabled) box.focus();
     Promise.resolve(ftapi.actions.sendChat(g.send)).then(function () {
+      hintLinks();
       fetch(shareUrl(key(), g.slug), {
         method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
         headers: { "Content-Type": "application/json" },

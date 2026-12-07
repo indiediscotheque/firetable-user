@@ -12,8 +12,10 @@
  *   which turns away hotlinks that send one, shows them).
  * - Pictures sent with the picture button or pasted (js/chat-upload.js) are
  *   ImgBB's direct links (i.ibb.co/…/image.webp), so they're image files here.
- * - GIFs sent with the GIF button (js/gif-picker.js: KLIPY's static hosts)
- *   show as pictures even with images off, unless "Show GIFs in chat" is off.
+ * - "Show images in chat" covers every picture, GIFs included: off, nothing
+ *   shows as a picture. With it on, "Show GIFs in chat" (under it) can still
+ *   keep GIFs from the GIF button (js/gif-picker.js: KLIPY's static hosts)
+ *   as links.
  * - Turning either setting on or off changes the messages already in chat.
  *
  * Every address goes through URL(), which percent-encodes quotes and spaces,
@@ -60,7 +62,7 @@ firetable.chatImages = (function () {
     return IMAGE_FILE.test(u.pathname) ? u.href : hosted(u);
   }
 
-  /** A GIF from the GIF picker (KLIPY), which shows unless GIFs are off. */
+  /** A GIF from the GIF picker (KLIPY), which "Show GIFs in chat" can keep as a link. */
   function isGif(raw) {
     var u = parse(raw);
     return !!u && u.protocol === "https:" && GIF_HOST.test(u.hostname) && IMAGE_FILE.test(u.pathname);
@@ -68,7 +70,7 @@ firetable.chatImages = (function () {
 
   /** Is this link shown as a picture, with the settings as they are? */
   function shown(href) {
-    return !!src(href) && (firetable.showImages || (firetable.showGifs !== false && isGif(href)));
+    return !!firetable.showImages && !!src(href) && (firetable.showGifs !== false || !isGif(href));
   }
 
   /** "Image from imgur.com": the picture's name for screen readers. */
@@ -102,7 +104,7 @@ firetable.chatImages = (function () {
    * @returns {string}
    */
   function upgrade(chatTxt) {
-    if (!firetable.showImages && firetable.showGifs === false) return chatTxt;
+    if (!firetable.showImages) return chatTxt;
     return chatTxt.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>[^<]*<\/a>/gi, function (anchor, href) {
       var decoded = firetable.utilities.decodeEntities(href);
       return shown(decoded) ? html(decoded, src(decoded)) : anchor;
@@ -141,6 +143,14 @@ firetable.chatImages = (function () {
     firetable.utilities.scrollToBottom();
   }
 
+  /** "Show GIFs in chat" only counts with images on: greyed out and off to the touch otherwise. */
+  function syncGifToggle() {
+    var box = document.getElementById("showGifsToggle");
+    var line = document.getElementById("showGifsLine");
+    if (box) box.disabled = !firetable.showImages;
+    if (line) line.classList.toggle("is-disabled", !firetable.showImages);
+  }
+
   /**
    * Turn "Show images in chat" on or off: remember it and redraw the chat.
    * @param {boolean} on
@@ -148,6 +158,7 @@ firetable.chatImages = (function () {
   function setEnabled(on) {
     firetable.showImages = !!on;
     try { localStorage[STORAGE.showImages] = firetable.showImages; } catch (e) { /* private mode */ }
+    syncGifToggle();
     redraw();
   }
 
@@ -171,5 +182,5 @@ firetable.chatImages = (function () {
     if (link) link.replaceWith(plainLink(link.getAttribute("href")));
   }, true);
 
-  return { src: src, html: html, upgrade: upgrade, setEnabled: setEnabled, setGifs: setGifs, isGif: isGif };
+  return { src: src, html: html, upgrade: upgrade, setEnabled: setEnabled, setGifs: setGifs, isGif: isGif, syncGifToggle: syncGifToggle };
 })();
