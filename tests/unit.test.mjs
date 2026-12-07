@@ -449,7 +449,9 @@ test("chatUpload: the size a picture is sent at, what can't be sent, and what ap
         U.problem(file("text/plain", 10)), U.problem(file("image/svg+xml", 10)), U.problem(null)],
       answer: [
         U.answer({ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024 }),
+        U.answer({ url: "https://i.ibb.co.com/abc123/image.jpg", width: 10, height: 20 }),
         U.answer({ url: "https://i.ibb.co.evil.test/abc/image.webp" }), U.answer({ url: "http://i.ibb.co/abc/image.webp" }),
+        U.answer({ url: "https://evilibb.co/abc/image.webp" }),
         U.answer({ url: "https://i.ibb.co/abc/x.webp\"><script>" }), U.answer({ url: "https://i.ibb.co/abc/page" }), U.answer({ error: "no" }), U.answer(null)
       ],
       endpoint: U.endpoint(),
@@ -464,7 +466,8 @@ test("chatUpload: the size a picture is sent at, what can't be sent, and what ap
   assert.equal(r.problem[3], "Only pictures can be sent in chat.");
   assert.match(r.problem[4], /SVG/);
   assert.equal(r.problem[5], "Only pictures can be sent in chat.");
-  assert.deepEqual(r.answer, [{ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024 }, null, null, null, null, null, null]);
+  assert.deepEqual(r.answer, [{ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024 },
+    { url: "https://i.ibb.co.com/abc123/image.jpg", width: 10, height: 20 }, null, null, null, null, null, null, null]);
   assert.equal(r.endpoint, "api/imgbb.php");
   assert.equal(r.shown, "https://i.ibb.co/abc123/image.webp", "the chat shows ImgBB's link as a picture");
 });

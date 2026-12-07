@@ -27,7 +27,8 @@ firetable.chatUpload = (function () {
   var MAX_SIDE = 2048;
   var MAX_BYTES = 8 * 1024 * 1024; // api/imgbb.php's default max_bytes
   var QUALITY = 0.85;
-  var HOSTED = /^https:\/\/i\.ibb\.co\/[A-Za-z0-9]+\/[A-Za-z0-9._%~-]+\.(?:jpe?g|png|gif|webp)$/;
+  // ImgBB's picture addresses (api/imgbb.php's IMGBB_HOSTED): i.ibb.co, and i.ibb.co.com where .co is blocked
+  var HOSTED = /^https:\/\/(?:[a-z0-9-]+\.)*ibb\.co(?:\.com)?\/[A-Za-z0-9._%~+/-]+\.(?:jpe?g|png|gif|webp)$/i;
   var SAMPLE = "https://i.ibb.co/x/image.webp"; // what the gate is asked about
   var tray = null, job = null;
   var hinted = false;

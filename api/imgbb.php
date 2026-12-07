@@ -32,7 +32,8 @@ const IMGBB_MAX_BYTES  = 8 * 1024 * 1024;
 const IMGBB_MAX_SIDE   = 10000;
 const IMGBB_RATE_LIMIT = [30, 3600]; // default: 30 pictures an hour, per account and per IP
 const IMGBB_TYPES      = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
-const IMGBB_HOSTED     = '~^https://i\.ibb\.co/[A-Za-z0-9]+/[A-Za-z0-9._%~-]+\.(?:jpe?g|png|gif|webp)$~';
+// ImgBB's picture addresses: i.ibb.co, and i.ibb.co.com where .co is blocked
+const IMGBB_HOSTED     = '#^https://(?:[a-z0-9-]+\.)*ibb\.co(?:\.com)?/[A-Za-z0-9._%~+/-]+\.(?:jpe?g|png|gif|webp)$#i';
 
 require __DIR__ . '/common.php';
 proxy_setup('imgbb', 'image upload', 'imgbb');
@@ -149,16 +150,22 @@ function imgbb_upload(string $key, string $bytes, string $mime): array
     $res = http_request('POST', IMGBB_UPLOAD_URL . '?' . http_build_query($query), [], $fields, 60);
     $json = json_decode($res['body'], true);
     $data = is_array($json) ? ($json['data'] ?? null) : null;
-    $url = is_array($data) ? (string)($data['url'] ?? '') : '';
+    // The picture itself: data.url, or else the other fields that can carry it
+    $url = '';
+    foreach (is_array($data) ? [$data['url'] ?? '', $data['image']['url'] ?? '', $data['display_url'] ?? ''] : [] as $u) {
+        if (is_string($u) && preg_match(IMGBB_HOSTED, $u)) { $url = $u; break; }
+    }
+    $seen = is_array($data) && is_string($data['url'] ?? null) ? $data['url'] : '';
     if ($res['status'] !== 200 || !preg_match(IMGBB_HOSTED, $url)) {
         // ImgBB's own reason ("Invalid API v1 key.", "Rate limit reached."…) is
         // safe to show and says what to fix; the key itself never is
         $why = is_array($json) ? trim((string)($json['error']['message'] ?? '')) : '';
         $why = str_replace($key, '…', mb_substr(preg_replace('/\s+/', ' ', $why), 0, 160));
         if ($why === '') {
-            $why = $res['status'] === 200 ? 'its answer had no picture address' : 'it answered ' . $res['status'];
+            $why = $res['status'] !== 200 ? 'it answered ' . $res['status']
+                : ($seen !== '' ? 'its picture address wasn\'t one this site knows: ' . mb_substr($seen, 0, 120) : 'its answer had no picture address');
         }
-        error_log('[firetable imgbb proxy] ImgBB answered ' . $res['status'] . ': ' . $why . ($url !== '' ? ' (' . $url . ')' : ''));
+        error_log('[firetable imgbb proxy] ImgBB answered ' . $res['status'] . ': ' . $why . ' ' . mb_substr($res['body'], 0, 600));
         throw new ProxyError('ImgBB didn\'t take the picture (' . rtrim($why, '.') . ').', 502);
     }
     $thumb = (string)($data['thumb']['url'] ?? '');
