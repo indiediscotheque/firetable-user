@@ -33,5 +33,12 @@ New code stays small, and the big files only shrink. The limit is ESLint's `max-
 ## The interface's floor
 `tools/ui-tells.mjs` (lint) fails on a placeholder-only label, an image without `alt`, an unreachable `role="button"`, a focus outline removed with nothing in its place, disabled zoom, `transition: all`, endless animation without a reduced-motion rule, "Oops"/"Something went wrong", and buzzwords. Fix the cause; mark a real exception where it is with `ui-tells-ok: <rule>: why`. A load that failed is never shown as "nothing here": say what failed and offer to try again (Discover's `failNote`, `ytAPI`'s `error`).
 
-## Redesign
-The redesign plan in `docs/redesign/` is closed (November 23, 2026): every step shipped or was dropped, and nothing is queued. Don't take work from `04-step-plan.md` or offer its dropped steps (Phase 3, 1.4 and the rest) again. It stays as the record of what changed and why. For any new design work, still read `01-ground-rules.md` first, keep every feature in `02-feature-inventory.md`, and work in small steps on top of what exists, never a rewrite. `docs/` is never deployed.
+## Design work
+The redesign (November 2026) is finished and its plan (`docs/redesign/`) was removed on December 7, 2026; `git log -- docs/redesign` has it if you need why something is the way it is. Don't offer its dropped steps again. New design work goes in small steps on top of what exists, never a rewrite, and drops no feature: `tests/reach.mjs` is the list of every control and how it's reached, and a change that moves one updates its route there. Element ids are an API (JS and the tests bind to them): never rename or delete one; move an element by CSS or by re-parenting it, never by cloning. `docs/` is never deployed.
+
+## Running the checks in a Claude cloud session
+The Firebase emulator's own requests trip the network proxy: start the emulators without it, then run the browser suites against them:
+```bash
+cd tests && (env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy npx firebase emulators:start --only database,auth --project demo-smoke > /tmp/emu.log 2>&1 &)
+NO_PROXY="localhost,127.0.0.1,::1" node smoke.mjs   # likewise reach.mjs, a11y.mjs, screens.mjs
+```

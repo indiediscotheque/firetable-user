@@ -1,4 +1,4 @@
-// Accessibility check (redesign step 0.6, docs/redesign/04-step-plan.md):
+// Accessibility check (from the redesign, November 2026):
 // axe-core (pinned in package.json) in each main view, as a visitor, a member
 // and a supermod, at a phone's and a computer's width. Fails on a serious or
 // critical finding that isn't in the allowlist below; the allowlist holds what
@@ -14,7 +14,7 @@
 // Run (Java 21 for the emulators):
 //   cd tests && npm ci && npm run a11y
 // With the emulators already running (a Claude cloud session: start them
-// without the proxy, 01-ground-rules.md):
+// without the proxy, CLAUDE.md):
 //   NO_PROXY="localhost,127.0.0.1,::1" node a11y.mjs
 // Every view is checked in both looks: the dark site and light mode (js/head.js).
 // Narrow a run: ROLES=member WIDTHS=390 VIEWS=live-* LOOKS=light  ·  LIST=1 prints every finding
