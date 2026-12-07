@@ -1,8 +1,8 @@
 /**
  * chat-upload.js — a picture pasted into the chat box, dropped on the chat or
- * picked with the picture button, hosted on ImgBB and sent as its link.
+ * picked with Picture in the chat's "+", hosted on ImgBB and sent as its link.
  *
- * - js/lazy.js has the stand-in that listens for those and loads this (and
+ * - js/chat-add.js has the stand-in that listens for those and loads this (and
  *   css/chat-upload.css) the first time; only with config.js imageUploads.
  * - The picture shows in a tray above the chat box first: Send picture (or
  *   Enter with the box empty) sends it, Cancel or Escape doesn't. Nothing

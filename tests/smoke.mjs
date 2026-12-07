@@ -6996,16 +6996,17 @@ console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent 
       if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
       document.getElementById("mainGrid").classList.remove("login", "pre-auth");
       ftapi.uid = "smoke";
-      const box = document.getElementById("newchat"), btn = document.getElementById("pickGif");
+      const box = document.getElementById("newchat"), btn = document.getElementById("chatAdd");
       box.disabled = true;
       await new Promise((r) => setTimeout(r, 20));
-      const out = { shown: !btn.hidden, offWithBox: btn.disabled };
+      const out = { shown: !btn.hidden && !document.getElementById("pickGif").hidden && document.getElementById("pickImage").hidden, offWithBox: btn.disabled };
       box.disabled = false;
       await new Promise((r) => setTimeout(r, 20));
       out.onWithBox = !btn.disabled;
       return out;
     });
-    check(off.shown && off.offWithBox && off.onWithBox, "with a klipyKey, the chat box has a GIF button, off while the box is (" + JSON.stringify(off) + ")");
+    check(off.shown && off.offWithBox && off.onWithBox, "with a klipyKey, the chat box has a \"+\" with GIF in its menu (and no Picture), off while the box is (" + JSON.stringify(off) + ")");
+    await gp.click("#chatAdd");
     await gp.click("#pickGif");
     await gp.waitForFunction(() => document.querySelectorAll("#gifPicker .gif-item").length === 3, null, { timeout: 10000 }).catch(() => {});
     const opened = await gp.evaluate(() => {
@@ -7015,13 +7016,13 @@ console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent 
         placeholder: el.querySelector(".gif-search").placeholder, credit: el.querySelector(".gif-credit").textContent,
         order: [...el.querySelectorAll(".gif-item")].map((b) => b.getAttribute("aria-label")).join(),
         pics: [...el.querySelectorAll(".gif-item img")].map((i) => i.getAttribute("src")).join(),
-        expanded: document.getElementById("pickGif").getAttribute("aria-expanded"),
+        expanded: document.getElementById("chatAdd").getAttribute("aria-expanded"), menu: document.getElementById("chatAddMenu").matches(":popover-open"),
         css: !!document.getElementById("gif-picker-css"),
         fill: [...el.querySelectorAll(".gif-item")].every((b) => b.getBoundingClientRect().height >= parseFloat(getComputedStyle(el.querySelector(".gif-grid")).gridAutoRows) - 1)
       };
     });
     check(opened.open && opened.focus === "gif-search" && opened.placeholder === "Search KLIPY" && /Powered by KLIPY/.test(opened.credit) &&
-      opened.order === "Trend one,Trend two,Trend three" && /t1\/sm\.webp/.test(opened.pics) && opened.expanded === "true" && opened.css && opened.fill,
+      opened.order === "Trend one,Trend two,Trend three" && /t1\/sm\.webp/.test(opened.pics) && opened.expanded === "true" && !opened.menu && opened.css && opened.fill,
       "the GIF button opens the picker on what's trending, in KLIPY's order, each GIF filling its row, with its search box focused and KLIPY's credit (" + JSON.stringify(opened) + ")");
     const first = asked[0] ? new URL("https://x" + asked[0]) : null;
     check(!!first && /\/api\/v1\/smoke-klipy\/gifs\/trending$/.test(first.pathname) && first.searchParams.get("content_filter") === "medium" &&
@@ -7053,11 +7054,12 @@ console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent 
     check(shared.length === 1 && shared[0].path === "/api/v1/smoke-klipy/gifs/share/slug-c2" && shared[0].body.q === "cats" && first && shared[0].body.customer_id === first.searchParams.get("customer_id"),
       "KLIPY is told which GIF was sent, with the search and this device's id (" + JSON.stringify(shared) + ")");
     // Escape closes it, and focus goes back to the button
+    await gp.click("#chatAdd");
     await gp.click("#pickGif");
     await gp.waitForFunction(() => document.getElementById("gifPicker").matches(":popover-open"), null, { timeout: 3000 }).catch(() => {});
     await gp.keyboard.press("Escape");
-    const esc = await gp.evaluate(() => ({ open: document.getElementById("gifPicker").matches(":popover-open"), focus: document.activeElement && document.activeElement.id, expanded: document.getElementById("pickGif").getAttribute("aria-expanded") }));
-    check(!esc.open && esc.focus === "pickGif" && esc.expanded === "false", "Escape closes the picker and focus goes back to the GIF button (" + JSON.stringify(esc) + ")");
+    const esc = await gp.evaluate(() => ({ open: document.getElementById("gifPicker").matches(":popover-open"), focus: document.activeElement && document.activeElement.id, expanded: document.getElementById("chatAdd").getAttribute("aria-expanded") }));
+    check(!esc.open && esc.focus === "chatAdd" && esc.expanded === "false", "Escape closes the picker and focus goes back to the \"+\" (" + JSON.stringify(esc) + ")");
     // the GIF as the chat shows it: a picture, with Show images off
     const shown = await gp.evaluate(() => {
       const was = firetable.showImages;
@@ -7110,7 +7112,8 @@ console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent 
     siteG.server.close();
   }
   // no klipyKey: no GIF button
-  check(await page.evaluate(() => (document.getElementById("pickGif") || firetable.appShell.querySelector("#pickGif")).hidden), "without a klipyKey there's no GIF button");
+  check(await page.evaluate(() => (document.getElementById("pickGif") || firetable.appShell.querySelector("#pickGif")).hidden), "without a klipyKey there's no GIF in the \"+\"");
+  check(await page.evaluate(() => (document.getElementById("chatAdd") || firetable.appShell.querySelector("#chatAdd")).hidden), "with neither GIFs nor pictures on, there's no \"+\" in the chat box");
 }
 
 // Pictures in chat (js/chat-upload.js): a site with imageUploads, its
@@ -7164,16 +7167,36 @@ console.log("-- pictures in chat: paste, drop or pick one; made smaller; sent to
       ftapi.roomSettings = {};
       window.__sent = [];
       ftapi.actions.sendChat = (t) => { window.__sent.push(t); return Promise.resolve(); };
-      const box = document.getElementById("newchat"), b = document.getElementById("pickImage");
+      const box = document.getElementById("newchat"), b = document.getElementById("chatAdd");
       box.disabled = true;
       await new Promise((r) => setTimeout(r, 20));
-      const out = { shown: !b.hidden, offWithBox: b.disabled };
+      const out = { shown: !b.hidden && !document.getElementById("pickImage").hidden && document.getElementById("pickGif").hidden, offWithBox: b.disabled };
       box.disabled = false;
       await new Promise((r) => setTimeout(r, 20));
       out.onWithBox = !b.disabled;
       return out;
     });
-    check(btn.shown && btn.offWithBox && btn.onWithBox, "with imageUploads, the chat box has a picture button, off while the box is (" + JSON.stringify(btn) + ")");
+    check(btn.shown && btn.offWithBox && btn.onWithBox, "with imageUploads, the chat box has a \"+\" with Picture in its menu (and no GIF), off while the box is (" + JSON.stringify(btn) + ")");
+    // The "+" menu by keyboard: Enter opens it on Picture, Escape closes it back to the "+"
+    await up.focus("#chatAdd");
+    await up.keyboard.press("Enter");
+    await up.waitForFunction(() => document.activeElement && document.activeElement.id === "pickImage", null, { timeout: 5000 }).catch(() => {});
+    const menuState = () => up.evaluate(() => ({ open: document.getElementById("chatAddMenu").matches(":popover-open"), focus: document.activeElement && document.activeElement.id, expanded: document.getElementById("chatAdd").getAttribute("aria-expanded") }));
+    const menuOpen = await menuState();
+    await up.keyboard.press("Escape");
+    await sleep(150);
+    const menuShut = await menuState();
+    check(menuOpen.open && menuOpen.focus === "pickImage" && menuOpen.expanded === "true" && !menuShut.open && menuShut.focus === "chatAdd" && menuShut.expanded === "false",
+      "the \"+\" opens its menu on its first item; Escape closes it back to the \"+\" (" + JSON.stringify({ menuOpen, menuShut }) + ")");
+    // Picked: "+", then Picture, opens the file chooser; the picture waits in the tray
+    await up.click("#chatAdd");
+    const [chooser] = await Promise.all([up.waitForEvent("filechooser", { timeout: 5000 }), up.click("#pickImage")]);
+    await chooser.setFiles({ name: "p.gif", mimeType: "image/gif", buffer: pixel });
+    await ready();
+    const picked = { ...(await tray()), menu: (await menuState()).open };
+    check(picked.shown && /^Ready to send/.test(picked.status) && !picked.menu,
+      "Picture in the \"+\" closes the menu and opens the file chooser; the picked picture waits in the tray (" + JSON.stringify(picked) + ")");
+    await up.click("#chatUpload .chat-upload-cancel");
     // Text came with the picture (a spreadsheet's cells): the text is pasted, as before
     const withText = await paste(true);
     await sleep(300);
@@ -7243,9 +7266,33 @@ console.log("-- pictures in chat: paste, drop or pick one; made smaller; sent to
     check(false, "pictures in chat test threw: " + e.message);
   } finally {
     await uCtx.close();
+  }
+  check(await page.evaluate(() => (document.getElementById("pickImage") || firetable.appShell.querySelector("#pickImage")).hidden), "without imageUploads there's no Picture in the \"+\"");
+  // On a phone the "+" folds away while there's text, and comes back when the box is empty
+  const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  const phone = await phoneCtx.newPage();
+  phone.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("Pictures (phone): " + e.message); });
+  try {
+    await openPage(phone, siteU.SITE + "#live");
+    await phone.waitForFunction(() => window.firetable && firetable.started, null, { timeout: 30000 });
+    const fold = await phone.evaluate(async () => {
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
+      const box = document.getElementById("newchat"), add = document.getElementById("chatAdd");
+      const shown = () => getComputedStyle(add).display !== "none";
+      const empty = shown();
+      box.value = "typing a thing";
+      const typing = shown();
+      box.value = "";
+      return { coarse: matchMedia("(pointer: coarse)").matches, empty, typing, again: shown() };
+    });
+    check(fold.coarse && fold.empty && !fold.typing && fold.again, "on a phone the \"+\" folds away while there's text in the box, and comes back when it's empty (" + JSON.stringify(fold) + ")");
+  } catch (e) {
+    check(false, "the \"+\" on a phone test threw: " + e.message);
+  } finally {
+    await phoneCtx.close();
     siteU.server.close();
   }
-  check(await page.evaluate(() => (document.getElementById("pickImage") || firetable.appShell.querySelector("#pickImage")).hidden), "without imageUploads there's no picture button");
 }
 
 console.log("-- fonts");

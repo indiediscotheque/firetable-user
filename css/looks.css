@@ -4940,12 +4940,18 @@ body.d-queue-here .cr-djtag > span {
     color: var(--color-text-muted);
 }
 
-/* GIFs (js/gif-picker.js) and the chat column's head with Pop out chat
-   (js/popout.js) show only where they work (js/lazy.js) */
-#pickGif[hidden], #pickImage[hidden], #ch-head[hidden] { display: none; }
+/* The chat's "+" (a picture, a GIF: js/chat-add.js) and the chat column's
+   head with Pop out chat (js/popout.js) show only where they work */
+#chatAdd[hidden], #pickGif[hidden], #pickImage[hidden], #ch-head[hidden] { display: none; }
 
-/* Emoji, GIFs and pictures (js/chat-upload.js): quiet icons inside the field; tinted while a picker is open */
-#pickEmoji, #pickGif, #pickImage {
+/* On a phone the "+" folds away while there's text, as chat apps do: the
+   words get the room, and a picture or GIF goes as a message of its own */
+@media (pointer: coarse) and (max-width: 600px) {
+    #newchatForm:not(:has(#newchat:placeholder-shown)) #chatAdd:not(.on) { display: none; }
+}
+
+/* Emoji and the "+": quiet icons inside the field; tinted while their picker or menu is open */
+#pickEmoji, #chatAdd {
     color: var(--color-text-w60);
     background: transparent;
 
@@ -4956,7 +4962,7 @@ body.d-queue-here .cr-djtag > span {
 }
 
 @media (hover: hover) {
-    :is(#pickEmoji, #pickGif, #pickImage):not(:disabled):not(.on):hover {
+    :is(#pickEmoji, #chatAdd):not(:disabled):not(.on):hover {
         color: var(--color-text-light);
         background: rgba(var(--ink-rgb), 0.1);
     }

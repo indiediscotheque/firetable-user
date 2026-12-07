@@ -1,13 +1,14 @@
 /**
- * gif-picker.js — the chat's GIF button: KLIPY's GIFs, trending and searched.
+ * gif-picker.js — GIF in the chat's "+": KLIPY's GIFs, trending and searched.
  *
- * - Shown only when config.js has a klipyKey (js/lazy.js has the button's
- *   stand-in, which loads this and css/gif-picker.css the first time it's
- *   pressed). It's off while the chat box is (signed out, reconnecting).
+ * - Shown only when config.js has a klipyKey (js/chat-add.js has the
+ *   stand-in, which loads this and css/gif-picker.css the first time GIF is
+ *   chosen). It opens over the "+" (#chatAdd), which is off while the chat
+ *   box is (signed out, reconnecting).
  * - Opens on what's trending; typing searches (after a pause). More load as
  *   the list is scrolled to its end, or with "More".
  * - Arrow keys move between GIFs, Tab moves on, Enter sends, Escape closes
- *   and focus goes back to the button.
+ *   and focus goes back to the "+".
  * - A GIF is sent as its link alone (the md GIF on static.klipy.com): the
  *   chat shows it as a picture (js/chat-images.js, "Show GIFs in chat"), and
  *   the bot's database rules let a link from KLIPY's hosts through even when
