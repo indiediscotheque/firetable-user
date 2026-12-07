@@ -5035,7 +5035,8 @@ try {
     row().querySelector(".d-more").click();
     out.mod = items();
     document.querySelector('#dMenu [data-act="tags"]').click();
-    await wait(200);
+    // the editor's work loads the first time a mod opens it (js/discover-retag.js)
+    await until(() => document.getElementById("tagEditorPopover").matches(":popover-open"));
     out.editor = document.getElementById("tagEditorPopover").matches(":popover-open") && document.getElementById("tagMachine").value;
     document.getElementById("tagMachine").value = "Fixed Artist - Fixed Title";
     document.querySelector("#tagEditorForm .tagSave").click();
