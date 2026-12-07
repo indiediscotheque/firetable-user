@@ -41,6 +41,11 @@ var ftconfigs = {
   //   this site's domain is listed under Authentication > Settings > Authorized domains.
   // klipyKey: "", // optional: the chat's GIF button (js/gif-picker.js). A free app key from partner.klipy.com;
   //                 left out, there's no GIF button. GIFs come from api.klipy.com (already in connect-src in .htaccess).
+  // imageUploads: true, // optional: pictures in chat (paste, drop or the picture button; js/chat-upload.js), hosted on
+  //                       ImgBB, never on this server. Needs api/imgbb.php's key: the IMGBB_API_KEY repository secret, or
+  //                       api/imgbb-config.php (see api/imgbb-config.php.example). Left out, there's no picture button.
+  // imgbbProxyURL: "https://example.com/api/imgbb.php", // optional, only if that proxy lives on another host
+  //                                                        (then also add that host to connect-src in .htaccess)
   youtubeKey: "xxxxxxxxxxxxxxxxxxxxxx", // Your youtube api client key. Be sure to whitelist your domain for this key in the google api console.
   // SoundCloud search runs through api/soundcloud.php, which keeps the
   // client secret on the server. See api/soundcloud-config.php.example.

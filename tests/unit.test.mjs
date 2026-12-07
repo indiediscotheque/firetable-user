@@ -437,6 +437,38 @@ test("chatImages.setGifs: GIFs already in chat become links and back, and the ch
   assert.deepEqual(r, { on: 1, off: [0, "false"] });
 });
 
+test("chatUpload: the size a picture is sent at, what can't be sent, and what api/imgbb.php may answer", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("upload-js", "js/chat-upload.js");
+    const U = firetable.chatUpload;
+    const file = (type, size) => ({ type, size });
+    return {
+      fit: [U.fit(4000, 3000), U.fit(1000, 4096), U.fit(800, 600), U.fit(2048, 10), U.fit(0, 0)],
+      bytes: [U.bytes(10), U.bytes(250 * 1024), U.bytes(1.5 * 1048576)],
+      problem: [U.problem(file("image/png", 50e6)), U.problem(file("image/gif", 9 * 1048576)), U.problem(file("image/gif", 1e6)),
+        U.problem(file("text/plain", 10)), U.problem(file("image/svg+xml", 10)), U.problem(null)],
+      answer: [
+        U.answer({ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024 }),
+        U.answer({ url: "https://i.ibb.co.evil.test/abc/image.webp" }), U.answer({ url: "http://i.ibb.co/abc/image.webp" }),
+        U.answer({ url: "https://i.ibb.co/abc/x.webp\"><script>" }), U.answer({ url: "https://i.ibb.co/abc/page" }), U.answer({ error: "no" }), U.answer(null)
+      ],
+      endpoint: U.endpoint(),
+      shown: firetable.chatImages.src("https://i.ibb.co/abc123/image.webp")
+    };
+  });
+  assert.deepEqual(r.fit, [{ w: 2048, h: 1536 }, { w: 500, h: 2048 }, { w: 800, h: 600 }, { w: 2048, h: 10 }, { w: 1, h: 1 }]);
+  assert.deepEqual(r.bytes, ["1 KB", "250 KB", "1.5 MB"]);
+  assert.equal(r.problem[0], "", "a big photo is made smaller, not refused");
+  assert.match(r.problem[1], /^That GIF is too big to send \(9\.0 MB; the most is 8\.0 MB\)\.$/);
+  assert.equal(r.problem[2], "");
+  assert.equal(r.problem[3], "Only pictures can be sent in chat.");
+  assert.match(r.problem[4], /SVG/);
+  assert.equal(r.problem[5], "Only pictures can be sent in chat.");
+  assert.deepEqual(r.answer, [{ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024 }, null, null, null, null, null, null]);
+  assert.equal(r.endpoint, "api/imgbb.php");
+  assert.equal(r.shown, "https://i.ibb.co/abc123/image.webp", "the chat shows ImgBB's link as a picture");
+});
+
 test("gifPicker: KLIPY's addresses, its answer in its own order, and the country from the browser's language", async () => {
   const r = await run(async () => {
     const stub = firetable.gifPicker;

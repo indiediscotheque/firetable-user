@@ -1200,6 +1200,7 @@ html body.ol-skin #newchatForm .butt::before {
 }
 html body.ol-skin #pickEmoji { --oi: var(--oi-emoji); }
 html body.ol-skin #pickGif { --oi: var(--oi-gif); }
+html body.ol-skin #pickImage { --oi: var(--oi-image); }
 html body.ol-skin #newchatForm #chatSend { --oi: var(--oi-send); width: 32px; background: var(--ol-brand-bg); color: #fff; }
 html body.ol-skin #newchatForm #chatSend:hover { background: var(--ol-brand-bg-hover); color: #fff; }
 html body.ol-skin #morechats .butt { background: var(--ol-bg1); border: 1px solid var(--ol-stroke1); box-shadow: var(--ol-shadow2); color: var(--ol-fg1); font: 400 12px/16px var(--ol-font); }

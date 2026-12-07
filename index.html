@@ -129,6 +129,9 @@
 	<!-- The chat's GIF picker: js/lazy.js loads it the first time the GIF button is pressed (only with config.js klipyKey) -->
 	<meta name="gif-js" content="js/gif-picker.js?v=01.12.08" />
 	<meta name="gif-css" content="css/gif-picker.css?v=01.12.08" />
+	<!-- Pictures in chat, hosted on ImgBB through api/imgbb.php: js/lazy.js loads these the first time one is pasted, dropped or picked (only with config.js imageUploads) -->
+	<meta name="upload-js" content="js/chat-upload.js?v=01.12.08" />
+	<meta name="upload-css" content="css/chat-upload.css?v=01.12.08" />
 	<!-- The chat in its own window (?popout=chat): js/head.js adds the stylesheet there before the first paint; js/lazy.js loads the script -->
 	<meta name="popout-js" content="js/popout.js?v=01.12.08" />
 	<meta name="popout-css" content="css/popout.css?v=01.12.08" />
@@ -447,6 +450,12 @@
 						<i class="material-symbols-outlined" aria-hidden="true"> gif </i>
 					</button>
 					<span id="tip-pickGif" role="tooltip" class="ft-tip" style="position-anchor: --tip-pickGif">GIF</span>
+					<!-- A picture, hosted on ImgBB (js/chat-upload.js): js/lazy.js shows it when config.js has imageUploads -->
+					<button type="button" class="butt iconbutt" id="pickImage" aria-label="Send a picture" hidden style="anchor-name: --tip-pickImage" aria-describedby="tip-pickImage">
+						<i class="material-symbols-outlined" aria-hidden="true"> add_photo_alternate </i>
+					</button>
+					<span id="tip-pickImage" role="tooltip" class="ft-tip" style="position-anchor: --tip-pickImage">Picture (or paste one)</span>
+					<input type="file" id="pickImageFile" accept="image/png,image/jpeg,image/gif,image/webp,image/heic,image/heif,image/avif" aria-label="Choose a picture to send" tabindex="-1" hidden>
 					<textarea maxlength="240" autocomplete="off" name="newchat" placeholder="Chat a thing"
 						id="newchat" tabindex="0" rows="1" enterkeyhint="send" aria-label="Chat message" aria-autocomplete="list" aria-controls="ch-emojiSuggestList"></textarea>
 					<button type="submit" class="butt iconbutt" id="chatSend" aria-label="Send" style="anchor-name: --tip-chatSend" aria-describedby="tip-chatSend">

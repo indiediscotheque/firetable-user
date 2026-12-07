@@ -7112,6 +7112,141 @@ console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent 
   check(await page.evaluate(() => (document.getElementById("pickGif") || firetable.appShell.querySelector("#pickGif")).hidden), "without a klipyKey there's no GIF button");
 }
 
+// Pictures in chat (js/chat-upload.js): a site with imageUploads, its
+// api/imgbb.php answered here (page.route), ImgBB's pictures too.
+console.log("-- pictures in chat: paste, drop or pick one; made smaller; sent to api/imgbb.php; its ImgBB link sent alone");
+{
+  const siteU = await serveSite({ csp: CSP, configJs: CONFIG.replace(/youtubeKey:/, "imageUploads: true, youtubeKey:") });
+  const uCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const posts = [];
+  let failNext = 1;
+  await uCtx.route(/\/api\/imgbb\.php$/, async (route) => {
+    const req = route.request();
+    const body = req.postDataBuffer() || Buffer.alloc(0);
+    posts.push({ method: req.method(), token: req.headers()["x-id-token"], type: req.headers()["content-type"], size: body.length,
+      riff: body.subarray(0, 4).toString() + body.subarray(8, 12).toString(), width: body.length > 30 ? (body.readUInt16LE(26) & 0x3fff) : 0 });
+    if (failNext) { failNext--; return route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "ImgBB didn't take the picture. Try again in a moment." }) }); }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024, thumb: "https://i.ibb.co/abc123/t.webp" }) });
+  });
+  const pixel = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  await uCtx.route(/^https:\/\/i\.ibb\.co\//, (route) => route.fulfill({ status: 200, contentType: "image/gif", body: pixel }));
+  const up = await uCtx.newPage();
+  up.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("Pictures: " + e.message); });
+  // A picture on the clipboard (or dragged), as a page script: a 3000×1500 PNG, with text or without
+  const paste = (withText) => up.evaluate(async (t) => {
+    const c = document.createElement("canvas");
+    c.width = 3000; c.height = 1500;
+    c.getContext("2d").fillRect(0, 0, 10, 10);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "shot.png", { type: "image/png" }));
+    if (t) dt.setData("text/plain", "a table copied with its picture");
+    const box = document.getElementById("newchat");
+    box.focus();
+    return box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, withText);
+  const tray = () => up.evaluate(() => {
+    const t = document.getElementById("chatUpload");
+    if (!t) return { shown: false };
+    return { shown: !t.hidden, status: t.querySelector(".chat-upload-status").textContent, send: t.querySelector(".chat-upload-send").textContent,
+      thumb: /^blob:/.test(t.querySelector(".chat-upload-thumb").getAttribute("src") || ""), focus: document.activeElement && (document.activeElement.id || document.activeElement.className),
+      failed: t.classList.contains("failed"), sent: window.__sent.slice(), css: !!document.getElementById("chat-upload-css") };
+  });
+  const ready = () => up.waitForFunction(() => /^Ready to send/.test((document.querySelector("#chatUpload .chat-upload-status") || {}).textContent || ""), null, { timeout: 10000 }).catch(() => {});
+  try {
+    await openPage(up, siteU.SITE + "#live");
+    await up.waitForFunction(() => window.firetable && firetable.started, null, { timeout: 30000 });
+    const btn = await up.evaluate(async () => {
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
+      ftapi.uid = "smoke";
+      ftapi.roomSettings = {};
+      window.__sent = [];
+      ftapi.actions.sendChat = (t) => { window.__sent.push(t); return Promise.resolve(); };
+      const box = document.getElementById("newchat"), b = document.getElementById("pickImage");
+      box.disabled = true;
+      await new Promise((r) => setTimeout(r, 20));
+      const out = { shown: !b.hidden, offWithBox: b.disabled };
+      box.disabled = false;
+      await new Promise((r) => setTimeout(r, 20));
+      out.onWithBox = !b.disabled;
+      return out;
+    });
+    check(btn.shown && btn.offWithBox && btn.onWithBox, "with imageUploads, the chat box has a picture button, off while the box is (" + JSON.stringify(btn) + ")");
+    // Text came with the picture (a spreadsheet's cells): the text is pasted, as before
+    const withText = await paste(true);
+    await sleep(300);
+    check(withText === true && !(await tray()).shown, "a paste with text and a picture pastes the text: no picture tray");
+    // A screenshot pasted: the tray, nothing sent yet
+    const kept = await paste(false);
+    await up.waitForFunction(() => window.firetable.chatUpload && document.getElementById("chatUpload"), null, { timeout: 10000 }).catch(() => {});
+    await up.evaluate(() => { firetable.chatUpload.token = () => Promise.resolve("hdr.claims.sig"); });
+    await ready();
+    const shown = await tray();
+    check(kept === false && shown.shown && shown.thumb && shown.css && /^Ready to send · \d+ KB$/.test(shown.status) && shown.focus === "butt chat-upload-send" && !posts.length && !shown.sent.length,
+      "a pasted picture waits in a tray above the box (its picture, its size, Send focused) and nothing is sent before Send (" + JSON.stringify(shown) + ")");
+    // Send: ImgBB fails first, the tray says so and offers Try again
+    await up.click("#chatUpload .chat-upload-send");
+    await up.waitForFunction(() => document.getElementById("chatUpload").classList.contains("failed"), null, { timeout: 10000 }).catch(() => {});
+    const failed = await tray();
+    check(failed.failed && failed.status === "ImgBB didn't take the picture. Try again in a moment." && failed.send === "Try again" && !failed.sent.length,
+      "a failed send says what failed and keeps the picture, with Try again (" + JSON.stringify(failed) + ")");
+    const p0 = posts[0] || {};
+    check(p0.method === "POST" && p0.token === "hdr.claims.sig" && p0.type === "image/webp" && p0.riff === "RIFFWEBP" && p0.size > 0 && p0.size < 200000,
+      "the picture goes to api/imgbb.php as WebP with the account's sign-in (" + JSON.stringify(p0) + ")");
+    await up.click("#chatUpload .chat-upload-send");
+    await up.waitForFunction(() => window.__sent.length === 1, null, { timeout: 10000 }).catch(() => {});
+    const done = await tray();
+    check(!done.shown && done.sent.join() === "https://i.ibb.co/abc123/image.webp" && done.focus === "newchat",
+      "Try again sends it: ImgBB's link goes alone, the tray goes and the chat box has focus (" + JSON.stringify(done) + ")");
+    // Enter with the box empty sends; Escape doesn't
+    await paste(false);
+    await ready();
+    await up.focus("#newchat");
+    await up.keyboard.press("Enter");
+    await up.waitForFunction(() => window.__sent.length === 2, null, { timeout: 10000 }).catch(() => {});
+    await paste(false);
+    await ready();
+    await up.keyboard.press("Escape");
+    await sleep(200);
+    const keys = await tray();
+    check(keys.sent.length === 2 && !keys.shown && posts.length === 3, "Enter with the box empty sends the picture; Escape puts it away unsent (" + JSON.stringify({ ...keys, posts: posts.length }) + ")");
+    // Dropped on the chat
+    const dropped = await up.evaluate(async () => {
+      const c = document.createElement("canvas");
+      c.width = 40; c.height = 40;
+      const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], "d.png", { type: "image/png" }));
+      const chat = document.getElementById("actualChat");
+      const over = new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true });
+      chat.dispatchEvent(over);
+      const lit = document.getElementById("newchatForm").classList.contains("dropping");
+      chat.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return { taken: over.defaultPrevented, lit, after: document.getElementById("newchatForm").classList.contains("dropping") };
+    });
+    await ready();
+    const dropTray = await tray();
+    check(dropped.taken && dropped.lit && !dropped.after && dropTray.shown, "a picture dropped on the chat lights the box, then waits in the tray (" + JSON.stringify({ ...dropped, tray: dropTray.shown }) + ")");
+    await up.click("#chatUpload .chat-upload-cancel");
+    // Links from mods only: a picture is held back before anything is sent
+    await up.evaluate(() => { ftapi.roomSettings = { linksModsOnly: true }; });
+    await paste(false);
+    await sleep(400);
+    const gated = await up.evaluate(() => ({ tray: !document.getElementById("chatUpload").hidden, toast: document.body.textContent.includes("Only mods can post links here right now.") }));
+    check(!gated.tray && gated.toast && posts.length === 3, "with links from mods only, a pasted picture is held back with the reason, nothing sent (" + JSON.stringify(gated) + ")");
+    // As the chat shows it
+    const html = await up.evaluate(() => { const was = firetable.showImages; firetable.showImages = true; const h = firetable.ui.formatChatText("https://i.ibb.co/abc123/image.webp"); firetable.showImages = was; return h; });
+    check(/<img [^>]*src="https:\/\/i\.ibb\.co\/abc123\/image\.webp"[^>]*alt="Image from i\.ibb\.co"/.test(html), "ImgBB's link shows as a picture with Show images on");
+  } catch (e) {
+    check(false, "pictures in chat test threw: " + e.message);
+  } finally {
+    await uCtx.close();
+    siteU.server.close();
+  }
+  check(await page.evaluate(() => (document.getElementById("pickImage") || firetable.appShell.querySelector("#pickImage")).hidden), "without imageUploads there's no picture button");
+}
+
 console.log("-- fonts");
 const fontFiles = [...new Set(requested.filter((u) => /\/fonts\/[^?]+\.woff2/.test(u)).map((u) => decodeURIComponent(u.split("/fonts/")[1].split("?")[0])))];
 // characters on the page outside Inter's main part (from its unicode-range in fonts-local.css)
