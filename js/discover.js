@@ -1524,10 +1524,7 @@ firetable.discover = (function () {
   // looks the songs up in the play history (globalTracks, globalSongs).
   // "128 BPM" is every tempo that rounds to 128; Close by is two either side.
 
-  var BPM_MIN = 40, BPM_MAX = 250, BPM_NEAR = 2, BPM_FRESH = 5 * 60000;
-  var tempoPages = {};  // n -> undefined while it loads, null if it can't, else {at, near}
-  var tempoAsked = {};  // n -> when it was asked
-  var tempoSongs = {};  // "type_cid" -> Promise of the song, or null
+  var BPM_MIN = 40, BPM_MAX = 250;
 
   function isTempo(x) { return x === Math.round(x) && x >= BPM_MIN && x <= BPM_MAX; }
   /** A song's tempo as a tag that opens the songs played here at that tempo. */
@@ -1535,89 +1532,18 @@ firetable.discover = (function () {
     if (!isTempo(bpm)) return '<span class="d-tag">' + esc(bpm) + " BPM</span>";
     return '<a class="d-tag d-bpmtag" href="' + hrefTo("discover/bpm/" + bpm) + '" title="' + esc("Songs played here at " + bpm + " BPM") + '">' + esc(bpm) + " BPM</a>";
   }
-  /** The history's song for a tempo's key, as a library row: {type, cid, t, a, plays, first, dj, song}. */
-  function tempoSong(key) {
-    if (!tempoSongs[key]) {
-      var cut = key.indexOf("_");
-      var type = Number(key.slice(0, cut)) || 1, cid = key.slice(cut + 1);
-      tempoSongs[key] = db().ref("globalTracks/" + type + cid).once("value").then(function (s) {
-        var u = s.val();
-        if (!u || !u.title) return null;
-        var t = { type: type, cid: cid, t: u.title, a: u.artist || "", plays: Number(u.plays) || 0, first: u.first_play_date || null, dj: u.first_play_dj || null, song: u.song || null };
-        if (!u.song) return t;
-        return db().ref("globalSongs/" + u.song).once("value").then(function (g) {
-          var v = g.val() || {};
-          if (v.plays) t.plays = Number(v.plays) || t.plays;
-          if (v.first_play_date) { t.first = v.first_play_date; t.dj = v.first_play_dj || t.dj; }
-          return t;
-        }, function () { return t; });
-      }).catch(function () { return null; });
-    }
-    return tempoSongs[key];
-  }
-  /** bpm/<n>'s page: undefined while it loads (the last one stays up while it's asked again). */
-  function tempoPage(n) {
-    if (!tempoAsked[n] || Date.now() - tempoAsked[n] > BPM_FRESH) {
-      tempoAsked[n] = Date.now();
-      db().ref("bpm").orderByChild("bpm").startAt(n - BPM_NEAR - 0.5).endAt(n + BPM_NEAR + 0.49).once("value").then(function (s) {
-        var found = [];
-        s.forEach(function (c) {
-          var b = Number((c.val() || {}).bpm);
-          if (b >= BPM_MIN && b <= BPM_MAX) found.push({ key: c.key, bpm: b });
-        });
-        return Promise.all(found.map(function (f) {
-          return tempoSong(f.key).then(function (t) { return t && Object.assign({}, t, { bpm: f.bpm }); });
-        })).then(function (songs) {
-          // one row per song: its uploads share the history's song
-          var seen = {};
-          songs = songs.filter(Boolean).sort(function (x, y) { return (y.plays - x.plays) || Math.abs(x.bpm - n) - Math.abs(y.bpm - n); })
-            .filter(function (t) { var k = t.song || t.type + "_" + t.cid; if (seen[k]) return false; seen[k] = true; return true; });
-          tempoLoaded(n, {
-            at: songs.filter(function (t) { return Math.round(t.bpm) === n; }),
-            near: songs.filter(function (t) { return Math.round(t.bpm) !== n; })
-              .sort(function (x, y) { return (Math.abs(x.bpm - n) - Math.abs(y.bpm - n)) || (y.plays - x.plays); }).slice(0, 50)
-          });
-        });
-      }).catch(function (err) { quiet(err); tempoLoaded(n, tempoPages[n] || null); });
-    }
-    return tempoPages[n];
-  }
-  function tempoLoaded(n, val) {
-    tempoPages[n] = val;
-    if (D.mode === "discover" && D.view === "bpm" && Number(D.sub) === n) renderBrowse();
-  }
-  function tempoLink(n, label) {
-    return isTempo(n) ? '<a href="' + hrefTo("discover/bpm/" + n) + '">' + esc(label) + "</a>" : "";
-  }
-
+  // A tempo's page is js/discover-tempo.js, loaded the first time one's opened (js/lazy.js)
+  var tempoView = null, tempoLoading = null, tempoFailed = false;
   function viewTempo(bpm) {
-    var page = tempoPage(bpm);
-    var title = bpm + " BPM";
-    var step = function (to, dir, label) {
-      return isTempo(to) ? '<a class="butt graybutt iconbutt" href="' + hrefTo("discover/bpm/" + to) + '" title="' + esc(label + ": " + to + " BPM") + '" aria-label="' + esc(label + ": " + to + " BPM") + '">' + ms(dir) + "</a>"
-        : '<button type="button" class="butt graybutt iconbutt" disabled aria-label="' + esc(label) + '">' + ms(dir) + "</button>";
-    };
-    var h = '<div class="d-headrow">' + step(bpm - 1, "chevron_left", "Slower") + step(bpm + 1, "chevron_right", "Faster") + '<p class="d-fact">Songs by tempo, from Deezer or set in chat with !bpm</p></div>';
-    if (page === undefined) return h + loading();
-    if (page === null) return h + emptyNote("Tempos can't be looked up right now. Try again in a moment.");
-    var at = page.at, near = page.near;
-    setList("bpm", title, at);
-    setList("bpm-near", "Close to " + title, near);
-    var plays = at.reduce(function (sum, t) { return sum + (t.plays || 0); }, 0);
-    var feel = [tempoLink(bpm / 2, "Half time: " + bpm / 2 + " BPM"), tempoLink(bpm * 2, "Double time: " + bpm * 2 + " BPM")].filter(Boolean);
-    h += '<div class="d-pagehead">' + mosaic(at.concat(near).slice(0, 4).map(function (t) { return t.type + "_" + t.cid; }), true) +
-      '<div class="d-pagetext"><h2>' + esc(title) + '</h2><p class="d-fact">' + esc(at.length ? firetable.utilities.pluralize(at.length, "song", "songs") + " played here · " + n(plays) + " plays" : "No songs played here at this tempo yet") + "</p>" +
-      (feel.length ? '<p class="d-fact">' + feel.join(" · ") + "</p>" : "") +
-      (at.length ? '<div class="d-actions">' + playAllButton("bpm", "Play all") + "</div>" : "") + "</div></div>";
-    h += "<section>" + head("Most played at " + title) +
-      (at.length ? rankedRows(at, "bpm") : emptyNote("A song's tempo comes from Deezer the first time it plays here. The DJ or a mod can set it in chat with !bpm " + bpm + ".")) + "</section>";
-    if (near.length) {
-      h += "<section>" + head("Close by") + '<p class="d-fact">' + esc("Within " + BPM_NEAR + " BPM, closest first") + "</p>" +
-        '<div class="ft-rows d-rowlist">' + near.map(function (t, i) {
-          return row(t, "bpm-near", i, { stamp: String(Math.round(t.bpm)), dj: djShown(t.djid, t.dj), right: '<span class="d-num">' + esc(firetable.utilities.pluralize(t.plays, "play", "plays")) + "</span>" });
-        }).join("") + "</div></section>";
-    }
-    return h;
+    if (tempoView) return tempoView.page(bpm);
+    var h = '<div class="d-headrow"><h2>' + esc(bpm + " BPM") + "</h2></div>";
+    if (tempoFailed) { tempoFailed = false; return h + failNote("Couldn't load the tempo pages. Check your connection and try again."); } // the next draw asks again
+    tempoLoading = tempoLoading || ftLazy.own("tempo-js", "js/discover-tempo.js").then(function () {
+      tempoView = firetable.discoverTempo({ esc: esc, ms: ms, n: n, hrefTo: hrefTo, db: db, quiet: quiet, state: function () { return D; }, render: renderBrowse,
+        loading: loading, emptyNote: emptyNote, setList: setList, mosaic: mosaic, playAllButton: playAllButton, head: head, rankedRows: rankedRows,
+        row: row, djShown: djShown, isTempo: isTempo, BPM_MIN: BPM_MIN, BPM_MAX: BPM_MAX });
+    }, function (err) { tempoLoading = null; tempoFailed = true; quiet(err); }).then(function () { if (D.view === "bpm") renderBrowse(); });
+    return h + loading();
   }
 
   function renderRail() {
@@ -3337,56 +3263,19 @@ firetable.discover = (function () {
   function canRetag(t) {
     return !!(ftapi.uid && ftapi.isMod && t && t.cid != null && /^[12][A-Za-z0-9_-]{1,64}$/.test(Number(t.type || 1) + String(t.cid)));
   }
+  // The editor's work (js/discover-retag.js) loads the first time a mod
+  // opens it (js/lazy.js): nobody else ever needs it.
+  var retag = null;
   function editTags(t, anchor) {
     if (!canRetag(t)) return;
-    var type = Number(t.type || 1), cid = String(t.cid);
-    var before = (t.a ? t.a + " - " : "") + (t.t || "");
-    document.querySelectorAll(".pvbar.editing").forEach(function (row) { row.classList.remove("editing"); });
-    firetable.editingPvbar = null;
-    firetable.tagEditNowPlaying = null;
-    firetable.ui.openTagEditor(anchor, before, "bottom");
-    firetable.tagEditTarget = {
-      save: function (tag) {
-        if (tag === before) return;
-        var s = firetable.song;
-        var playing = s && String(s.cid) === cid && Number(s.type || 1) === type;
-        var shown = function () { retagged(type, cid, tag); };
-        if (playing) {
-          ftapi.actions.sendBotCommand("!fixtags " + tag);
-          firetable.ui.toast("Tags sent: " + tag, "success");
-          return shown();
-        }
-        ftapi.actions.editTag(type, cid, tag, null, "discover", function (err) {
-          if (err) return firetable.ui.toast("Couldn't save those tags. Please try again.", "error");
-          firetable.ui.toast("Tags saved: " + tag, "success");
-          shown();
-        });
-      }
-    };
-  }
-  /** The song's rows everywhere Discover keeps them, as the hostbot's retag does. */
-  function eachSongRow(value, type, cid, fn, seen) {
-    if (!value || typeof value !== "object") return;
-    if (seen.has(value)) return;
-    seen.add(value);
-    if (value.cid != null && String(value.cid) === cid && Number(value.type || 1) === type && (typeof value.a === "string" || typeof value.t === "string")) return fn(value);
-    Object.keys(value).forEach(function (k) { eachSongRow(value[k], type, cid, fn, seen); });
-  }
-  function retagged(type, cid, tag) {
-    var sep = tag.indexOf(" - ");
-    var a = sep === -1 ? tag : tag.slice(0, sep), ti = sep === -1 ? "" : tag.slice(sep + 3);
-    var seen = new Set();
-    [D.data, libData, lists, P.track, sheetTrack, menuTrack].forEach(function (v) {
-      eachSongRow(v, type, cid, function (row) { row.a = a; row.t = ti; }, seen);
+    (retag ? Promise.resolve(retag) : ftLazy.own("retag-js", "js/discover-retag.js").then(function () {
+      return (retag = retag || firetable.discoverRetag({ D: D, libData: libData, lists: lists, P: P, details: details,
+        sheetTrack: function () { return sheetTrack; }, menuTrack: function () { return menuTrack; }, canRetag: canRetag,
+        discoverActive: discoverActive, mediaSession: mediaSession, renderBrowse: renderBrowse, renderSide: renderSide,
+        renderBar: renderBar, renderFull: renderFull, openSheet: openSheet }));
+    })).then(function (r) { r.edit(t, anchor); }, function () {
+      firetable.ui.toast("Couldn't load the tag editor. Check your connection and try again.", "error");
     });
-    delete details[type + "_" + cid]; // its history may now be another song's
-    if (P.track && String(P.track.cid) === cid && Number(P.track.type || 1) === type && discoverActive()) mediaSession(P.track);
-    if (D.mode === "discover") renderBrowse();
-    renderSide();
-    renderBar();
-    renderFull(true);
-    var dlg = document.getElementById("dSheetBox");
-    if (dlg && dlg.open && sheetTrack && String(sheetTrack.cid) === cid && Number(sheetTrack.type || 1) === type) openSheet(sheetTrack);
   }
 
   function save(t, btn) {
