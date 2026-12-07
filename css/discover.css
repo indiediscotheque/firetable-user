@@ -164,18 +164,22 @@ body.ft-discover #discoverPage {
     border-radius: var(--radius-md);
     background: none;
     box-shadow: none;
-    color: var(--color-text);
+    color: var(--color-text-subtle);
     font-size: 1rem;
     font-weight: 500;
     text-align: left;
     text-transform: none;
     letter-spacing: 0;
+    text-decoration: none;
+    mix-blend-mode: normal; /* a link (Back and Forward, open in a new tab), drawn as the rail's own */
+    transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .d-nav i { color: var(--color-icon); font-size: 1.35rem; }
-.d-nav.on { background: var(--color-bg-t1); color: var(--color-text-light); }
+/* the page you're on: lit, and the only one at full weight */
+.d-nav.on { background: var(--color-bg-t1); color: var(--color-text-light); font-weight: 650; }
 .d-nav.on i { color: var(--color-accent); }
 @media (hover: hover) {
-    .d-nav:hover { background: var(--color-bg-t1); }
+    .d-nav:hover { background: var(--color-bg-t1); color: var(--color-text-light); }
 }
 
 /* ── The middle: the library ── */
@@ -199,7 +203,27 @@ body.ft-discover #discoverPage {
 .d-head h2,
 .d-headrow h2 {
     margin: 0 auto 0 0;
+    line-height: var(--leading-title);
 }
+/* Three steps of heading, each a size apart: the page's title (Room chart,
+   Genres, DJs), a section on it (New this week), a song or card. They were
+   one size, so a page's title read as just another section. */
+.d-headrow h2,
+#dBrowse .d-headrow h1 {
+    font-size: var(--fs-display);
+    letter-spacing: var(--track-hero);
+}
+.d-head h2 {
+    font-size: var(--fs-h2);
+    letter-spacing: var(--track-title);
+}
+@media only screen and (max-width: 639px) {
+    .d-headrow h2,
+    #dBrowse .d-headrow h1 { font-size: 1.5rem; }
+}
+/* A row's line of facts (a chart's week, beside its arrows) shares the row
+   and wraps in place, rather than dropping under the arrows on its own */
+.d-headrow > .d-fact { flex: 1 1 12rem; min-width: 0; }
 .d-head a,
 .d-head .linkButton { font-size: var(--fs-title); }
 .d-fact {
@@ -208,7 +232,7 @@ body.ft-discover #discoverPage {
     font-size: var(--fs-title);
 }
 .d-fact b { color: var(--color-text-light); font-weight: 600; }
-.d-headrow .d-fact { margin-right: auto; }
+.d-headrow .d-fact { margin-right: auto; text-wrap: pretty; }
 .d-empty {
     margin: 0;
     padding: var(--pad3) 0;
@@ -300,8 +324,8 @@ body.ft-discover #discoverPage {
    (tools/plain-pages.mjs): Discover's own look, headings as h1 */
 #dBrowse .d-headrow h1,
 #dBrowse .d-pagetext h1 { margin: 0; color: var(--color-text-light); }
-#dBrowse .d-headrow h1 { margin-right: auto; font-size: 1.2rem; font-weight: 700; }
-#dBrowse .d-pagetext h1 { font-size: 2rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+#dBrowse .d-headrow h1 { margin-right: auto; font-weight: 700; line-height: var(--leading-title); }
+#dBrowse .d-pagetext h1 { font-size: var(--fs-hero); font-weight: 700; line-height: 1.1; letter-spacing: var(--track-hero); overflow-wrap: anywhere; }
 #dBrowse .d-actions a.butt { color: var(--color-on-accent); mix-blend-mode: normal; }
 #dBrowse .d-actions a.butt.graybutt { color: var(--color-text-w78); text-decoration: none; }
 @media only screen and (max-width: 639px) {
@@ -446,8 +470,9 @@ section .d-chips a.d-chip {
 }
 .d-pagetext h2 {
     margin: 0;
-    font-size: 2rem;
+    font-size: var(--fs-hero);
     line-height: 1.1;
+    letter-spacing: var(--track-hero);
     overflow-wrap: anywhere;
 }
 .d-actions { display: flex; flex-wrap: wrap; gap: var(--pad2); margin-top: var(--pad2); }
@@ -1803,7 +1828,7 @@ body.ft-discover #dSide #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #ti
         border-bottom: 2px solid transparent;
     }
     .d-nav i { display: none; }
-    .d-nav.on { background: none; color: var(--color-text-light); border-bottom-color: var(--color-accent); }
+    .d-nav.on { background: none; color: var(--color-text-light); border-bottom-color: var(--color-accent); font-weight: 700; }
     #dBrowse { flex: 1; padding: var(--pad3) var(--pad3) var(--pad4); }
     /* playlists and chat open over the page, above the bar */
     #dSide {
@@ -2561,6 +2586,7 @@ body.pv-full-closing #mainGrid #stage { opacity: 0; transition: opacity 0.25s ea
     font-size: var(--fs-h2);
     font-weight: 700;
     line-height: 1.2;
+    letter-spacing: var(--track-title);
     overflow-wrap: anywhere;
 }
 .d-leadtitle .d-sheetlink { cursor: pointer; }

@@ -2407,6 +2407,81 @@ test("formMessage: the form's message slot (success or not), else a toast; Setti
   assert.equal(r.on, true);
 });
 
+test("toast (js/toast.js): time to read it and to press its button, an error said at once, held while pointed at or focused, Escape puts it away", async () => {
+  const r = await run(async () => {
+    const el = document.getElementById("ft-toast"), out = {};
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const ms = () => el.style.getPropertyValue("--toast-ms");
+    firetable.ui.toast("Saved.", "success");
+    out.plain = ms() + "|" + el.getAttribute("aria-live") + "|" + el.textContent;
+    firetable.ui.toast("x".repeat(200), "error");
+    out.long = ms() + "|" + el.getAttribute("aria-live");
+    firetable.ui.toast("Deleted 2 songs", "success", { action: { label: "Undo", fn() {} } });
+    out.undo = ms() + "|" + el.textContent;
+    // held while its button has the focus, and on its way again once it hasn't
+    firetable.ui.toast("Deleted 1 song", "success", { duration: 300, action: { label: "Undo", fn() {} } });
+    await wait(50);
+    const btn = el.querySelector(".ft-toast-action");
+    btn.focus();
+    await wait(600);
+    out.held = el.classList.contains("show") + "," + el.classList.contains("is-paused");
+    btn.blur();
+    await wait(2000);
+    out.after = el.classList.contains("show");
+    // Escape, from inside it
+    firetable.ui.toast("Moved", "notice", { action: { label: "Undo", fn() {} } });
+    await wait(50);
+    el.querySelector(".ft-toast-action").focus();
+    el.querySelector(".ft-toast-action").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    out.escaped = el.classList.contains("show");
+    await wait(300);
+    return out;
+  });
+  assert.equal(r.plain, "3500ms|polite|Saved.", "a short notice: 3.5 s, polite, and only its words (the mark is drawn by CSS)");
+  assert.equal(r.long, "10000ms|assertive", "a long error: more time, up to 10 s, and said at once");
+  assert.equal(r.undo, "6000ms|Deleted 2 songsUndo", "a button: at least 6 s to press it");
+  assert.equal(r.held, "true,true", "focused, it stays past its time");
+  assert.equal(r.after, false, "and goes once the focus leaves");
+  assert.equal(r.escaped, false, "Escape puts it away");
+});
+
+test("Discover's pages (js/discover-nav.js): the rail is links; a new page starts at the top, Back opens where you were", async () => {
+  const r = await run(async () => {
+    const out = {};
+    const links = [...document.querySelectorAll("#dNav .d-nav[data-view]")];
+    out.links = links.length + "|" + links.every((a) => a.tagName === "A" && a.getAttribute("href")) + "|" + /charts/.test(document.querySelector('#dNav [data-view="charts"]').getAttribute("href"));
+    const start = location.href;
+    const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const box = document.createElement("div");
+    box.style.cssText = "height:100px;overflow:auto";
+    box.innerHTML = '<h2>A page</h2><div style="height:3000px"></div>';
+    document.body.appendChild(box);
+    const nav = firetable.discoverNav;
+    history.pushState(null, "", "#nav-test-a");
+    nav.arrived(box);
+    box.scrollTop = 500;
+    box.dispatchEvent(new Event("scroll"));
+    await frame();
+    history.pushState(null, "", "#nav-test-b");
+    nav.arrived(box);
+    out.fresh = box.scrollTop;
+    history.pushState(null, "", "#nav-test-a"); // as Back would leave it
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    nav.arrived(box);
+    out.back = box.scrollTop;
+    box.scrollTop = 200;
+    nav.arrived(box);
+    out.again = box.scrollTop;
+    box.remove();
+    history.replaceState(null, "", start);
+    return out;
+  });
+  assert.equal(r.links, "9|true|true", "every page in the rail is a link to its address");
+  assert.equal(r.fresh, 0, "a page you go to starts at the top");
+  assert.equal(r.back, 500, "Back opens it where you left it");
+  assert.equal(r.again, 0, "the same page again: its top");
+});
+
 test("nav state: the view and side panel on the grid, one tab on in each set (and aria-selected says so)", async () => {
   const r = await run(() => {
     const n = firetable.nav;
