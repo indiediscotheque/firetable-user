@@ -3370,7 +3370,7 @@ try {
       return { cw: Math.round(cr.width), ch: Math.round(cr.height), fw: Math.round(fr.width), fh: Math.round(fr.height), left: Math.round(cr.left - fr.left), top: Math.round(cr.top - fr.top) };
     };
     const out = { stage: box() };
-    firetable.discover.openFull();
+    await firetable.discover.openFull();
     await wait(800);
     out.full = box();
     document.getElementById("pv-fclose").click();
@@ -3484,7 +3484,7 @@ try {
     // the room in full: the full-screen player, opened and closed again
     card: await (async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-      firetable.discover.openFull();
+      await firetable.discover.openFull();
       for (let i = 0; i < 50 && !/here/.test(document.getElementById("pv-full").textContent); i++) await wait(100);
       const text = document.getElementById("pv-full").textContent;
       firetable.discover.closeFull();
@@ -3784,7 +3784,7 @@ try {
     out.live.stageColor = firetable.color;
     // a mod fixes the room song's tags: the bar and the full-screen player follow
     const was = { title: firetable.song.title, artist: firetable.song.artist };
-    firetable.discover.openFull();
+    await firetable.discover.openFull();
     await wait(100);
     await ftapi.db().ref("tagUpdate").set({ cid: firetable.song.cid, adamData: { track_name: "Fixed Title", artist: "Fixed Artist", playcount: 41 } });
     await wait(200);
@@ -3963,6 +3963,7 @@ try {
   console.log("-- Discover: the full-screen player grows out of the bar, shows Audio or Video, and closes back into it");
   const full = await dPage.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await firetable.discover.fullReady(); // js/discover-full.js, made once the page settles
     const el = document.getElementById("pv-full");
     const skip = firetable.discover.onFailed;
     firetable.discover.onFailed = () => {};
@@ -4097,7 +4098,7 @@ try {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     location.hash = "#discover";
     await wait(300);
-    firetable.discover.openFull();
+    await firetable.discover.openFull();
     await wait(600);
     const el = document.getElementById("pv-full");
     const shown = () => [...el.querySelectorAll("button, a.butt")].filter((b) => b.offsetParent !== null && getComputedStyle(b).visibility !== "hidden" && !b.closest(".pvf-next, .pvf-drawer, .pvf-title, .pvf-src")).length;
@@ -4417,7 +4418,7 @@ try {
     document.querySelector("#dBrowse .d-playall").click();
     await wait(200);
     out.playing = firetable.discover.state().list + ":" + firetable.discover.state().playing;
-    firetable.discover.openFull();
+    await firetable.discover.openFull();
     await until(() => document.querySelector("#pv-ftags .d-tag"));
     out.source = [...document.querySelectorAll("#pv-ftags .d-tag")].map((e) => e.textContent).includes("YouTube");
     // a pick's reload: at the full-screen player's top, and in its ⋮ (only the song playing in the bar's);
@@ -5117,7 +5118,7 @@ try {
     const top = () => [...document.querySelectorAll("#pv-full .pvf-tools :is(#screenControl, #reloadtrack, .d-reload, #st-cast, #pv-ffs, #pv-fclose)")].map((b) => b.id || "d-reload").join();
     const out = { bar: [ids()], full: [] };
     for (let i = 0; i < 2; i++) {
-      firetable.discover.openFull(); await wait(300);
+      await firetable.discover.openFull(); await wait(300);
       out.full.push(top());
       firetable.discover.closeFull(); await wait(300);
       out.bar.push(ids());
@@ -5905,7 +5906,7 @@ try {
     await tap("discover");
     location.hash = "#discover/charts";
     await wait(400);
-    firetable.discover.openFull();
+    await firetable.discover.openFull();
     await wait(500);
     document.querySelector("#pv-full .pvf-morebtn").click();
     await wait(300);
@@ -6085,7 +6086,7 @@ try {
     out.first = ftapi.queue[keys[0]].cid === firetable.discover.state().playing && ftapi.queue[keys[0]].from === "discover";
     out.done = await until(() => document.querySelector("#dMini .pb-toroom.is-done"));
     out.done = !!out.done;
-    firetable.discover.openFull();
+    await firetable.discover.openFull();
     await wait(100);
     out.note = (document.getElementById("pv-toRoomNote") || {}).textContent;
     document.querySelector("#pv-full .d-toroom-undo").click();
@@ -6117,6 +6118,7 @@ try {
   console.log("-- The full-screen player for members: the stage's buttons, and nothing beside the song");
   const fullMember = await dPage.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await firetable.discover.fullReady(); // js/discover-full.js, made once the page settles
     const el = document.getElementById("pv-full");
     const home = document.getElementById("actualChat").parentElement;
     const out = {};
