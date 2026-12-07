@@ -18,6 +18,10 @@
 //       sends everything queued; a platform that fails is tried again on the next two runs
 //   node tools/social/run.mjs preview --site URL --kind spotlight --out DIR
 //       draws one of a kind and prints every platform's words and the post kit, posting nothing
+//   node tools/social/run.mjs measure --state FILE
+//       reads back how the posts of the last week did (metrics.mjs) and keeps it in FILE:
+//       the next posts are written the way that has done best (learn.mjs, hooks.mjs).
+//       On Mondays it sends the week's numbers to the post kit's private channel
 //   node tools/social/run.mjs platforms        which platforms have their keys set
 //   node tools/social/run.mjs old-media --state FILE   files on the server to delete (older than 10 days)
 //   node tools/social/run.mjs keep-media --state FILE  files still needed (the GitHub Pages copy keeps only these)
@@ -51,6 +55,9 @@ import { fileURLToPath } from "url";
 import { connect } from "./data.mjs";
 import { loadState, saveState, emptyState, markPosted } from "./state.mjs";
 import { KINDS, AUTO } from "./content.mjs";
+import { remember } from "./learn.mjs";
+import { measure, weekly } from "./metrics.mjs";
+import { answers } from "./versus.mjs";
 import { caption, youtubeTitle } from "./captions.mjs";
 import { haveFfmpeg, probe } from "./render.mjs";
 import { http, bytes, zoned, Handoff } from "./util.mjs";
@@ -73,6 +80,8 @@ const ROUTES = {
   rising: ["instagram_story", "threads", "bluesky", "mastodon", "telegram", "discord"],
   // a theme: Stories and the quick feeds
   image: ["instagram_story", "facebook_story", "threads", "bluesky", "mastodon", "telegram", "discord"],
+  // "which takes number one?": a poll where the platform has them, a picture and a question elsewhere
+  poll: ["instagram", "facebook", "threads", "bluesky", "mastodon", "telegram", "discord"],
   // the room right now: Stories and the quickest feeds
   live: ["instagram_story", "facebook_story", "threads", "bluesky", "telegram", "discord"]
 };
@@ -158,14 +167,14 @@ function context(data, state, out) {
   const site = data.site;
   return {
     data, state, out: resolve(out), tmp: resolve(out, ".tmp"), now, tz, zone: zoned(now, tz), site, room: data.room,
-    host: new URL(site).host.replace(/^www\./, ""), force: flag("force"), video: true, country: env.SOCIAL_COUNTRY || "US",
+    host: new URL(site).host.replace(/^www\./, ""), force: flag("force"), dry: flag("dry-run"), env, video: true, country: env.SOCIAL_COUNTRY || "US",
     seconds: Math.min(60, Number(env.SOCIAL_SECONDS || 30)),
     freshDays: Number(env.SOCIAL_FRESH_DAYS || 14), freshBacklog: Number(env.SOCIAL_FRESH_BACKLOG || 3),
     busyMin: Number(env.SOCIAL_BUSY_MIN || 8), busyHours: Number(env.SOCIAL_BUSY_HOURS || 24),
     bots: new Set(list(env.SOCIAL_BOTS || "jarvis").map((b) => b.toLowerCase())),
     // [weekday (1 = Monday), hour] in TZ: mornings for the weekly posts (when feeds are
     // busiest on weekdays), the evening for the day's song (when the video apps are)
-    at: { chart: [1, 9], rising: [3, 9], newweek: [5, 9], fires: [6, 11], spotlight: Number(env.SOCIAL_SPOTLIGHT_HOUR || 18), wrapped: [1, 12] }
+    at: { chart: [1, 9], rising: [3, 9], versus: [4, 12], newweek: [5, 9], fires: [6, 11], spotlight: Number(env.SOCIAL_SPOTLIGHT_HOUR || 18), wrapped: [1, 12] }
   };
 }
 
@@ -234,7 +243,11 @@ function describe(post, name) {
     return `\n--- post kit · ${post.id}\n🎵 Sound: ${k.sound}\n` + k.steps.map((s, i) => `${i + 1}. ${s.where}: ${s.how}` + (s.text ? "\n" + s.text.split("\n").map((l) => "     " + l).join("\n") : "")).join("\n");
   }
   if (name.endsWith("_story")) return `\n--- ${name} · ${post.id}\n[${files.join(", ")}]`;
-  return `\n--- ${name} · ${post.id}\n${name === "youtube" ? youtubeTitle(post) + "\n\n" : ""}${caption(post, name)}\n[${files.join(", ")}]`;
+  // Instagram attaches a poll with Facebook Login only (platforms/meta.mjs)
+  const real = name === "instagram" && post.poll ? { poll: env.INSTAGRAM_GRAPH_HOST === "graph.facebook.com" } : undefined;
+  const text = caption(post, name, real);
+  const poll = post.poll && text.includes(post.poll.vote) ? `\n(poll: ${answers(post.poll, { mastodon: 50, discord: 55, telegram: 100 }[name] || 25).join(" | ")})` : "";
+  return `\n--- ${name} · ${post.id}\n${name === "youtube" ? youtubeTitle(post) + "\n\n" : ""}${text}${poll}\n[${post.poll && ["threads", "mastodon"].includes(name) ? "no picture: the poll is the post" : files.join(", ")}]`;
 }
 
 async function publish() {
@@ -274,7 +287,7 @@ async function publish() {
       try {
         console.log(`${name}: ${post.id}`);
         const r = await p.publish(post, ctx);
-        Object.assign(st, { status: "done", at: Date.now(), id: r.id, url: r.url || null, draft: !!r.draft });
+        Object.assign(st, { status: "done", at: Date.now(), id: r.id, url: r.url || null, draft: !!r.draft, ...(r.pollId ? { pollId: r.pollId } : {}) });
         delete st.error;
         sent++;
         console.log(`  ✓ ${r.url || r.id}${r.draft ? " (a draft in the app)" : ""}`);
@@ -295,6 +308,8 @@ async function publish() {
     if (!open) {
       const where = Object.fromEntries(Object.entries(post.platforms).map(([k, v]) => [k, v.url || v.status]));
       state.posted[post.id] = { ...(state.posted[post.id] || {}), at: state.posted[post.id]?.at || post.at, done: Date.now(), where };
+      // and how it was written, for metrics.mjs to read back how it did
+      if (!dry) remember(state, post);
     }
     return open;
   });
@@ -316,6 +331,7 @@ async function preview() {
   const data = await connect(arg("site", env.SITE_URL));
   const ctx = context(data, state, out);
   ctx.force = true;
+  ctx.dry = true;
   mkdirSync(ctx.out, { recursive: true });
   mkdirSync(ctx.tmp, { recursive: true });
   ctx.video = !flag("no-video") && await haveFfmpeg();
@@ -336,6 +352,19 @@ function platforms() {
     const limit = !b ? "" : b.every((v, i) => v === ALL[i]) ? "every post" : `${b[0]}/day ${b[1]}/week ${b[2]}h apart`;
     console.log(`${on.has(p.name) ? "✓" : "·"} ${p.name.padEnd(16)} ${limit.padEnd(24)} ${on.has(p.name) ? "keys set" : why}`);
   }
+}
+
+/** Read back how the posts did, and on Mondays send the week's numbers (metrics.mjs). Never the run's failure. */
+async function measured() {
+  const stateFile = arg("state", "social-state.json");
+  const state = loadState(stateFile);
+  const log = (m) => console.log(m);
+  try {
+    await measure(state, { env, log });
+    const text = await weekly(state, { env, log });
+    if (text && env.GITHUB_STEP_SUMMARY) writeFileSync(env.GITHUB_STEP_SUMMARY, "\n```\n" + text + "\n```\n", { flag: "a" });
+  } catch (err) { console.log("::warning::measuring stopped: " + (err.stack || err.message)); }
+  if (!flag("dry-run")) saveState(stateFile, state);
 }
 
 /** The files still needed (posted in the last 10 days, or waiting to post): what the media host keeps. */
@@ -365,7 +394,7 @@ async function check() {
   const dir = argv[1] || join(root, "social-check");
   mkdirSync(dir, { recursive: true });
   const art = await squareCover(readFileSync(root + "img/og.png"));
-  const look = { cover: art, kicker: "New release", title: "Röyksopp & Robyn, 坂本龍一 and a title long enough to wrap", artist: "Artist & Another", meta: ["Nu-Disco", "Out Nov 20", "4 plays in the room"], site: "indiediscotheque.com" };
+  const look = { cover: art, kicker: "New release", rank: 1, page: "2 / 12", title: "Röyksopp & Robyn, 坂本龍一 and a title long enough to wrap", artist: "Artist & Another", meta: ["Nu-Disco", "Out Nov 20", "4 plays in the room"], site: "indiediscotheque.com" };
   const story = await songScene(look, "reel");
   const feed = await songScene(look, "feed");
   writeFileSync(join(dir, "story.jpg"), await sceneStill(await songScene(look, "story")));
@@ -388,10 +417,10 @@ async function check() {
   if (!argv[1]) rmSync(dir, { recursive: true, force: true });
 }
 
-const COMMANDS = { render, publish, preview, platforms, "old-media": oldMedia, "keep-media": keepMedia, check };
+const COMMANDS = { render, publish, preview, measure: measured, platforms, "old-media": oldMedia, "keep-media": keepMedia, check };
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   if (!COMMANDS[cmd]) {
-    console.error("Usage: node tools/social/run.mjs render|publish|preview|platforms|old-media|keep-media|check (see the top of this file)");
+    console.error("Usage: node tools/social/run.mjs render|publish|preview|measure|platforms|old-media|keep-media|check (see the top of this file)");
     process.exit(2);
   }
   await Promise.resolve().then(() => COMMANDS[cmd]()).catch((err) => { console.error(err.stack || err.message); process.exit(1); });

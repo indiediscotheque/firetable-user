@@ -10,12 +10,13 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { policy, config, serveSite, launchOptions, openPage } from "./harness.mjs";
 
-let browser, page, server;
+let browser, page, server, SITE;
 const errors = [];
 
 before(async () => {
   const site = await serveSite({ csp: policy(), configJs: config("demo-unit") });
   server = site.server;
+  SITE = site.SITE;
   browser = await chromium.launch(launchOptions());
   page = await (await browser.newContext()).newPage();
   page.on("pageerror", (e) => errors.push(e.message));
@@ -388,6 +389,124 @@ test("chatImages.setEnabled: turns links already in chat into pictures and back"
   assert.deepEqual(r, { on: [1, 2], off: [0, "https://x.test/cat.png"] });
 });
 
+test("chat: a GIF from the GIF picker (KLIPY) shows even with images off, unless GIFs are off too", async () => {
+  const gif = "https://static.klipy.com/ii/abc/12/34/sm.gif";
+  const r = await run((g) => {
+    const was = [firetable.showImages, firetable.showGifs];
+    const html = (images, gifs, t) => {
+      firetable.showImages = images;
+      firetable.showGifs = gifs;
+      return firetable.ui.formatChatText(t);
+    };
+    const out = {
+      off: html(false, true, g), gifsOff: html(false, false, g), other: html(false, true, "https://x.test/cat.gif"),
+      lookalike: html(false, true, "https://static.klipy.com.evil.test/a.gif"), plain: html(false, true, "http://static.klipy.com/a.gif"),
+      isGif: [g, "https://static2.klipy.com/b.webp", "https://static.klipy.com/page", "https://media.giphy.com/media/x/giphy.gif"].map((u) => firetable.chatImages.isGif(u))
+    };
+    [firetable.showImages, firetable.showGifs] = was;
+    return out;
+  }, gif);
+  assert.match(r.off, /<img [^>]*src="https:\/\/static\.klipy\.com\/ii\/abc\/12\/34\/sm\.gif"/);
+  assert.match(r.off, /alt="GIF"/);
+  assert.doesNotMatch(r.gifsOff, /<img/);
+  assert.doesNotMatch(r.other, /<img/, "other pictures still wait for Show images");
+  assert.doesNotMatch(r.lookalike, /<img/);
+  assert.doesNotMatch(r.plain, /<img/, "https only");
+  assert.deepEqual(r.isGif, [true, true, false, false]);
+});
+
+test("chatImages.setGifs: GIFs already in chat become links and back, and the choice is kept", async () => {
+  const r = await run(() => {
+    const shell = firetable.appShell;
+    const box = document.getElementById("actualChat") || shell.querySelector("#actualChat");
+    const line = document.createElement("div");
+    line.className = "chatText";
+    line.innerHTML = firetable.ui.textToLinks("https://static.klipy.com/ii/a/sm.gif");
+    box.appendChild(line);
+    const was = [firetable.showImages, firetable.showGifs];
+    firetable.showImages = false;
+    firetable.chatImages.setGifs(true);
+    const on = line.querySelectorAll("img").length;
+    firetable.chatImages.setGifs(false);
+    const off = [line.querySelectorAll("img").length, localStorage[STORAGE.showGifs]];
+    firetable.chatImages.setGifs(was[1]);
+    firetable.showImages = was[0];
+    line.remove();
+    return { on, off };
+  });
+  assert.deepEqual(r, { on: 1, off: [0, "false"] });
+});
+
+test("chatUpload: the size a picture is sent at, what can't be sent, and what api/imgbb.php may answer", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("upload-js", "js/chat-upload.js");
+    const U = firetable.chatUpload;
+    const file = (type, size) => ({ type, size });
+    return {
+      fit: [U.fit(4000, 3000), U.fit(1000, 4096), U.fit(800, 600), U.fit(2048, 10), U.fit(0, 0)],
+      bytes: [U.bytes(10), U.bytes(250 * 1024), U.bytes(1.5 * 1048576)],
+      problem: [U.problem(file("image/png", 50e6)), U.problem(file("image/gif", 9 * 1048576)), U.problem(file("image/gif", 1e6)),
+        U.problem(file("text/plain", 10)), U.problem(file("image/svg+xml", 10)), U.problem(null)],
+      answer: [
+        U.answer({ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024 }),
+        U.answer({ url: "https://i.ibb.co.com/abc123/image.jpg", width: 10, height: 20 }),
+        U.answer({ url: "https://i.ibb.co.evil.test/abc/image.webp" }), U.answer({ url: "http://i.ibb.co/abc/image.webp" }),
+        U.answer({ url: "https://evilibb.co/abc/image.webp" }),
+        U.answer({ url: "https://i.ibb.co/abc/x.webp\"><script>" }), U.answer({ url: "https://i.ibb.co/abc/page" }), U.answer({ error: "no" }), U.answer(null)
+      ],
+      endpoint: U.endpoint(),
+      shown: firetable.chatImages.src("https://i.ibb.co/abc123/image.webp")
+    };
+  });
+  assert.deepEqual(r.fit, [{ w: 2048, h: 1536 }, { w: 500, h: 2048 }, { w: 800, h: 600 }, { w: 2048, h: 10 }, { w: 1, h: 1 }]);
+  assert.deepEqual(r.bytes, ["1 KB", "250 KB", "1.5 MB"]);
+  assert.equal(r.problem[0], "", "a big photo is made smaller, not refused");
+  assert.match(r.problem[1], /^That GIF is too big to send \(9\.0 MB; the most is 8\.0 MB\)\.$/);
+  assert.equal(r.problem[2], "");
+  assert.equal(r.problem[3], "Only pictures can be sent in chat.");
+  assert.match(r.problem[4], /SVG/);
+  assert.equal(r.problem[5], "Only pictures can be sent in chat.");
+  assert.deepEqual(r.answer, [{ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024 },
+    { url: "https://i.ibb.co.com/abc123/image.jpg", width: 10, height: 20 }, null, null, null, null, null, null, null]);
+  assert.equal(r.endpoint, "api/imgbb.php");
+  assert.equal(r.shown, "https://i.ibb.co/abc123/image.webp", "the chat shows ImgBB's link as a picture");
+});
+
+test("gifPicker: KLIPY's addresses, its answer in its own order, and the country from the browser's language", async () => {
+  const r = await run(async () => {
+    const stub = firetable.gifPicker;
+    await ftLazy.own("gif-js", "js/gif-picker.js");
+    const g = firetable.gifPicker;
+    const file = (size, kind, host = "static") => ({ url: "https://" + host + ".klipy.com/ii/" + size + "." + kind, width: 200, height: 100 });
+    const answer = { result: true, data: { has_next: true, current_page: 1, data: [
+      { id: 2, slug: "b-slug", title: " Cat ", type: "gif", file: { md: { gif: file("md", "gif") }, sm: { webp: file("sm", "webp"), jpg: file("sm", "jpg") } } },
+      { id: 1, slug: "a-slug", title: "", type: "gif", file: { md: { webp: file("md", "webp", "static2") }, xs: { jpg: file("xs", "jpg") } } },
+      { id: 3, slug: "ad", type: "ad", file: { md: { gif: file("md", "gif") } } },
+      { id: 4, slug: "elsewhere", type: "gif", file: { md: { gif: { url: "https://evil.test/x.gif" } } } },
+      { id: 5, type: "gif", file: { md: { gif: file("md", "gif") } } }
+    ] } };
+    const out = {
+      trending: g.url("k/ey", { page: 1, customerId: "dev-1", locale: "gb" }),
+      search: g.url("key", { q: "  happy cat ", page: 3 }),
+      share: g.shareUrl("key", "b-slug"),
+      items: g.items(answer),
+      empty: g.items(null),
+      locales: ["en-GB", "en", "pt_br", "zh-Hant-TW", "", undefined].map(g.locale)
+    };
+    firetable.gifPicker = stub;
+    return out;
+  });
+  assert.equal(r.trending, "https://api.klipy.com/api/v1/k%2Fey/gifs/trending?page=1&per_page=24&customer_id=dev-1&locale=gb&content_filter=medium");
+  assert.equal(r.search, "https://api.klipy.com/api/v1/key/gifs/search?q=happy+cat&page=3&per_page=24&content_filter=medium");
+  assert.equal(r.share, "https://api.klipy.com/api/v1/key/gifs/share/b-slug");
+  assert.deepEqual(r.items, { hasNext: true, items: [
+    { id: "2", slug: "b-slug", title: "Cat", send: "https://static.klipy.com/ii/md.gif", thumb: "https://static.klipy.com/ii/sm.webp", still: "https://static.klipy.com/ii/sm.jpg", w: 200, h: 100 },
+    { id: "1", slug: "a-slug", title: "", send: "https://static2.klipy.com/ii/md.webp", thumb: "https://static2.klipy.com/ii/md.webp", still: "https://static.klipy.com/ii/xs.jpg", w: 1, h: 1 }
+  ] });
+  assert.deepEqual(r.empty, { items: [], hasNext: false });
+  assert.deepEqual(r.locales, ["gb", "", "br", "tw", "", ""]);
+});
+
 test("strip: drops tags and decodes entities", async () => {
   assert.equal(await run(() => firetable.ui.strip("<b>Hi</b> &amp; <i>bye</i>")), "Hi & bye");
 });
@@ -413,6 +532,38 @@ test("grabKey: a database-safe key for any track", async () => {
 });
 
 // ─── Playlists ───────────────────────────────────────────────────────────────
+
+test("shareLink: a shared playlist's link (<site>/?list=<uid>.<listId>), read back, and where its parts are (js/share-link.js)", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("share-link-js", "js/share-link.js");
+    const L = firetable.shareLink;
+    const uid = "Ab3dEfGhIjKlMnOpQrStUvWxYz12";
+    return {
+      built: [L.build(uid, "-NxYz_09", "https://example.com/"), L.build(uid, "0", "https://example.com/room?x=1#live"), L.build(uid, 0, "https://example.com"),
+        L.build("bad.uid", "x", "https://example.com/"), L.build(uid, "a/b", "https://example.com/"), L.build("", "0", "https://example.com/"), L.build(uid, "x".repeat(41), "https://example.com/")],
+      here: L.build(uid, "0") === new URL(".", document.baseURI).href + "?list=" + uid + ".0",
+      parsed: [L.parse(uid + ".-NxYz_09"), L.parse(" " + uid + ".0 "), L.parse(uid), L.parse("." + uid), L.parse(uid + "."), L.parse(uid + ".a.b"),
+        L.parse(uid + ".a/b"), L.parse(null), L.parse("x".repeat(129) + ".0")],
+      round: L.parse(new URL(L.build(uid, "-Ab_c", "https://example.com/")).searchParams.get("list")),
+      paths: [L.paths(uid, "0"), L.paths(uid, "-Nq")],
+      tracks: L.tracks({ k2: { type: 2, cid: 123, name: "Artist B - Song - Live", url: "https://soundcloud.com/x" }, k1: { type: 1, cid: "aaaaaaaaaaa", name: "No Separator", img: "i.jpg" },
+        k3: { name: "no cid" }, k0: null }, (a, b) => (a < b ? -1 : 1)),
+      none: [L.tracks(null), L.tracks("x")]
+    };
+  });
+  assert.deepEqual(r.built, ["https://example.com/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.-NxYz_09", "https://example.com/room/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.0",
+    "https://example.com/?list=Ab3dEfGhIjKlMnOpQrStUvWxYz12.0", null, null, null, null]);
+  assert.equal(r.here, true, "by default, this site's own address");
+  assert.deepEqual(r.parsed, [{ uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "-NxYz_09" }, { uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "0" }, null, null, null, null, null, null, null]);
+  assert.deepEqual(r.round, { uid: "Ab3dEfGhIjKlMnOpQrStUvWxYz12", listId: "-Ab_c" });
+  assert.deepEqual(r.paths, [
+    { tracks: "queues/Ab3dEfGhIjKlMnOpQrStUvWxYz12", name: null, shared: "sharedLists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/0" },
+    { tracks: "playlists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq/list", name: "playlists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq/name", shared: "sharedLists/Ab3dEfGhIjKlMnOpQrStUvWxYz12/-Nq" }]);
+  assert.deepEqual(r.tracks, [
+    { type: 1, cid: "aaaaaaaaaaa", a: "", t: "No Separator", img: "i.jpg", url: null },
+    { type: 2, cid: 123, a: "Artist B", t: "Song - Live", img: null, url: "https://soundcloud.com/x" }]);
+  assert.deepEqual(r.none, [[], []]);
+});
 
 test("findTrack: by key, or by track when the slot changed", async () => {
   const r = await run(() => {
@@ -525,6 +676,29 @@ test("Bouletmaton: stacked exactly as the Bouletmaton does, hair lifted, on tran
   assert.deepEqual(r.unlifted, ["coul3/coi19.png"], "hair 19, 25 and 31 aren't lifted");
   assert.ok(r.opaque > 0.15 && r.opaque < 0.8, "it's drawn (" + r.opaque + ")");
   assert.equal(r.corners, 0, "on a transparent background");
+});
+
+test("Bouletmaton: drawn in a sandboxed frame too (QueUp shows the stage in one), whose origin is null", async () => {
+  const p = await browser.newPage();
+  try {
+    await p.goto(SITE + "embed/stage/?autoplay=0");
+    await p.evaluate(() => new Promise((ok) => {
+      const f = document.createElement("iframe");
+      f.sandbox = "allow-scripts";
+      f.src = "./?autoplay=0";
+      f.onload = ok;
+      document.body.append(f);
+    }));
+    const frame = p.frames().find((f) => f !== p.mainFrame());
+    await frame.waitForFunction(() => window.Bouletmaton);
+    const r = await frame.evaluate(() => Bouletmaton.picture(Bouletmaton.FIRST, 256).then(
+      (u) => ({ origin: window.origin, url: u }), (e) => ({ origin: window.origin, error: e.name + ": " + e.message })));
+    assert.equal(r.origin, "null", "the frame is sandboxed");
+    assert.equal(r.error, undefined, "the canvas isn't tainted (the drawings are read with CORS, .htaccess)");
+    assert.match(r.url, /^(blob:|data:image\/)/, "a finished picture, not the stand-in");
+  } finally {
+    await p.close();
+  }
 });
 
 test("who looks like what: robot busts, members' switched-on Bouletmatons, the supermod's pick, October's monsters", async () => {
@@ -1225,13 +1399,57 @@ test("the media state: YouTube stopped on the song, held back by the browser, or
   assert.deepEqual(r, ["none", "none", "yt-stalled", "yt-stalled,media-blocked", "yt-stalled,preview-stalled", "yt-stalled,preview-stalled", "none", "yt-stalled", "yt-stalled"]);
 });
 
-test("between songs, with the screen down: the video running out as its song ends isn't a stall, and the screen cuts to the next song's picture", async () => {
-  // YouTube's thumbnail (no bigger one for this video) and SoundCloud's biggest cover, answered here
+// A listener left the room playing and walked away: a few minutes in, YouTube (or a headset,
+// or a media key) paused the room's song by itself and the stage offered Listen live. Live has
+// no pause, so it plays on; a pause that keeps coming back stands.
+test("the room's song pausing by itself part way through plays on, unless it keeps pausing", async () => {
+  const r = await run(async () => {
+    const m = firetable.media;
+    const was = { player: window.player, yt: firetable.ytLoaded, song: firetable.song, preview: firetable.preview, off: firetable.disableMediaPlayback,
+      state: m.ytState, played: m.roomPlayed, cls: document.body.className };
+    let plays = 0;
+    window.player = { playVideo() { plays++; }, getVideoData: () => ({ video_id: "abc" }), getCurrentTime: () => 60, seekTo() {} };
+    firetable.ytLoaded = true;
+    firetable.disableMediaPlayback = false;
+    firetable.preview = false;
+    const song = { type: MEDIA_YOUTUBE, cid: "abc", started: ftapi.now() - 60000, duration: 300 };
+    // a pause, then however many times it was started again (js/yt-resume.js loads on the first)
+    const pause = async () => { const p = plays; m.onYouTubeState(2); await new Promise((ok) => setTimeout(ok, 0)); await m._resumeJs; await new Promise((ok) => setTimeout(ok, 0)); return plays - p; };
+    m._resumeJs = ftLazy.own("resume-js", "js/yt-resume.js");
+    firetable.song = song;
+    m.songChanged();
+    const beforePlaying = await pause(); // held back before it ever played: the browser's, Listen live
+    m.onYouTubeState(1);
+    const mid = await pause();
+    firetable.preview = "discover"; // Stop, or a Discover pick: its own pause
+    const discover = await pause();
+    firetable.preview = false;
+    const again = [await pause(), await pause(), await pause()];
+    m._resumes = [];
+    m.onYouTubeState(1);
+    m.ytState = 1; // playing again by the time it would start it: nothing to do
+    const late = m.selfResume();
+    firetable.song = { ...song, started: ftapi.now() - 298000 }; // its last seconds
+    m.songChanged(); m.onYouTubeState(1);
+    const ending = await pause();
+    window.player.getVideoData = () => ({ video_id: "other" });
+    firetable.song = song;
+    const otherVideo = await pause();
+    clearTimeout(m._stallTimer);
+    window.player = was.player;
+    Object.assign(firetable, { ytLoaded: was.yt, song: was.song, preview: was.preview, disableMediaPlayback: was.off });
+    Object.assign(m, { ytState: was.state, roomPlayed: was.played, _resumes: [] });
+    document.body.className = was.cls;
+    return { beforePlaying, mid, discover, again, late, ending, otherVideo };
+  });
+  assert.deepEqual(r, { beforePlaying: 0, mid: 1, discover: 0, again: [1, 1, 0], late: false, ending: 0, otherVideo: 0 });
+});
+
+test("between songs, with the screen down: the video running out as its song ends isn't a stall, and only a SoundCloud song gets a cover", async () => {
+  // SoundCloud's biggest cover, answered here
   const png = readFileSync(new URL("../favicon.png", import.meta.url));
-  const pics = /^https:\/\/(i\.ytimg\.com|i1\.sndcdn\.com)\//;
-  await page.route(pics, (route) => /maxresdefault/.test(route.request().url())
-    ? route.fulfill({ status: 404, body: "" })
-    : route.fulfill({ status: 200, contentType: "image/png", body: png }));
+  const pics = /^https:\/\/i1\.sndcdn\.com\//;
+  await page.route(pics, (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
   const r = await run(async () => {
     const m = firetable.media, body = document.body;
     const was = { song: firetable.song, preview: firetable.preview, state: m.ytState, error: m.ytError, tap: m.directTap, cls: body.className };
@@ -1253,18 +1471,21 @@ test("between songs, with the screen down: the video running out as its song end
       m.songChanged();
       await m._poster;
       await settle();
-      const b = poster(), pic = b.querySelector(".sp-pic");
-      return { hidden: b.hidden, art: b.classList.contains("is-art"), src: pic ? pic.getAttribute("src") : null, fill: !!b.querySelector(".sp-fill") };
+      const b = poster();
+      if (!b) return null;
+      const pic = b.querySelector(".sp-pic");
+      return { hidden: b.hidden, src: pic ? pic.getAttribute("src") : null, fill: !!b.querySelector(".sp-fill") };
     };
     body.classList.remove("screen", "pv-full-video");
     m._poster = null;
-    firetable.song = { type: MEDIA_YOUTUBE, cid: "vid0", started: ftapi.now() };
+    firetable.song = { type: MEDIA_SOUNDCLOUD, cid: "0a", image: "https://i1.sndcdn.com/artworks-y-large.jpg", started: ftapi.now() };
     m.songChanged();
     const before = !!poster();
     body.classList.add("screen");
     const shots = [
       await shot({ type: MEDIA_YOUTUBE, cid: "vid1", started: ftapi.now() }),
       await shot({ type: MEDIA_SOUNDCLOUD, cid: "1", image: "https://i1.sndcdn.com/artworks-x-large.jpg", started: ftapi.now() }),
+      await shot({ type: MEDIA_YOUTUBE, cid: "vid2", started: ftapi.now() }),
       await shot(null)
     ];
     const css = !!document.getElementById("screen-poster-css");
@@ -1276,10 +1497,39 @@ test("between songs, with the screen down: the video running out as its song end
   await page.unroute(pics);
   assert.deepEqual(r.stalled, [false, false, false, true]);
   assert.equal(r.before, false, "nothing loads while the screen has never been down");
-  assert.deepEqual(r.shots[0], { hidden: false, art: false, src: "https://i.ytimg.com/vi/vid1/hqdefault.jpg", fill: false });
-  assert.deepEqual(r.shots[1], { hidden: false, art: true, src: "https://i1.sndcdn.com/artworks-x-t500x500.jpg", fill: true });
-  assert.equal(r.shots[2].hidden, true, "no song: no picture");
+  assert.equal(r.shots[0], null, "a YouTube song doesn't even load the poster");
+  assert.deepEqual(r.shots[1], { hidden: false, src: "https://i1.sndcdn.com/artworks-x-t500x500.jpg", fill: true });
+  assert.deepEqual(r.shots[2], { hidden: true, src: null, fill: false }, "a YouTube song after it: no still");
+  assert.equal(r.shots[3].hidden, true, "no song: no picture");
   assert.equal(r.css, true, "its stylesheet came with it");
+});
+
+test("the screen shows a YouTube video from the moment it plays to its end, never YouTube's own still", async () => {
+  const r = await run(() => {
+    const m = firetable.media, body = document.body;
+    const was = { song: firetable.song, preview: firetable.preview, state: m.ytState, tap: m.directTap, cls: body.className, sync: m.syncYouTube };
+    firetable.preview = false;
+    m.directTap = false;
+    m.syncYouTube = () => {};
+    firetable.song = { type: MEDIA_YOUTUBE, cid: "abc", started: ftapi.now(), duration: 180 };
+    const shown = () => body.classList.contains("yt-revealed");
+    m.songChanged();
+    const loading = shown();
+    m.onYouTubeState(-1); // unstarted: YouTube's thumbnail
+    const unstarted = shown();
+    m.onYouTubeState(1);
+    const playing = shown(); // at once, no wait
+    m.onYouTubeState(3);
+    const buffering = shown();
+    m.onYouTubeState(0); // ended: YouTube's grid of other videos
+    const ended = shown();
+    clearTimeout(m._stallTimer);
+    Object.assign(firetable, { song: was.song, preview: was.preview });
+    Object.assign(m, { ytState: was.state, directTap: was.tap, syncYouTube: was.sync });
+    body.className = was.cls;
+    return { loading, unstarted, playing, buffering, ended };
+  });
+  assert.deepEqual(r, { loading: false, unstarted: false, playing: true, buffering: true, ended: false });
 });
 
 test("ytErrorText: a failed YouTube request in words (never \"nothing found\"): no connection, the day's quota, anything else", async () => {
@@ -1463,6 +1713,34 @@ test("the phone's tab bar lights the tab for where you are: Discover, Live, Libr
     chat: "live", people: "live", library: "library", recent: "live", cards: "live",
     visitorLive: "live", visitorWelcome: "live", liveCrate: "live"
   });
+});
+
+// ─── The player bar's click zones (js/bar-tap.js) ───────────────────────────
+test("the player bar opens the full-screen player only clear of its controls: a button keeps its column, the progress line a band", async () => {
+  const r = await run(() => {
+    const T = firetable.barTap, k = T.KEEP;
+    const bar = { left: 0, right: 1000, top: 800, bottom: 872 };
+    const play = { left: 480, right: 520, top: 816, bottom: 856 };       // a button
+    const volume = { left: 800, right: 896, top: 834, bottom: 838 };     // a short slider
+    const line = { left: 0, right: 1000, top: 793, bottom: 808 };        // the progress line, along the top edge
+    const clear = (x, y, boxes) => T.clear(x, y, bar, boxes || [play, volume, line], k);
+    return {
+      keep: k,
+      empty: clear(300, 840),
+      beside: [clear(480 - k, 840), clear(480 - k - 1, 840), clear(520 + k, 840), clear(520 + k + 1, 840)],
+      column: [clear(500, 810 + k), clear(500, 870), clear(470, 870)],
+      slider: [clear(850, 820), clear(850, 860), clear(800 - k - 1, 836)],
+      line: [clear(300, 808 + k), clear(300, 808 + k + 1)],
+      none: clear(500, 840, [])
+    };
+  });
+  assert.ok(r.keep >= 8, "a margin wide enough to matter (" + r.keep + "px)");
+  assert.equal(r.empty, true, "the bar's empty space opens it");
+  assert.deepEqual(r.beside, [false, true, false, true], "a button keeps the margin either side, and no more");
+  assert.deepEqual(r.column, [false, false, false], "above and below a button, to the bar's edges, is the button's");
+  assert.deepEqual(r.slider, [false, false, true], "a short slider keeps its column as a button does");
+  assert.deepEqual(r.line, [false, true], "the progress line keeps a band, not the whole bar");
+  assert.equal(r.none, true);
 });
 
 // ─── Without jQuery: the parts taken off it (CLAUDE.md, "jQuery") ───────────
@@ -2393,6 +2671,8 @@ test("ttCat: head.body.visor kept and checked, more than 1,000 plays (by id, els
     try {
       const before = C.eligible("vet1", "Vet");
       const savedBefore = C.wornBy("new1", "Newbie", "1.2.3");
+      // read through js/discover-lib.js (the web host's copy, else the database): wait for it
+      for (let i = 0; i < 100 && !C.ready() && !reads.includes("discover/lib/djs"); i++) await new Promise((ok) => setTimeout(ok, 100));
       await new Promise((ok) => setTimeout(ok, 50));
       const fig = C.figure("cat.4.5.6", "f"), back = C.figure("cat.4.5.6", "b");
       const parts = (el) => [...el.querySelectorAll("span")].map((s) => s.className + ":" + (/cat\/(\w+)\/(\d+)\.webp/.exec(s.style.backgroundImage) || []).slice(1).join("/"));
@@ -2406,7 +2686,7 @@ test("ttCat: head.body.visor kept and checked, more than 1,000 plays (by id, els
         front: parts(fig), back: parts(back), size: [fig.style.getPropertyValue("--w"), fig.style.getPropertyValue("--h")],
         visorInHead: !!fig.querySelector(".tt-head > .tt-catvisor"),
         // (only its own: the page's other parts read too while the database is stubbed)
-        face: C.faceStyle("cat.4.5.6"), reads: reads.filter((p) => /^discover\//.test(p)), heard: heard.length
+        face: C.faceStyle("cat.4.5.6"), reads: reads.filter((p) => /^discover\//.test(p) && p !== "discover/lib/meta/at"), heard: heard.length
       };
     } finally { ftapi.db = realDb; }
   });

@@ -1,0 +1,1480 @@
+/* ============================================================================
+   The email theme (js/olskin.js): Live, drawn as a mail program.
+
+   Everything here sits under body.ol-skin, which is only on in Live, for
+   someone signed in. js/olskin.js adds this stylesheet (and its icons,
+   css/olskin-icons.css) the first time someone goes in, so nobody else
+   downloads it.
+
+   The room's own pieces stay where they are in the page and are placed and
+   renamed here: the header is the blue bar, the player bar is the ribbon,
+   Recent, your playlists and your cards are the list, the stage's words are
+   the message and the chat is its thread. Sizes are in px, as a mail program's
+   are: it doesn't grow with the window.
+   ========================================================================= */
+
+/* ── Its colours: Fluent's, in place of the room's ─────────────────────────── */
+body.ol-skin,
+html body.ol-skin #stage {
+    color-scheme: light;
+    --ol-brand: #0f6cbd;
+    --ol-brand-hover: #115ea3;
+    --ol-brand-press: #0f548c;
+    --ol-brand-bg: #0f6cbd;        /* brand as a fill, under white words */
+    --ol-brand-bg-hover: #115ea3;
+    --ol-brand-bg-press: #0f548c;
+    --ol-brand-tint: #ebf3fc;
+    --ol-brand-sel: #cfe4fa;
+    --ol-head: var(--ol-brand-bg);  /* the bar along the top */
+    --ol-head-hover: #115ea3;
+    --ol-rail: #ebebeb;             /* the apps down the left */
+    --ol-search: #dbe9f6;
+    --ol-search-fg: #0f6cbd;
+    --ol-search-on: #fff;
+    --ol-switch: #fff;
+    --ol-switch-knob: #0f6cbd;
+    --ol-info: #fff4ce;             /* the bar over a message */
+    --ol-inv: #242424;              /* a dark bar with white words */
+    --ol-cat-bg: #f1faf1;           /* a message's category */
+    --ol-cat-line: #9fd89f;
+    --ol-cat-fg: #0e700e;
+    --ol-fg1: #242424;
+    --ol-fg2: #424242;
+    --ol-fg3: #616161;
+    --ol-bg1: #fff;
+    --ol-bg2: #fafafa;
+    --ol-bg3: #f5f5f5;
+    --ol-bg4: #f0f0f0;
+    --ol-bg5: #ebebeb;
+    --ol-bg6: #e0e0e0;
+    --ol-stroke1: #d1d1d1;
+    --ol-stroke2: #e0e0e0;
+    --ol-red: #c50f1f;
+    --ol-green: #107c10;
+    --ol-purple: #5c2e91;
+    --ol-shadow2: 0 0 2px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.14);
+    --ol-shadow16: 0 0 2px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.14);
+    --ol-font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --ol-top: 140px;   /* the blue bar (48), the ribbon's tabs (40), the ribbon (44) and a gap */
+    --ol-left: 48px;   /* the apps down the left */
+    --ol-folders: 220px;
+
+    /* the room's own names for them (css/looks.css), so its menus, dialogs and lists follow */
+    --color-bg: var(--ol-bg3);
+    --color-bg-s1: var(--ol-bg4);
+    --color-bg-s2: var(--ol-bg5);
+    --color-bg-t1: var(--ol-bg2);
+    --color-bg-t2: var(--ol-bg1);
+    --color-bg-t3: var(--ol-bg1);
+    --color-bg-t4: var(--ol-bg4);
+    --color-orange: var(--ol-brand);
+    --color-orange-lite: var(--ol-brand-hover);
+    --color-orange66: #0f6cbd66;
+    --color-orange33: #0f6cbd33;
+    --color-accent: var(--ol-brand);
+    --color-on-accent: #fff;
+    --color-on-accent-mark: #fff;
+    --color-text: var(--ol-fg1);
+    --color-text-light: #000;
+    --color-text-soft: var(--ol-fg3);
+    --color-text-muted: var(--ol-fg3);
+    --color-text-dim: #8a8a8a;
+    --color-text-subtle: var(--ol-fg2);
+    --color-icon: var(--ol-fg2);
+    --color-border: var(--ol-stroke2);
+    --color-danger: var(--ol-red);
+    --color-danger-text: var(--ol-red);
+    --color-success: var(--ol-green);
+    --color-online: #13a10e;
+    --color-away: #eaa300;
+    --color-dialog: var(--ol-bg1);
+    --color-dialog-head: var(--ol-bg1);
+    --color-bar: var(--ol-bg1);
+    --color-track: var(--ol-bg6);
+    --ink-rgb: 0, 0, 0;
+    --shadow-rgb: 0, 0, 0;
+    --shadow-color: rgba(0, 0, 0, 0.22);
+    --shadow-drop: var(--ol-shadow2);
+    --field-bg: var(--ol-bg1);
+    --field-edge-top: var(--ol-stroke1);
+    --field-edge-bottom: var(--ol-fg3);
+    --bevel-top: transparent;
+    --bevel-bottom: transparent;
+    --raise: transparent;
+    --scrim: rgba(0, 0, 0, 0.4);
+    --logo-filter: none;
+    --font-family: var(--ol-font);
+    --radius-art: 2px;
+    --radius-row: 4px;
+    --radius-btn: 4px;
+    --radius-panel: 8px;
+    --radius-dialog: 8px;
+    --weight-thin: 400;
+    --weight-hair: 400;
+}
+
+/* ── Dark mode (View, Dark mode): Fluent's dark theme, as the program draws it ──
+   The bar along the top goes dark with the rest, cards are a step lighter than
+   the page, and blue is the lighter brand blue as words and the deeper one as a fill. */
+body.ol-skin.ol-dark,
+html body.ol-skin.ol-dark #stage {
+    color-scheme: dark;
+    --ol-brand: #479ef5;
+    --ol-brand-hover: #62abf5;
+    --ol-brand-press: #b4d6fa;
+    --ol-brand-bg: #115ea3;
+    --ol-brand-bg-hover: #0f6cbd;
+    --ol-brand-bg-press: #0c3b5e;
+    --ol-brand-tint: #082338;
+    --ol-brand-sel: #0c3b5e;
+    --ol-fg1: #fff;
+    --ol-fg2: #d6d6d6;
+    --ol-fg3: #adadad;
+    --ol-bg1: #292929;
+    --ol-bg2: #242424;
+    --ol-bg3: #1f1f1f;
+    --ol-bg4: #3d3d3d;
+    --ol-bg5: #333;
+    --ol-bg6: #474747;
+    --ol-stroke1: #666;
+    --ol-stroke2: #3d3d3d;
+    --ol-red: #e37d80;
+    --ol-green: #54b054;
+    --ol-purple: #b9a3e3;
+    --ol-shadow2: 0 0 2px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.28);
+    --ol-shadow16: 0 0 2px rgba(0, 0, 0, 0.24), 0 8px 16px rgba(0, 0, 0, 0.28);
+    --ol-head: #0a0a0a;
+    --ol-head-hover: #292929;
+    --ol-rail: #141414;
+    --ol-search: #292929;
+    --ol-search-fg: #d6d6d6;
+    --ol-search-on: #3d3d3d;
+    --ol-switch: #479ef5;
+    --ol-switch-knob: #0a0a0a;
+    --ol-info: #433519;
+    --ol-inv: #525252;
+    --ol-cat-bg: #052505;
+    --ol-cat-line: #107c10;
+    --ol-cat-fg: #a7e3a5;
+
+    --color-orange66: #479ef566;
+    --color-orange33: #479ef533;
+    --color-on-accent: #0a0a0a;
+    --color-on-accent-mark: #0a0a0a;
+    --color-text-light: #fff;
+    --color-text-dim: #999;
+    --color-online: #54b054;
+    --ink-rgb: 255, 255, 255;
+    --shadow-color: rgba(0, 0, 0, 0.5);
+    --scrim: rgba(0, 0, 0, 0.6);
+}
+
+html body.ol-skin {
+    background: var(--ol-bg3);
+    color: var(--ol-fg1);
+    font-family: var(--ol-font);
+    overflow: hidden;
+}
+body.ol-skin :is(input, select, textarea, .butt) { font-family: var(--ol-font); }
+/* the theme's own buttons start flat: the room's raise a button and give it a shadow */
+.ol-btn, .ol-tab, .ol-folder, .ol-app, .ol-top, .ol-flat { height: auto; border: 0; box-shadow: none; text-shadow: none; }
+
+/* outside the theme its pieces stay out of the page */
+body:not(.ol-skin) :is(#ol-waffle, #ol-search, #ol-exit, #ol-rail, #ol-tabs, #ol-folders, #ol-listhead, #ol-read, #ol-ribbon) { display: none; }
+
+/* ── Its icons (css/olskin-icons.css): a mask, in the colour of the words ──── */
+.ol-i {
+    display: inline-block;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    -webkit-mask: var(--oi) center / contain no-repeat;
+    mask: var(--oi) center / contain no-repeat;
+}
+
+/* ── The page: the blue bar, the apps, the ribbon, then folders · list · message ── */
+html body.ol-skin #mainGrid,
+html body.ol-skin #mainGrid.login {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    width: auto;
+    height: auto;
+    max-width: none;
+    margin: 0;
+    padding: var(--ol-top) 8px 8px var(--ol-left);
+    grid-template-columns: var(--ol-folders) minmax(300px, 27%) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: none;
+    gap: 0 8px;
+    background: var(--ol-bg3);
+}
+html body.ol-skin[data-ol-nav="shut"] #mainGrid { grid-template-columns: 0 minmax(300px, 27%) minmax(0, 1fr); }
+html body.ol-skin[data-ol-nav="shut"] #ol-folders { display: none; }
+
+/* what the theme has no place for: Live's own tabs, the column's fold, a visitor's panels */
+html body.ol-skin #mainGrid :is(#minimodeoptions, #sidepanel-tabs, #nav-railBtn, #tip-nav-railBtn, #nav-sideBtn, #tip-nav-sideBtn, #pe-here, #login, #discoverPage, #ch-head),
+html body.ol-skin #mainGrid #topbar :is(#modeTabs, #nav-railPeople, #dSearchOpen, #nav-look, #tip-nav-look, #nav-signin) { display: none; }
+html body.ol-skin #nav-tabs { display: none; }
+
+html body.ol-skin #mainGrid > #ol-folders { grid-column: 1; grid-row: 1 / 4; }
+html body.ol-skin #mainGrid > #ol-listhead { grid-column: 2; grid-row: 1; z-index: 1; }
+html body.ol-skin #mainGrid > #stage { grid-column: 3; grid-row: 1 / 3; }
+html body.ol-skin[data-ol-list] #mainGrid #actualChat { grid-column: 3; grid-row: 3; display: flex; }
+
+/* the list: one of Live's panels at a time, by the folder */
+html body.ol-skin[data-ol-list] #mainGrid :is(#queuebox, #thehistoryWrap, #cardsWrap, #usersbox) {
+    display: none;
+    grid-column: 2;
+    grid-row: 2 / 4;
+    min-height: 0;
+    margin: 0;
+    background: var(--ol-bg1);
+    border: 0;
+    border-radius: 0 0 8px 8px;
+    box-shadow: var(--ol-shadow2);
+    clip-path: inset(0 -4px -4px -4px); /* the heading above is the same card: no shadow between them */
+}
+html body.ol-skin[data-ol-list="inbox"] #mainGrid #thehistoryWrap,
+html body.ol-skin[data-ol-list="drafts"] #mainGrid #queuebox,
+html body.ol-skin[data-ol-list="people"] #mainGrid #usersbox { display: flex; flex-direction: column; }
+html body.ol-skin[data-ol-list="notes"] #mainGrid #cardsWrap { display: block; }
+
+/* ── The blue bar: the room's own header ───────────────────────────────────── */
+html body.ol-skin #mainGrid > #topbar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 40;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0;
+    height: 48px;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    background: var(--ol-head);
+    border: 0;
+    color: #fff;
+}
+body.ol-skin #topbar .flexpacer { flex: 1 1 0; }
+.ol-top {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: #fff;
+    cursor: pointer;
+}
+.ol-top:hover { background: var(--ol-head-hover); }
+/* the room's logo is the program's name here; the logo is back with the room */
+html body.ol-skin #roomlogo {
+    flex: none;
+    width: auto;
+    height: auto;
+    min-width: 172px; /* the folders' width, less the launcher: Search starts over the list */
+    margin: 0;
+    padding: 0 12px 0 4px;
+    background: none;
+    background-size: 0 0; /* the room's own logo can be set on the element itself (js/init.js): it's drawn at no size here */
+    filter: none;
+    font: 600 16px/48px var(--ol-font);
+    color: #fff;
+    cursor: default;
+}
+body.ol-skin #roomlogo::after { content: "Outlook"; }
+#ol-search {
+    position: relative;
+    flex: 0 1 468px;
+    display: flex;
+    align-items: center;
+    min-width: 120px;
+}
+#ol-search .ol-i { position: absolute; left: 10px; color: var(--ol-search-fg); pointer-events: none; }
+#ol-q {
+    width: 100%;
+    height: 32px;
+    padding: 0 12px 0 38px;
+    background: var(--ol-search);
+    border: 0;
+    border-radius: 4px;
+    color: var(--ol-fg1);
+    font: 400 14px/20px var(--ol-font);
+}
+#ol-q::placeholder { color: var(--ol-search-fg); opacity: 1; }
+#ol-q:hover, #ol-q:focus { background: var(--ol-search-on); }
+#ol-q:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+html body.ol-skin #topbarUtils { display: flex; align-items: center; gap: 0; flex: none; margin: 0; order: 2; }
+html body.ol-skin #topbarUtils :is(#socialTrigger, #roomInfo, #inboxTrigger, #loggedInUser) {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: #fff;
+}
+html body.ol-skin #topbarUtils :is(#socialTrigger, #roomInfo, #inboxTrigger, #loggedInUser):hover { background: var(--ol-head-hover); color: #fff; }
+/* each of the room's icons drawn as the bar's own: Community is Teams, Mentions the bell */
+body.ol-skin #topbarUtils :is(#socialTrigger, #roomInfo, #inboxTrigger) > i { display: none; }
+body.ol-skin #topbarUtils :is(#socialTrigger, #roomInfo, #inboxTrigger)::before {
+    content: "";
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    -webkit-mask: var(--oi) center / contain no-repeat;
+    mask: var(--oi) center / contain no-repeat;
+}
+body.ol-skin #socialTrigger { --oi: var(--oi-teams); }
+body.ol-skin #roomInfo { --oi: var(--oi-help); }
+body.ol-skin #inboxTrigger { --oi: var(--oi-bell); position: relative; }
+html body.ol-skin #inboxBadge {
+    position: absolute;
+    top: 8px;
+    right: 6px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    background: var(--ol-red);
+    border: 0;
+    border-radius: 8px;
+    color: #fff;
+    font: 600 10px/16px var(--ol-font);
+}
+html body.ol-skin #loggedInUser .ft-avatar { width: 32px; height: 32px; }
+/* the way out: the switch between the old program and the new */
+#ol-exit {
+    order: 1;
+    flex: none;
+    display: flex;
+    white-space: nowrap;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 12px;
+    background: none;
+    border: 0;
+    color: #fff;
+    font: 400 14px/20px var(--ol-font);
+    cursor: pointer;
+}
+#ol-exit:hover { background: var(--ol-head-hover); }
+.ol-switch {
+    position: relative;
+    width: 40px;
+    height: 20px;
+    background: var(--ol-switch);
+    border-radius: 10px;
+}
+.ol-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 14px;
+    height: 14px;
+    background: var(--ol-switch-knob);
+    border-radius: 50%;
+}
+html body.ol-skin #reconnecting { position: fixed; top: 56px; right: 16px; z-index: 60; background: var(--ol-info); color: var(--ol-fg1); border-radius: 4px; box-shadow: var(--ol-shadow16); font: 400 13px/18px var(--ol-font); }
+html body.ol-skin #mainGrid :is(#topbar, #ol-rail, #ol-tabs) :focus-visible { outline: 2px solid var(--ol-fg1); outline-offset: -2px; }
+html body.ol-skin #topbar :focus-visible { outline-color: #fff; }
+
+/* ── The apps down the left ────────────────────────────────────────────────── */
+#ol-rail {
+    position: fixed;
+    inset: 48px auto 0 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 48px;
+    padding-top: 8px;
+    background: var(--ol-rail);
+}
+.ol-app {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--ol-fg2);
+}
+.ol-app .ol-i { width: 24px; height: 24px; }
+button.ol-app { cursor: pointer; }
+button.ol-app:hover { background: var(--ol-bg1); }
+.ol-app[aria-current="true"] { color: var(--ol-brand); }
+.ol-app[aria-current="true"]::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 10px;
+    width: 3px;
+    height: 20px;
+    background: var(--ol-brand);
+    border-radius: 2px;
+}
+.ol-app[data-ol-app="people"][aria-current="true"] { --oi: var(--oi-app-people-on); }
+.ol-app[data-ol-app="mail"]:not([aria-current="true"]) { --oi: var(--oi-app-mail-off); }
+.ol-app[data-ol-app] .ol-i { -webkit-mask-image: var(--oi); mask-image: var(--oi); }
+.ol-app[data-ol-app="mail"] { --oi: var(--oi-app-mail); }
+.ol-app[data-ol-app="people"] { --oi: var(--oi-app-people); }
+
+/* ── The ribbon's tabs ─────────────────────────────────────────────────────── */
+#ol-tabs {
+    position: fixed;
+    inset: 48px 0 auto 48px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    padding: 0 8px;
+    background: var(--ol-bg3);
+}
+.ol-tablist { display: flex; gap: 4px; }
+.ol-tab {
+    position: relative;
+    height: 32px;
+    padding: 0 10px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--ol-fg2);
+    font: 400 14px/20px var(--ol-font);
+    cursor: pointer;
+}
+.ol-tab:hover { background: var(--ol-bg5); color: var(--ol-fg1); }
+.ol-tab[aria-selected="true"] { color: var(--ol-fg1); font-weight: 600; }
+.ol-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 2px;
+    height: 3px;
+    background: var(--ol-brand);
+    border-radius: 2px;
+}
+.ol-tab .ol-lbl { font: inherit; }
+
+/* ── The theme's own buttons ───────────────────────────────────────────────── */
+.ol-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 32px;
+    padding: 0 8px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--ol-fg1);
+    font: 400 14px/20px var(--ol-font);
+    white-space: nowrap;
+    cursor: pointer;
+}
+.ol-btn:hover { background: var(--ol-bg4); }
+.ol-btn:active { background: var(--ol-bg6); }
+.ol-btn[aria-pressed="true"] { background: var(--ol-brand-tint); color: var(--ol-brand); }
+.ol-btn:focus-visible { outline: 2px solid var(--ol-fg1); outline-offset: -2px; }
+.ol-icononly { width: 32px; padding: 0; justify-content: center; }
+.ol-primary { padding: 0 12px; background: var(--ol-brand-bg); color: #fff; font-weight: 600; }
+.ol-primary:hover { background: var(--ol-brand-bg-hover); }
+.ol-primary:active { background: var(--ol-brand-bg-press); }
+.ol-decor { cursor: default; }
+
+/* ── The ribbon: the player bar, its buttons renamed ───────────────────────── */
+html body.ol-skin #dMini {
+    position: fixed;
+    inset: 88px 8px auto 56px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    width: auto;
+    height: 44px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 8px;
+    overflow: hidden;
+    background: var(--ol-bg1);
+    border: 0;
+    border-radius: 8px;
+    box-shadow: var(--ol-shadow2);
+    color: var(--ol-fg1);
+    font-family: var(--ol-font);
+    cursor: default;
+}
+html body.ol-skin #dMini::before, html body.ol-skin #dMini::after { content: none; }
+/* its boxes fall away: every button is the ribbon's own, in the ribbon's order */
+html body.ol-skin #dMini :is(.pb-now, .pb-keep, .pb-host, .pb-mid, .pb-side, .pb-acts, .pb-tools, .pb-transport, .pb-switch, #ol-ribbon) { display: contents; }
+/* what a mail program has no words for: the cover, the song's name (the message has it), the clock */
+html body.ol-skin #dMini :is(.pb-line, #pv-art, .pb-text, .pb-time) { display: none; }
+html body.ol-skin #dMini .pb-vol { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; background: none; }
+
+html body.ol-skin #dMini :is(.butt, .d-mute) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: none;
+    width: auto;
+    min-width: 32px;
+    height: 32px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 8px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    box-shadow: none;
+    color: var(--ol-fg1);
+    font: 400 14px/20px var(--ol-font);
+    text-transform: none;
+    letter-spacing: 0;
+    white-space: nowrap;
+    transform: none;
+    animation: none;
+}
+html body.ol-skin #dMini :is(.butt, .d-mute):hover { background: var(--ol-bg4); color: var(--ol-fg1); }
+html body.ol-skin #dMini :is(.butt, .d-mute):active { background: var(--ol-bg6); }
+html body.ol-skin #dMini :is(.butt, .d-mute, .ol-btn):focus-visible { outline: 2px solid var(--ol-fg1); outline-offset: -2px; }
+html body.ol-skin #dMini .butt[hidden] { display: none; }
+/* a room button's own glyph gives way to the ribbon's icon and word */
+html body.ol-skin #dMini :is(.butt, .d-mute)[data-ol-as] > :is(i, .st-fireLabel) { display: none; }
+html body.ol-skin #dMini [data-ol-as]::before {
+    content: "";
+    position: static; /* a touch screen's wider target for the button is its own box here */
+    inset: auto;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background: var(--ol-ink, currentColor);
+    -webkit-mask: var(--oi) center / contain no-repeat;
+    mask: var(--oi) center / contain no-repeat;
+}
+html body.ol-skin #dMini [data-ol-as]::after { content: attr(data-ol-as); }
+html body.ol-skin #dMini [data-ol-as=""]::after { content: none; }
+.ol-sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--ol-stroke2); }
+
+/* Home, left to right */
+body.ol-skin #ol-new { order: 1; margin-right: 2px; }
+body.ol-skin .ol-sep1 { order: 2; }
+body.ol-skin #skipTrigger { order: 3; --oi: var(--oi-trash); }
+body.ol-skin #grab { order: 4; --oi: var(--oi-archive); --ol-ink: var(--ol-green); }
+body.ol-skin #st-grabPick { order: 5; --oi: var(--oi-move); --ol-ink: var(--ol-brand); }
+body.ol-skin #npModBtn { order: 6; --oi: var(--oi-report); --ol-ink: var(--ol-red); }
+body.ol-skin .ol-sep2 { order: 7; }
+body.ol-skin #ol-reply { order: 8; }
+body.ol-skin #ol-replyall { order: 9; }
+body.ol-skin :is(#ol-reply, #ol-replyall) .ol-i { color: var(--ol-purple); }
+body.ol-skin #songlink { order: 10; --oi: var(--oi-forward); --ol-ink: var(--ol-brand); }
+body.ol-skin .ol-sep3 { order: 11; }
+body.ol-skin #fire { order: 12; --oi: var(--oi-flag); --ol-ink: var(--ol-red); }
+body.ol-skin #fire.on { --oi: var(--oi-flag-on); }
+body.ol-skin #snoozeBtn { order: 13; --oi: var(--oi-clock); --ol-ink: var(--ol-brand); }
+body.ol-skin #snoozeBtn[aria-pressed="true"] { --oi: var(--oi-clock-on); background: var(--ol-brand-tint); }
+body.ol-skin #pv-transport .butt { order: 14; --oi: var(--oi-sync); }
+body.ol-skin #st-cast { order: 15; --oi: var(--oi-print); }
+body.ol-skin #reloadtrack { order: 16; --oi: var(--oi-refresh); }
+/* View */
+body.ol-skin #ol-media { order: 20; }
+body.ol-skin #screenControl { order: 21; --oi: var(--oi-pane); }
+body.ol-skin #ol-density { order: 22; }
+body.ol-skin #ol-dark { order: 22; }
+body.ol-skin #ol-dark[aria-pressed="true"] .ol-i { --oi: var(--oi-moon-on); }
+body.ol-skin #dMini .pb-vol { order: 23; }
+body.ol-skin #dMini .d-mute { --oi: var(--oi-aloud); }
+body.ol-skin #dMini .d-mute[aria-pressed="true"] { --oi: var(--oi-aloud-off); }
+body.ol-skin #dMini .pb-vol::after { content: "Zoom"; order: 1; margin: 0 4px 0 8px; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+body.ol-skin #dMini #pv-vol { order: 2; }
+body.ol-skin #fullscreenBtn { order: 24; --oi: var(--oi-maximize); }
+html body.ol-skin #st-fireCount {
+    position: static;
+    min-width: 0;
+    height: auto;
+    margin: 0 0 0 -2px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    color: var(--ol-fg3);
+    font: 400 12px/16px var(--ol-font);
+    order: 2;
+}
+/* one tab's buttons at a time */
+html body.ol-skin[data-ol-tab="home"] #dMini :is(#ol-media, #screenControl, #ol-density, #ol-dark, .pb-vol, #fullscreenBtn) { display: none; }
+html body.ol-skin[data-ol-tab="view"] #dMini :is(#ol-new, .ol-sep, #skipTrigger, #grab, #st-grabPick, #npModBtn, #ol-reply, #ol-replyall, #songlink, #fire, #snoozeBtn, .pb-transport, #st-cast, #reloadtrack, .pb-switch, #pv-dkeep, #pv-dacts, #pv-dtools) { display: none; }
+/* the volume, as View's zoom */
+html body.ol-skin #pv-vol {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 120px;
+    height: 20px;
+    margin: 0 8px 0 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+/* pointed at, the room fills it in the song's colour: here it's the program's slider, blue up to the thumb, the same pointed at or not */
+html body.ol-skin .pb-vol:hover #pv-vol { background: none; }
+html body.ol-skin #pv-vol::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--ol-brand) var(--pct), var(--ol-fg3) var(--pct)); border: 0; border-radius: 2px; box-shadow: none; }
+html body.ol-skin #pv-vol::-moz-range-track { height: 4px; background: linear-gradient(90deg, var(--ol-brand) var(--pct), var(--ol-fg3) var(--pct)); border: 0; border-radius: 2px; }
+html body.ol-skin #pv-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; background: var(--ol-brand); border: 3px solid var(--ol-bg1); border-radius: 50%; box-shadow: 0 0 0 1px var(--ol-stroke1); }
+html body.ol-skin #pv-vol::-moz-range-thumb { width: 10px; height: 10px; background: var(--ol-brand); border: 3px solid var(--ol-bg1); border-radius: 50%; box-shadow: 0 0 0 1px var(--ol-stroke1); }
+html body.ol-skin #pv-vol:focus-visible { outline: 2px solid var(--ol-fg1); outline-offset: 2px; }
+html body.ol-skin #dMini .ft-tip { font-family: var(--ol-font); }
+
+/* ── The folders ───────────────────────────────────────────────────────────── */
+#ol-folders {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    padding: 0 4px 8px 8px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+}
+.ol-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    margin-top: 8px;
+    padding: 0 8px;
+    color: var(--ol-fg1);
+    font: 600 14px/20px var(--ol-font);
+}
+.ol-group:first-child { margin-top: 0; }
+.ol-group .ol-i { width: 12px; height: 12px; color: var(--ol-fg3); }
+.ol-group span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ol-folder {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    width: 100%;
+    height: 32px;
+    padding: 0 8px 0 28px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--ol-fg1);
+    font: 400 14px/20px var(--ol-font);
+    text-align: left;
+}
+.ol-folder .ol-i { color: var(--ol-fg2); }
+.ol-folder .ol-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.ol-folder { cursor: pointer; }
+button.ol-folder:hover { background: var(--ol-bg5); }
+.ol-folder[aria-current="true"] { background: var(--ol-brand-sel); font-weight: 600; }
+.ol-folder[aria-current="true"] .ol-i { color: var(--ol-brand); }
+.ol-folder[aria-current="true"][data-ol-list="inbox"] .ol-i { -webkit-mask-image: var(--oi-inbox-on); mask-image: var(--oi-inbox-on); }
+button.ol-folder:focus-visible { outline: 2px solid var(--ol-fg1); outline-offset: -2px; }
+.ol-count { flex: none; color: var(--ol-brand); font: 600 12px/16px var(--ol-font); }
+#ol-nDrafts { color: var(--ol-fg3); font-weight: 400; }
+
+/* ── The list's heading ────────────────────────────────────────────────────── */
+#ol-listhead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-self: start;
+    gap: 0 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    background: var(--ol-bg1);
+    border-radius: 8px 8px 0 0;
+    box-shadow: var(--ol-shadow2);
+    clip-path: inset(-4px -4px 0 -4px);
+}
+#ol-listTitle { margin: 0; color: var(--ol-fg1); font: 600 16px/22px var(--ol-font); }
+.ol-star { color: var(--ol-fg3); }
+.ol-star .ol-i { width: 16px; height: 16px; }
+#ol-listTitle, .ol-star { line-height: 44px; }
+/* Inbox's first message: the song playing, the one that's open beside the list */
+#ol-now {
+    position: relative;
+    display: none;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-areas: "face from when" "face subject subject" "face artist artist";
+    gap: 0 12px;
+    flex: 1 0 100%;
+    width: auto;
+    margin: 0 -16px;
+    padding: 8px 12px 9px 16px;
+    background: var(--ol-brand-sel);
+    border-radius: 0;
+    color: var(--ol-fg1);
+    font: 400 14px/20px var(--ol-font);
+    text-align: left;
+    cursor: pointer;
+}
+body.ol-skin[data-ol-list="inbox"] #ol-now:not(.ol-idle) { display: grid; }
+#ol-now::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--ol-brand); }
+#ol-now:focus-visible { outline: 2px solid var(--ol-fg1); outline-offset: -2px; }
+#ol-nowFace { grid-area: face; width: 32px; height: 32px; margin-top: 2px; font-size: 12px; }
+#ol-nowFrom { grid-area: from; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#ol-nowWhen { grid-area: when; color: var(--ol-brand-press); font: 600 12px/20px var(--ol-font); }
+#ol-nowSubject { grid-area: subject; overflow: hidden; color: var(--ol-brand-press); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#ol-nowArtist { grid-area: artist; overflow: hidden; color: var(--ol-fg3); text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── A face: initials in a circle, over the room's own avatar ──────────────── */
+html body.ol-skin .ft-avatar {
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: none;
+    animation: none;
+    transform: none;
+    filter: none;
+}
+body.ol-skin .ft-avatar::before,
+.ol-persona {
+    display: grid;
+    place-items: center;
+    background: var(--ol-face-bg, #e6e6e6);
+    border-radius: 50%;
+    color: var(--ol-face-fg, #424242);
+    font: 600 12px/1 var(--ol-font);
+    letter-spacing: 0;
+    text-transform: none;
+}
+body.ol-skin .ft-avatar::before { content: attr(data-ol-i); position: absolute; inset: 0; z-index: 1; font-size: clamp(9px, 0.42em + 6px, 14px); }
+.ol-persona { flex: none; width: 40px; height: 40px; font-size: 14px; }
+/* Fluent's persona colours: a tint, and its dark for the letters */
+[data-ol-c="0"] { --ol-face-bg: #f6d1d5; --ol-face-fg: #750b1c; }
+[data-ol-c="1"] { --ol-face-bg: #f9dcd1; --ol-face-fg: #8e562e; }
+[data-ol-c="2"] { --ol-face-bg: #fcefd3; --ol-face-fg: #835b00; }
+[data-ol-c="3"] { --ol-face-bg: #d5e5ae; --ol-face-fg: #405f14; }
+[data-ol-c="4"] { --ol-face-bg: #c1f7dd; --ol-face-fg: #0c5e4a; }
+[data-ol-c="5"] { --ol-face-bg: #c2e7f4; --ol-face-fg: #005b70; }
+[data-ol-c="6"] { --ol-face-bg: #d2ccf8; --ol-face-fg: #3b2e98; }
+[data-ol-c="7"] { --ol-face-bg: #f7c0e3; --ol-face-fg: #80215d; }
+/* in dark: the deep colour is the circle, the pale one the letters */
+body.ol-dark [data-ol-c="0"] { --ol-face-bg: #750b1c; --ol-face-fg: #f6d1d5; }
+body.ol-dark [data-ol-c="1"] { --ol-face-bg: #8e562e; --ol-face-fg: #f9dcd1; }
+body.ol-dark [data-ol-c="2"] { --ol-face-bg: #835b00; --ol-face-fg: #fcefd3; }
+body.ol-dark [data-ol-c="3"] { --ol-face-bg: #405f14; --ol-face-fg: #d5e5ae; }
+body.ol-dark [data-ol-c="4"] { --ol-face-bg: #0c5e4a; --ol-face-fg: #c1f7dd; }
+body.ol-dark [data-ol-c="5"] { --ol-face-bg: #005b70; --ol-face-fg: #c2e7f4; }
+body.ol-dark [data-ol-c="6"] { --ol-face-bg: #3b2e98; --ol-face-fg: #d2ccf8; }
+body.ol-dark [data-ol-c="7"] { --ol-face-bg: #80215d; --ol-face-fg: #f7c0e3; }
+html body.ol-skin .ft-avatar > * { position: relative; z-index: 2; }
+
+/* ── The message: the stage's own words, as mail ───────────────────────────── */
+html body.ol-skin #mainGrid > #stage {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    background: var(--ol-bg1);
+    border-radius: 8px 8px 0 0;
+    box-shadow: var(--ol-shadow2);
+    clip-path: inset(-4px -4px 0 -4px);
+    color: var(--ol-fg1);
+    transition: none;
+}
+#ol-read { display: block; padding: 10px 16px 0; }
+#ol-subjectRow { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+#ol-back { display: none; }
+#ol-subject {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--ol-fg1);
+    font: 600 20px/28px var(--ol-font);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#ol-cat { flex: none; display: flex; }
+/* the room's theme, as the message's category */
+html body.ol-skin #ol-cat #themeSlot { display: block; margin: 0; padding: 0; background: none; border: 0; }
+html body.ol-skin #ol-cat #themePill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    max-width: 260px;
+    height: 20px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 8px;
+    overflow: hidden;
+    background: var(--ol-cat-bg);
+    border: 1px solid var(--ol-cat-line);
+    border-radius: 4px;
+    box-shadow: none;
+    color: var(--ol-cat-fg);
+    font: 400 12px/18px var(--ol-font);
+    white-space: nowrap;
+    animation: none;
+}
+html body.ol-skin #ol-cat #themePill.no-theme { display: none; }
+html body.ol-skin #ol-cat #themePill :is(.themeLabel, #themePillText) {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    text-transform: none;
+}
+html body.ol-skin #ol-cat #themePill .themeLabel::after { content: ":"; }
+html body.ol-skin #ol-cat #themePill::before, html body.ol-skin #ol-cat #themePill::after { content: none; }
+
+#ol-msg {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 0 12px;
+    align-items: start;
+    padding: 12px 0 8px;
+}
+#ol-fromFace { grid-row: 1 / 3; }
+.ol-who { grid-row: 1 / 3; display: flex; flex-direction: column; min-width: 0; padding-top: 1px; }
+#ol-from { overflow: hidden; color: var(--ol-fg1); font: 600 14px/20px var(--ol-font); text-overflow: ellipsis; white-space: nowrap; }
+#ol-to { overflow: hidden; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); text-overflow: ellipsis; white-space: pre; }
+.ol-msgActs { grid-column: 3; display: flex; justify-content: flex-end; gap: 2px; }
+.ol-msgActs .ol-btn { color: var(--ol-fg2); }
+#ol-like { width: auto; min-width: 32px; padding: 0 6px; }
+#ol-like[aria-pressed="true"] { background: none; color: var(--ol-brand); }
+#ol-like[aria-pressed="true"] .ol-i { -webkit-mask-image: var(--oi-like-on); mask-image: var(--oi-like-on); }
+#ol-likes { font: 400 12px/16px var(--ol-font); }
+#ol-likes:empty { display: none; }
+#ol-when { grid-column: 3; justify-self: end; padding-right: 6px; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); white-space: nowrap; }
+
+/* the song, attached: its name, its time so far and to go, and a line that fills */
+#ol-attach {
+    position: relative;
+    display: inline-grid;
+    grid-template-columns: 20px auto;
+    gap: 0 8px;
+    align-items: center;
+    max-width: 100%;
+    margin: 0 0 4px 52px;
+    padding: 6px 14px 7px 10px;
+    overflow: hidden;
+    background: var(--ol-bg1);
+    border: 1px solid var(--ol-stroke1);
+    border-radius: 4px;
+    color: var(--ol-fg1);
+    font: 400 14px/20px var(--ol-font);
+    text-align: left;
+    cursor: pointer;
+}
+#ol-attach[hidden] { display: none; }
+#ol-attach:hover { background: var(--ol-bg3); }
+#ol-attach:focus-visible { outline: 2px solid var(--ol-fg1); outline-offset: 1px; }
+#ol-attach .ol-i { grid-area: 1 / 1 / 3 / 2; color: var(--ol-brand); }
+.ol-attName { grid-area: 1 / 2; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ol-attMeta { grid-area: 2 / 2; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); font-variant-numeric: tabular-nums; }
+.ol-attBar { position: absolute; inset: auto 0 0 0; height: 2px; background: var(--ol-bg6); }
+.ol-attBar i { display: block; height: 100%; width: 0; background: var(--ol-brand); }
+
+/* the stage itself: nothing of it shows but what it has to say (and the video, when asked for) */
+html body.ol-skin #mainGrid #djStage {
+    flex: none;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    order: 2;
+    position: static;
+    width: auto;
+    height: auto;
+    max-height: none;
+    aspect-ratio: auto;
+    container-type: normal;
+    overflow: visible;
+    isolation: auto;
+    background: none;
+    border-radius: 0;
+}
+html body.ol-skin #mainGrid #djStage > :is(#stageBackdrop, .lightrope, #fyre, #deck, #ondeck, #ft-eq, #stageActions, #stageTopRight) { display: none; }
+/* (the stage's fire sizes and shows itself, js/flame.js: out of the way, whatever it's given) */
+html body.ol-skin #mainGrid #djStage > #fyre { max-height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+/* the room's video keeps playing, out of sight: nothing pauses or reloads it */
+html body.ol-skin:not(.pv-full-on) #mainGrid #screenBox {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: -1;
+    width: 320px;
+    height: 180px;
+    opacity: 0;
+    transform: none;
+    transition: none;
+    pointer-events: none;
+}
+/* Immersive reader (View): the video in the message while the room's screen is down, and the cover */
+html body.ol-skin.ol-media.screen:not(.yt-stalled):not(.pv-full-on):not(.pb-elsewhere) #mainGrid #screenBox {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    width: min(400px, calc(100% - 84px));
+    height: auto;
+    aspect-ratio: 16 / 9;
+    margin: 4px 16px 8px 68px;
+    opacity: 1;
+    border-radius: 4px;
+    overflow: hidden;
+}
+/* what the stage has to say, as the bar a mail program puts over a message */
+html body.ol-skin #mainGrid #djStage :is(#st-state, #st-notlive, #tapToPlay) {
+    flex: none;
+    position: static;
+    inset: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: auto;
+    max-width: none;
+    margin: 4px 16px;
+    padding: 6px 12px;
+    background: var(--ol-info);
+    border: 0;
+    border-radius: 4px;
+    box-shadow: none;
+    color: var(--ol-fg1);
+    font: 400 12px/16px var(--ol-font);
+    text-align: left;
+    justify-content: flex-start;
+    transform: none;
+    animation: none;
+    backdrop-filter: none;
+}
+html body.ol-skin #mainGrid #djStage :is(#st-state, #st-notlive, #tapToPlay)[hidden] { display: none; }
+/* snoozed: the same bar (js/snooze.js puts its line on the stage) */
+html body.ol-skin #mainGrid .snooze-note {
+    position: static;
+    translate: none;
+    display: flex;
+    flex: none;
+    gap: 8px;
+    max-width: none;
+    margin: 4px 16px;
+    padding: 4px 8px 4px 12px;
+    background: var(--ol-info);
+    border-radius: 4px;
+    box-shadow: none;
+    color: var(--ol-fg1);
+    font: 400 12px/16px var(--ol-font);
+}
+html body.ol-skin #mainGrid .snooze-note[hidden] { display: none; }
+html body.ol-skin #mainGrid .snooze-note .snooze-words { flex: 1 1 auto; }
+html body.ol-skin #mainGrid .snooze-note .butt { height: 24px; padding: 0 8px; font: 600 12px/16px var(--ol-font); }
+html body.ol-skin #mainGrid #djStage :is(#st-state, #st-notlive, #tapToPlay):hover { background: var(--ol-info); color: var(--ol-fg1); }
+html body.ol-skin #mainGrid #djStage #tapToPlay b { color: var(--ol-brand-press); text-decoration: underline; }
+html body.ol-skin #djStage :is(#st-state, #st-notlive, #tapToPlay) :is(p, b, span) { margin: 0; color: inherit; font: inherit; text-shadow: none; }
+html body.ol-skin #djStage :is(#st-notlive, #tapToPlay) b { font-weight: 600; }
+html body.ol-skin #djStage :is(#st-notlive, #tapToPlay) i { display: none; }
+html body.ol-skin #tapToPlay { cursor: pointer; }
+html body.ol-skin #st-notlive .st-nl-text { display: flex; flex-wrap: wrap; gap: 0 8px; flex: 1 1 auto; }
+html body.ol-skin #st-notlive .butt {
+    flex: none;
+    height: 24px;
+    min-height: 0;
+    padding: 0 8px;
+    background: var(--ol-bg1);
+    border: 1px solid var(--ol-stroke1);
+    border-radius: 4px;
+    box-shadow: none;
+    color: var(--ol-fg1);
+    font: 600 12px/16px var(--ol-font);
+}
+
+/* the message's words: the song (what's known about it opens from its name), the artist, its plays */
+html body.ol-skin #nowplaying {
+    order: 3;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 16px 4px 68px;
+    overflow: visible;
+    transition: none;
+}
+html body.ol-skin #albumArt { display: none; }
+html body.ol-skin.ol-media #albumArt { display: block; width: 96px; margin: 0; border-radius: 4px; box-shadow: none; animation: none; }
+html body.ol-skin #npText { display: block; min-width: 0; max-width: 100%; margin: 0; padding: 0; text-shadow: none; }
+html body.ol-skin #npText :is(#track, #artist) {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: none;
+    color: var(--ol-brand);
+    font: 400 14px/20px var(--ol-font);
+    letter-spacing: 0;
+    text-decoration: underline;
+    text-overflow: ellipsis;
+    text-shadow: none;
+    white-space: nowrap;
+}
+html body.ol-skin #npText #artist a { color: inherit; }
+html body.ol-skin #npText :is(#track, #artist).skel { color: var(--ol-fg3); text-decoration: none; animation: none; background: none; }
+html body.ol-skin #plays { display: block; margin: 8px 0 0; padding: 0; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); text-shadow: none; }
+html body.ol-skin #plays :is(div, span) { color: inherit; font: inherit; opacity: 1; text-shadow: none; }
+html body.ol-skin #plays > div:empty { display: none; }
+html body.ol-skin #prgbar { display: none; }
+/* where you DJ from, as the line a message is sent from */
+html body.ol-skin #themebox {
+    order: 4;
+    display: flex;
+    justify-content: flex-start;
+    max-width: none;
+    margin: 0;
+    padding: 0 16px 10px 68px;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--ol-fg1);
+    font: 400 12px/16px var(--ol-font);
+    text-align: left;
+    transition: none;
+}
+html body.ol-skin #themebox .themeTimr { display: none; }
+html body.ol-skin #mainGrid #themebox .themeCenter { display: flex; justify-content: flex-start; flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; text-align: left; }
+html body.ol-skin #mainGrid #themebox #djlistpickerWrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    justify-content: flex-start;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--ol-fg3);
+    font: 400 12px/16px var(--ol-font);
+}
+html body.ol-skin #djlistpickerWrap .st-djIcon { display: none; }
+html body.ol-skin #djlistpickerLabel { color: var(--ol-fg3); font: inherit; }
+html body.ol-skin #djlistpickerLabel::after { content: ":"; }
+html body.ol-skin #deckQueue { color: var(--ol-fg3); font: inherit; }
+
+/* ── Fields and buttons the room brings with it: flat, square-cornered ─────── */
+html body.ol-skin #mainGrid :is(select, input[type="text"], input[type="search"]):not(#ol-q) {
+    height: 28px;
+    min-height: 0;
+    padding: 0 8px;
+    background-color: var(--ol-bg1);
+    border: 1px solid var(--ol-stroke1);
+    border-bottom-color: var(--ol-fg3);
+    border-radius: 4px;
+    box-shadow: none;
+    color: var(--ol-fg1);
+    font: 400 13px/18px var(--ol-font);
+}
+html body.ol-skin #mainGrid select { padding-right: 24px; }
+html body.ol-skin #mainGrid select:not(#ol-q) { padding-right: 26px; text-overflow: ellipsis; } /* room for its arrow */
+html body.ol-skin #mainGrid :is(select, input[type="text"], input[type="search"]):not(#ol-q):focus-visible { outline: 0; border-bottom: 2px solid var(--ol-brand); }
+html body.ol-skin #mainGrid :is(#stage, #queuebox, #thehistoryWrap, #usersbox, #cardsWrap, #actualChat) .butt {
+    min-height: 0;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    box-shadow: none;
+    color: var(--ol-fg2);
+    font-family: var(--ol-font);
+    text-shadow: none;
+    text-transform: none;
+    letter-spacing: 0;
+}
+html body.ol-skin #mainGrid :is(#stage, #queuebox, #thehistoryWrap, #usersbox, #cardsWrap, #actualChat) .butt:hover { background: var(--ol-bg4); color: var(--ol-fg1); }
+html body.ol-skin #mainGrid :is(#queuebox, #thehistoryWrap, #usersbox, #cardsWrap, #actualChat) .butt:not(.iconbutt):not(.graybutt) { background: var(--ol-brand-bg); color: #fff; font-weight: 600; }
+html body.ol-skin #mainGrid :is(#queuebox, #thehistoryWrap, #usersbox, #cardsWrap, #actualChat) .butt.graybutt:not(.iconbutt) { border: 1px solid var(--ol-stroke1); background: var(--ol-bg1); }
+html body.ol-skin #mainGrid :is(.row-icon, .previewicon) { color: var(--ol-fg2); text-shadow: none; }
+html body.ol-skin #mainGrid :is(.row-icon, .previewicon):hover { color: var(--ol-brand); }
+html body.ol-skin #mainGrid .scroll-view { scrollbar-width: thin; scrollbar-color: var(--ol-stroke1) transparent; }
+
+/* ── The thread: the chat, a card a message, and the reply box ─────────────── */
+html body.ol-skin[data-ol-list] #mainGrid #actualChat {
+    flex-direction: column;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: var(--ol-bg2);
+    border: 0;
+    border-top: 1px solid var(--ol-stroke2);
+    border-radius: 0 0 8px 8px;
+    box-shadow: var(--ol-shadow2);
+    clip-path: inset(0 -4px -4px -4px);
+}
+html body.ol-skin #chatsWrap { flex: 1 1 0; min-height: 0; margin: 0; padding: 8px 16px 4px; background: none; border: 0; border-radius: 0; }
+html body.ol-skin #chats { display: block; padding: 0; }
+html body.ol-skin #chats .newChat {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0 0 6px;
+    padding: 8px 12px;
+    background: var(--ol-bg1);
+    border: 1px solid var(--ol-stroke2);
+    border-radius: 4px;
+    animation: none;
+}
+html body.ol-skin #chats .newChat .ft-avatar { flex: none; align-self: flex-start; width: 32px; height: 32px; margin: 2px 0 0; }
+html body.ol-skin #chats .chatContent { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; }
+html body.ol-skin #chats .chatHead { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 0; border: 0; }
+html body.ol-skin #chats .chatHead::before, html body.ol-skin #chats .chatHead::after { content: none; }
+html body.ol-skin #chats .chatName { flex: 0 1 auto; margin: 0; padding: 0; background: none; color: var(--ol-fg1); font: 600 14px/20px var(--ol-font); }
+html body.ol-skin #chats .chatTime { order: 3; flex: none; margin: 0 0 0 auto; padding: 0; background: none; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); opacity: 1; }
+html body.ol-skin #chats .utitle { color: var(--ol-fg3); font-size: 16px; }
+html body.ol-skin #chats .chatText { margin: 0; padding: 0; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+html body.ol-skin #chats .chatText a { color: var(--ol-brand); mix-blend-mode: normal; }
+html body.ol-skin #chats .newChat.ch-bot { background: none; border-color: transparent; padding: 2px 12px; }
+html body.ol-skin #chats .newChat.ch-bot :is(.chatText, .chatName) { color: var(--ol-fg3); font-size: 12px; line-height: 16px; }
+html body.ol-skin #chats .newChat.ch-bot .ft-avatar { visibility: hidden; height: 0; }
+/* a song starting: a line between the messages, its note where a face would be */
+html body.ol-skin #chats .newChat.nowplayn { align-items: flex-start; padding: 2px 12px; background: none; border-color: transparent; }
+html body.ol-skin #chats .newChat.nowplayn > .material-symbols-outlined { position: static; flex: none; width: 32px; color: var(--ol-fg3); font-size: 16px; line-height: 16px; text-align: center; }
+html body.ol-skin #chats .newChat.nowplayn .npmsg { flex: 1 1 auto; width: auto; min-width: 0; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #chats .newChat.nowplayn .npmsg strong { color: var(--ol-fg2); font-weight: 600; }
+html body.ol-skin #chats .newChat.nowplayn .npmsg-time { order: 0; margin: 0 0 0 auto; }
+html body.ol-skin #typingIndicator { padding: 0 16px; background: none; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #chatbottom { position: relative; margin: 0; padding: 8px 16px 12px; background: var(--ol-bg1); border: 0; border-top: 1px solid var(--ol-stroke2); border-radius: 0 0 8px 8px; }
+html body.ol-skin #newchatForm {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0;
+    padding: 4px 6px;
+    background: var(--ol-bg1);
+    border: 1px solid var(--ol-stroke1);
+    border-bottom-color: var(--ol-fg3);
+    border-radius: 4px;
+    box-shadow: none;
+}
+html body.ol-skin #newchatForm:focus-within { border-bottom: 2px solid var(--ol-brand); padding-bottom: 3px; }
+html body.ol-skin #newchat {
+    flex: 1 1 auto;
+    min-height: 24px;
+    margin: 0;
+    padding: 2px 6px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    color: var(--ol-fg1);
+    font: 400 14px/20px var(--ol-font);
+    outline: 0; /* ui-tells-ok: focus-removed: the reply box around it shows focus (its blue line, the rule above) */
+}
+html body.ol-skin #newchat::placeholder { color: var(--ol-fg3); opacity: 1; }
+html body.ol-skin #newchatForm .butt { width: 28px; height: 28px; padding: 0; color: var(--ol-fg2); }
+html body.ol-skin #newchatForm .butt > i { display: none; }
+html body.ol-skin #newchatForm .butt::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    margin: auto;
+    background: currentColor;
+    -webkit-mask: var(--oi) center / contain no-repeat;
+    mask: var(--oi) center / contain no-repeat;
+}
+html body.ol-skin #pickEmoji { --oi: var(--oi-emoji); }
+html body.ol-skin #chatAdd { --oi: var(--oi-add); }
+html body.ol-skin #newchatForm #chatSend { --oi: var(--oi-send); width: 32px; background: var(--ol-brand-bg); color: #fff; }
+html body.ol-skin #newchatForm #chatSend:hover { background: var(--ol-brand-bg-hover); color: #fff; }
+html body.ol-skin #morechats .butt { background: var(--ol-bg1); border: 1px solid var(--ol-stroke1); box-shadow: var(--ol-shadow2); color: var(--ol-fg1); font: 400 12px/16px var(--ol-font); }
+
+/* ── Inbox: Recent, a play a message from its DJ ───────────────────────────── */
+html body.ol-skin #mainGrid #thehistoryWrap #histFilterBar { display: none; } /* Search, in the blue bar, is its filter */
+html body.ol-skin #thehistory { flex: 1 1 0; min-height: 0; margin: 0; padding: 0; background: none; }
+html body.ol-skin #thehistory .hist-day-group { margin: 0; padding: 0; border: 0; }
+html body.ol-skin #thehistory .hist-day-header {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    margin: 0;
+    padding: 0 16px;
+    background: var(--ol-bg1);
+    border: 0;
+    color: var(--ol-fg2);
+    font: 600 12px/16px var(--ol-font);
+    letter-spacing: 0;
+    text-transform: none;
+}
+html body.ol-skin #thehistory .hist-day-items { margin: 0; padding: 0; border: 0; }
+html body.ol-skin #thehistory .hist-day-items::before { content: none; }
+html body.ol-skin #thehistory .hist-hour-marker { display: none; }
+html body.ol-skin #thehistory .hist-entry {
+    position: relative;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-areas: "face from when" "face play play";
+    gap: 0 12px;
+    align-items: start;
+    margin: 0;
+    padding: 8px 12px 9px 16px;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--ol-bg4);
+}
+html body.ol-skin #thehistory .hist-entry::before, html body.ol-skin #thehistory .hist-entry::after { content: none; }
+html body.ol-skin #thehistory .hist-entry:hover { background: var(--ol-bg3); }
+html body.ol-skin #thehistory .hist-entry .hist-timestamp { grid-area: when; position: static; width: auto; margin: 0; padding: 0; color: var(--ol-fg3); font: 400 12px/20px var(--ol-font); text-align: right; opacity: 1; }
+html body.ol-skin #thehistory .hist-entry .pv-dj-avatar { grid-area: face; position: relative; left: auto; width: 32px; height: 32px; margin: 2px 0 0; overflow: visible; }
+/* who it's from: the DJ's name, from their face's own label */
+html body.ol-skin #thehistory .hist-entry .pv-dj-avatar::after {
+    content: attr(aria-label);
+    position: absolute;
+    left: 44px;
+    top: -2px;
+    max-width: 200px;
+    overflow: hidden;
+    color: var(--ol-fg1);
+    font: 400 14px/20px var(--ol-font);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html body.ol-skin #thehistory .hist-entry .pvbar {
+    grid-area: play;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+html body.ol-skin #thehistory .hist-entry .pv-art { order: 2; flex: none; width: 24px; height: 24px; margin: 0; background-size: 0 0; background-color: transparent; border-radius: 4px; box-shadow: none; }
+html body.ol-skin #thehistory .hist-entry .pv-art .previewicon { position: static; display: grid; place-items: center; width: 24px; height: 24px; background: none; font-size: 18px; opacity: 0; }
+html body.ol-skin #thehistory .hist-entry .listwords { order: 1; flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; }
+html body.ol-skin #thehistory .hist-entry .histlink { display: block; }
+html body.ol-skin #thehistory .hist-entry .hist-track-title { display: block; overflow: hidden; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); text-overflow: ellipsis; white-space: nowrap; }
+html body.ol-skin #thehistory .hist-entry .hist-track-artist { display: block; overflow: hidden; color: var(--ol-fg3); font: 400 14px/20px var(--ol-font); text-overflow: ellipsis; white-space: nowrap; }
+html body.ol-skin #thehistory .hist-entry .hist-track-artist a { color: inherit; }
+html body.ol-skin #thehistory .hist-entry .row-icon { order: 3; flex: none; width: 24px; height: 24px; font-size: 18px; opacity: 0; }
+html body.ol-skin #thehistory .hist-entry:is(:hover, :focus-within) :is(.row-icon, .previewicon),
+html body.ol-skin #thehistory .hist-entry .row-icon.is-saved { opacity: 1; }
+@media (hover: none) { html body.ol-skin #thehistory .hist-entry :is(.row-icon, .previewicon) { opacity: 1; } }
+
+/* ── Drafts: your playlists, a song a draft ────────────────────────────────── */
+html body.ol-skin #queuebox .queuetop { flex: none; margin: 0; padding: 0 12px 8px; background: none; border: 0; border-bottom: 1px solid var(--ol-bg4); box-shadow: none; }
+html body.ol-skin #queueControls { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; background: none; border: 0; }
+html body.ol-skin #listpickerWrap { display: flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+html body.ol-skin #listpicker { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+html body.ol-skin #qControlButtons { display: flex; gap: 0; flex: none; }
+html body.ol-skin #queuebox .iconbutt { width: 28px; height: 28px; padding: 0; }
+html body.ol-skin #queuebox .cr-djtag { height: 24px; padding: 0 8px; background: var(--ol-brand-tint); border: 0; border-radius: 4px; color: var(--ol-brand); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #queuebox .cr-djtag i { display: none; }
+html body.ol-skin #queuebox .cr-djtag { flex: none; white-space: nowrap; }
+html body.ol-skin #queuebox .cr-djtag span { display: inline; position: static; width: auto; height: auto; clip: auto; clip-path: none; }
+html body.ol-skin #filterMachine { margin: 6px 0 0; padding: 0; background: none; border: 0; }
+html body.ol-skin #queueFilterForm { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; }
+html body.ol-skin #queueFilterForm #queueFilter { flex: 1 1 auto; min-width: 0; }
+html body.ol-skin #queueFilterForm .butt { width: auto; height: 28px; padding: 0 6px; gap: 4px; font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #searchMachine { margin: 6px 0 0; padding: 0; background: none; }
+html body.ol-skin #qsearch { width: 100%; }
+html body.ol-skin #queuelist { flex: 1 1 0; min-height: 0; margin: 0; padding: 0; background: none; }
+html body.ol-skin #mainqueue { margin: 0; padding: 0; }
+html body.ol-skin :is(#mainqueue, #searchResults) .pvbar { margin: 0; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--ol-bg4); border-radius: 0; box-shadow: none; }
+html body.ol-skin :is(#mainqueue, #searchResults) .pvbar:hover { background: var(--ol-bg3); }
+html body.ol-skin :is(#mainqueue, #searchResults) .pvbarWrap { display: flex; align-items: center; gap: 4px; min-height: 0; margin: 0; padding: 6px 8px 7px 16px; background: none; border: 0; }
+html body.ol-skin :is(#mainqueue, #searchResults) .q-art { display: none; }
+html body.ol-skin :is(#mainqueue, #searchResults) .previewicon { position: static; order: 2; display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin: 0; background: none; font-size: 18px; opacity: 0; }
+html body.ol-skin :is(#mainqueue, #searchResults) .pvbar:is(:hover, :focus-within) .previewicon { opacity: 1; }
+html body.ol-skin #mainqueue .q-num { flex: none; width: 22px; margin: 0; color: var(--ol-fg3); font: 400 12px/20px var(--ol-font); text-align: left; }
+html body.ol-skin :is(#mainqueue, #searchResults) .listwords { order: 1; flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+html body.ol-skin #mainqueue .q-name { display: block; min-width: 0; }
+html body.ol-skin #mainqueue .q-title { display: block; overflow: hidden; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); text-overflow: ellipsis; white-space: nowrap; }
+html body.ol-skin #mainqueue .q-artist { display: block; overflow: hidden; color: var(--ol-fg3); font: 400 14px/20px var(--ol-font); text-overflow: ellipsis; white-space: nowrap; }
+html body.ol-skin #mainqueue .q-artist::before { content: "[Draft] "; color: var(--ol-red); }
+html body.ol-skin #mainqueue .q-next { background: var(--ol-brand-tint); color: var(--ol-brand-press); }
+html body.ol-skin #mainqueue .q-tag { margin: 2px 0 0; padding: 0 6px; border-radius: 4px; font: 400 11px/16px var(--ol-font); letter-spacing: 0; text-transform: none; }
+html body.ol-skin #mainqueue .track-warning { order: 2; position: static; flex: none; margin: 0; }
+html body.ol-skin :is(#mainqueue, #searchResults) .row-icon { order: 3; }
+html body.ol-skin #mainqueue .row-icon { flex: none; width: 24px; height: 24px; font-size: 18px; }
+html body.ol-skin .swapBar { margin: 0; padding: 6px 16px; background: var(--ol-info); border: 0; border-radius: 0; color: var(--ol-fg1); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #cr-bulk { background: var(--ol-inv); color: #fff; border-radius: 4px; }
+html body.ol-skin #mainGrid #cr-bulk .cr-bulkBtn { color: #fff; }
+
+/* ── People: who's here, the decks and the waitlist ────────────────────────── */
+html body.ol-skin #usersbox { padding: 0; }
+html body.ol-skin #usersbox > #ondeck { display: none; } /* a phone's seats: the list under them has the decks, the line and Hop on */
+html body.ol-skin #usersStats { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0 16px 8px; background: none; border: 0; border-bottom: 1px solid var(--ol-bg4); color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #usersStats h2 { margin: 0; color: var(--ol-fg1); font: 600 12px/16px var(--ol-font); }
+html body.ol-skin #usersStats i { font-size: 16px; }
+html body.ol-skin #usersStats .listenerType:has(span:empty) { display: none; }
+html body.ol-skin #mainGrid #allUsersWrap { flex: 1 1 0; min-height: 0; margin: 0; padding: 0 8px 8px; background: none; }
+html body.ol-skin #mainGrid :is(#usersWaitlist, #allUsers) { margin: 0; padding: 0; }
+/* One type for the whole list, the program's: a group's name is 12px semibold, a person or a place 14px,
+   and everything said about them 12px grey. No capitals, italics or letter-spacing (the room's own labels have all three). */
+html body.ol-skin #usersbox :is(.waitlist-label, .pe-groupHead, .pe-audHead) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    margin: 4px 0 0;
+    padding: 0 8px;
+    background: none;
+    border: 0;
+    color: var(--ol-fg2);
+    font: 600 12px/16px var(--ol-font);
+    letter-spacing: 0;
+    text-transform: none;
+}
+html body.ol-skin #usersbox :is(.waitlist-label, .pe-groupHead, .pe-audHead) > span:first-child { display: none; }
+html body.ol-skin #usersbox :is(.pe-count, .pe-audHead > span:last-child) { color: var(--ol-fg3); font-weight: 400; letter-spacing: 0; }
+html body.ol-skin #usersbox .pe-groupHead[hidden] { display: none; }
+html body.ol-skin #usersbox .waitlist-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #usersbox .wlAddMeBtn span { display: none; }
+html body.ol-skin #usersbox :is(.prson, .waitlist-item) { min-height: 44px; margin: 0; padding: 4px 8px; background: none; border: 0; border-radius: 4px; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+html body.ol-skin #usersbox :is(.prson, .waitlist-item):hover { background: var(--ol-bg3); }
+html body.ol-skin #usersbox .prson .ft-avatar { width: 32px; height: 32px; }
+html body.ol-skin #usersbox :is(.prsnName, .waitlist-name) { color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+html body.ol-skin #usersbox .pe-meta { gap: 8px; color: var(--ol-fg3); font: 400 12px/16px var(--ol-font); }
+html body.ol-skin #usersbox :is(.pe-you, .pe-next, .pe-gone, .pe-plays, .pe-away, .pe-audN, .waitlist-pos, .waitlist-empty-msg, .wl-lockNote) {
+    color: var(--ol-fg3);
+    font: 400 12px/16px var(--ol-font);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    text-transform: none;
+}
+html body.ol-skin #usersbox :is(.pe-you, .pe-next, .pe-gone) { text-transform: capitalize; }
+html body.ol-skin #usersbox :is(.prsnRole, .pe-meta [class*="material-symbols-"], .deckDepartureBtn i, .wl-pos-icon) { font-size: 16px; line-height: 1; }
+/* someone in line is a row like anyone else: the face first, their place at the end */
+html body.ol-skin #usersbox .waitlist-item { gap: 8px; }
+html body.ol-skin #usersbox .waitlist-item .ft-avatar { order: 0; width: 32px; height: 32px; }
+html body.ol-skin #usersbox .waitlist-item .waitlist-name { order: 1; }
+html body.ol-skin #usersbox .waitlist-item .prsnRole { order: 2; }
+html body.ol-skin #usersbox .waitlist-item .deckDepartureBtn { order: 3; }
+html body.ol-skin #usersbox .waitlist-item .waitlist-pos { order: 4; width: auto; min-width: 16px; }
+html body.ol-skin #usersbox .waitlist-item :is(span.waitlist-pos, .wl-pos-num)::before { content: "#"; }
+/* listening elsewhere (the radio, guests): the same headings, and rows with the flag under the faces */
+html body.ol-skin #usersbox #pe-audience { margin: 0; padding: 0; }
+html body.ol-skin #usersbox .pe-audRow { gap: 8px; min-height: 32px; margin: 0; padding: 0 8px; border: 0; border-radius: 4px; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+html body.ol-skin #usersbox .pe-audRow:hover { background: var(--ol-bg3); }
+html body.ol-skin #usersbox .pe-flag { width: 32px; font-size: 16px; }
+html body.ol-skin #usersbox .pe-audName { color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); }
+html body.ol-skin #usersbox .pe-audRow.is-unplaced .pe-audName { color: var(--ol-fg3); }
+html body.ol-skin #usersbox .pe-audRow.is-live .pe-flag { color: var(--ol-brand); }
+html body.ol-skin #usersbox .pe-now { color: var(--ol-brand); animation: none; }
+/* presence, as the program draws it: a badge on the face's lower right, a green tick here, a yellow clock away.
+   (The room's own dot sits under the face's edge at this size.) */
+html body.ol-skin #usersbox .pe-dot {
+    left: 30px;
+    top: calc(50% + 6px);
+    bottom: auto;
+    z-index: 3;
+    width: 10px;
+    height: 10px;
+    background: var(--ol-bg1);
+    box-shadow: 0 0 0 2px var(--ol-bg1);
+}
+html body.ol-skin #usersbox .pe-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-online);
+    -webkit-mask: var(--oi-here) center / 10px 10px no-repeat;
+    mask: var(--oi-here) center / 10px 10px no-repeat;
+}
+html body.ol-skin #usersbox .prson.idle .pe-dot::after { background: var(--color-away); -webkit-mask-image: var(--oi-away); mask-image: var(--oi-away); }
+html body.ol-skin #usersbox .prson:hover .pe-dot { background: var(--ol-bg3); box-shadow: 0 0 0 2px var(--ol-bg3); }
+html body.ol-skin #usersbox #themeSlot { display: none; }
+
+/* ── Notes: your cards (they're pictures; they keep their own look) ────────── */
+html body.ol-skin #cardsWrap { padding: 8px 12px; overflow: hidden auto; }
+
+/* ── Menus, dialogs and tips: the room's own, in the program's type ────────── */
+body.ol-skin :is(.ft-popover, dialog, #ft-toast, #ft-tooltip, #ft-user-tip, .ft-tip, #stealContain) { font-family: var(--ol-font); }
+body.ol-skin .ft-popover-box { border: 1px solid var(--ol-stroke2); box-shadow: var(--ol-shadow16); }
+body.ol-skin .ft-arrow { display: none; }
+/* the account menu's Email view, on (Live's own stylesheet draws it off) */
+#nav-emailView[aria-checked="true"] .nav-lookSwitch { background: var(--color-accent); }
+#nav-emailView[aria-checked="true"] .nav-lookSwitch::after { transform: translateX(0.75rem); background: var(--color-on-accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .ol-btn, .ol-tab, .ol-folder, .ol-app, .ol-top { transition: background-color 100ms ease; }
+}
+
+/* ── Narrower windows ──────────────────────────────────────────────────────── */
+/* the ribbon gives up its words before its buttons: the lesser ones first */
+html body.ol-skin #dMini { overflow: auto hidden; scrollbar-width: none; }
+@media (max-width: 1239px) {
+    html body.ol-skin #dMini :is(#st-grabPick, #npModBtn, #songlink, #st-cast, #reloadtrack, #pv-transport .butt)[data-ol-as]::after { content: none; }
+}
+
+/* half a screen, or a tablet: the folders are a drawer over the list (the menu button opens it) */
+@media (max-width: 1023px) {
+    html body.ol-skin #mainGrid,
+    html body.ol-skin[data-ol-nav="shut"] #mainGrid { grid-template-columns: 0 minmax(260px, 38%) minmax(0, 1fr); }
+    html body.ol-skin #mainGrid > #ol-folders { display: none; }
+    html body.ol-skin.ol-drawer #mainGrid > #ol-folders {
+        position: fixed;
+        inset: calc(var(--ol-top) - 4px) auto 0 var(--ol-left);
+        z-index: 35;
+        display: flex;
+        width: min(280px, 86vw);
+        padding: 12px 8px;
+        background: var(--ol-bg3);
+        box-shadow: var(--ol-shadow16);
+    }
+    html body.ol-skin #dMini [data-ol-as]::after,
+    html body.ol-skin #dMini .ol-btn:not(.ol-primary) .ol-lbl { content: none; display: none; }
+    html body.ol-skin #dMini .pb-vol::after { content: none; }
+    html body.ol-skin #roomlogo { min-width: 0; padding-right: 16px; }
+    html body.ol-skin #queueControls { flex-wrap: wrap; }
+}
+
+/* a phone: the list or the message, one at a time */
+@media (max-width: 639px) {
+    body.ol-skin, html body.ol-skin #stage { --ol-left: 0px; }
+    #ol-rail { display: none; }
+    #ol-tabs { left: 0; }
+    html body.ol-skin #dMini { inset: 88px 4px auto 4px; }
+    html body.ol-skin #mainGrid,
+    html body.ol-skin[data-ol-nav="shut"] #mainGrid { padding: var(--ol-top) 0 0; grid-template-columns: minmax(0, 1fr); gap: 0; }
+    html body.ol-skin #mainGrid > :is(#ol-listhead, #stage),
+    html body.ol-skin[data-ol-list] #mainGrid :is(#queuebox, #thehistoryWrap, #cardsWrap, #usersbox, #actualChat) { grid-column: 1; border-radius: 0; }
+    html body.ol-skin[data-ol-pane="list"] #mainGrid :is(#stage, #actualChat),
+    html body.ol-skin[data-ol-pane="read"] #mainGrid :is(#ol-listhead, #queuebox, #thehistoryWrap, #cardsWrap, #usersbox) { display: none; }
+    /* the song is every folder's first message here: it's the way to the message and the chat */
+    body.ol-skin #ol-now, body.ol-skin[data-ol-list="inbox"] #ol-now.ol-idle { display: grid; }
+    #ol-back { display: inline-flex; }
+    /* (a phone's stage is given its size from outside, and holds nothing up: here it's as tall as what it says,
+       or its yellow bar lies over the attachment above it) */
+    html body.ol-skin #mainGrid #stage #djStage { min-height: 0; contain: none; }
+    /* Conversation History: the message is its heading, and the chat has the rest of the screen */
+    html body.ol-skin.ol-convo #mainGrid #stage > :is(#nowplaying, #themebox) { display: none; }
+    /* the blue bar: the launcher, Search, the way out, the bell and you */
+    html body.ol-skin #roomlogo, #ol-exit .ol-lbl,
+    html body.ol-skin #topbarUtils :is(#socialTrigger, #roomInfo) { display: none; }
+    #ol-search { flex: 1 1 0; min-width: 0; }
+    #ol-exit { padding: 0 8px; }
+    html body.ol-skin #topbarUtils :is(#inboxTrigger, #loggedInUser) { width: 44px; }
+}

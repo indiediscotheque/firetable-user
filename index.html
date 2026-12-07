@@ -60,6 +60,14 @@
 	<meta name="tt-css" content="css/ttskin.css?v=01.12.08" />
 	<!-- and its script, the same way (js/lazy.js loads it; until then firetable.tt is a stand-in there) -->
 	<meta name="tt-js" content="js/ttskin.js?v=01.12.08" />
+	<!-- The email theme (js/olskin.js: /email in chat draws Live as a mail program): its stylesheets, scripts and tab icon wait here
+	     the same way, so nobody downloads them until they go in -->
+	<meta name="ol-css" content="css/olskin.css?v=01.12.08" />
+	<meta name="ol-icons-css" content="css/olskin-icons.css?v=01.12.08" />
+	<meta name="ol-chrome-js" content="js/ol-chrome.js?v=01.12.08" />
+	<meta name="ol-mail-js" content="js/ol-mail.js?v=01.12.08" />
+	<meta name="ol-js" content="js/olskin.js?v=01.12.08" />
+	<meta name="ol-icon" content="img/ol/mail.svg?v=01.12.08" />
 	<!-- and the laptops' format it needs, loaded just before it -->
 	<meta name="tt-laptop-js" content="js/ttlaptop.js?v=01.12.08" />
 	<!-- and who may wear which avatar, and when (seasonal, supermods'), also just before it -->
@@ -87,6 +95,10 @@
 	<meta name="account-js" content="js/account.js?v=01.12.08" />
 	<!-- the mods' tools (the stage's mod menu, flagging), once you're a mod (js/lazy.js) -->
 	<meta name="modtools-js" content="js/mod-tools.js?v=01.12.08" />
+	<!-- with them: the mods' actions with the mod log, their chat commands and card menu, the Mod tab's Room safety -->
+	<meta name="modactions-js" content="js/mod-actions.js?v=01.12.08" />
+	<meta name="modkit-js" content="js/mod-kit.js?v=01.12.08" />
+	<meta name="modsafety-js" content="js/mod-safety.js?v=01.12.08" />
 	<!-- songs the room played lately, marked in your playlist: once you're signed in -->
 	<meta name="recent-js" content="js/recent-plays.js?v=01.12.08" />
 	<!-- and the folded column's script, the same way (js/lazy.js; until then firetable.rail is a stand-in there) -->
@@ -97,6 +109,8 @@
 	<meta name="tt-stickers" content="img/tt/stickers.webp?v=01.12.08" />
 	<!-- Search's songs: the whole library, your playlists and YouTube (js/lazy.js loads it on the first search) -->
 	<meta name="find-js" content="js/discover-find.js?v=01.12.08" />
+	<!-- The library's pages from the web host instead of the database (js/discover.js and js/ttcat.js load it on first use) -->
+	<meta name="lib-js" content="js/discover-lib.js?v=01.12.08" />
 	<!-- Genres' sound map (js/lazy.js loads it the first time Map is pressed: Genres opens on its grid) -->
 	<meta name="map-js" content="js/discover-map.js?v=01.12.08" />
 	<!-- Fresh, Discover's page of first plays here (js/discover.js loads it the first time Home or Fresh is drawn) -->
@@ -110,6 +124,25 @@
 	<!-- The song's own picture on the stage's screen between songs: js/player.js loads it the first time a song changes with the screen down -->
 	<meta name="poster-js" content="js/screen-poster.js?v=01.12.08" />
 	<meta name="poster-css" content="css/screen-poster.css?v=01.12.08" />
+	<!-- The room's song playing on when it pauses by itself: js/player.js loads it the first time that happens -->
+	<meta name="resume-js" content="js/yt-resume.js?v=01.12.08" />
+	<!-- The chat's GIF picker: js/chat-add.js loads it the first time GIF is chosen in the chat's "+" (only with config.js klipyKey) -->
+	<meta name="gif-js" content="js/gif-picker.js?v=01.12.08" />
+	<meta name="gif-css" content="css/gif-picker.css?v=01.12.08" />
+	<!-- Pictures in chat, hosted on ImgBB through api/imgbb.php: js/chat-add.js loads these the first time one is pasted, dropped or picked (only with config.js imageUploads) -->
+	<meta name="upload-js" content="js/chat-upload.js?v=01.12.08" />
+	<meta name="upload-css" content="css/chat-upload.css?v=01.12.08" />
+	<!-- The chat in its own window (?popout=chat): js/head.js adds the stylesheet there before the first paint; js/lazy.js loads the script -->
+	<meta name="popout-js" content="js/popout.js?v=01.12.08" />
+	<meta name="popout-css" content="css/popout.css?v=01.12.08" />
+	<!-- loaded on first use (js/lazy.js, js/discover.js): Snooze, Share a playlist, a shared playlist's page, a chart's embed code -->
+	<meta name="snooze-js" content="js/snooze.js?v=01.12.08" />
+	<meta name="snooze-css" content="css/snooze.css?v=01.12.08" />
+	<meta name="share-js" content="js/playlist-share.js?v=01.12.08" />
+	<meta name="share-css" content="css/share.css?v=01.12.08" />
+	<meta name="share-link-js" content="js/share-link.js?v=01.12.08" />
+	<meta name="list-page-js" content="js/discover-list.js?v=01.12.08" />
+	<meta name="chart-embed-js" content="js/chart-embed.js?v=01.12.08" />
 </head>
 
 <body>
@@ -244,6 +277,10 @@
 					<i class="material-symbols-outlined" aria-hidden="true">cast</i>
 				</button>
 				<span id="tip-st-cast" role="tooltip" class="ft-tip" style="position-anchor: --tip-st-cast">Play on a speaker or TV</span>
+				<button type="button" class="butt graybutt iconbutt" id="snoozeBtn" aria-label="Snooze this song" aria-pressed="false" style="anchor-name: --tip-snoozeBtn" aria-describedby="tip-snoozeBtn">
+					<i class="material-symbols-outlined" aria-hidden="true">music_off</i>
+				</button>
+				<span id="tip-snoozeBtn" role="tooltip" class="ft-tip" style="position-anchor: --tip-snoozeBtn">Snooze this song</span>
 				<button class="butt graybutt iconbutt" id="fullscreenBtn" aria-label="Full screen" tabindex="0" hidden style="anchor-name: --tip-fullscreenBtn" aria-describedby="tip-fullscreenBtn">
 					<i class="material-symbols-outlined" aria-hidden="true">fullscreen</i>
 				</button>
@@ -338,6 +375,15 @@
 		</div>
 
 		<div id="actualChat" role="region" aria-label="Chat">
+			<!-- The chat column's head, on a computer's screen: the chat in a window of its own (js/popout.js).
+			     js/lazy.js shows it; pip (a window in a window), not open_in_new, which opens the song -->
+			<div id="ch-head" hidden>
+				<span class="ch-headTitle" aria-hidden="true"><i class="material-symbols-outlined">forum</i>Chat</span>
+				<button id="popoutChat" type="button" class="butt iconbutt" aria-label="Pop out chat" style="anchor-name: --tip-popoutChat" aria-describedby="tip-popoutChat">
+					<i class="material-symbols-outlined" aria-hidden="true">pip</i>
+				</button>
+				<span id="tip-popoutChat" role="tooltip" class="ft-tip" data-placement="left" style="position-anchor: --tip-popoutChat">Pop out chat</span>
+			</div>
 			<div id="chatsWrap" class="scroll-view">
 				<div id="chats" role="log" aria-label="Chat messages">
 					<div id="chatKEY" class="newChat">
@@ -399,6 +445,12 @@
 						<i class="material-symbols-outlined" aria-hidden="true"> insert_emoticon </i>
 					</button>
 					<span id="tip-pickEmoji" role="tooltip" class="ft-tip" style="position-anchor: --tip-pickEmoji">Emoji</span>
+					<!-- "+": a picture or a GIF, with its menu after the form (js/chat-add.js) -->
+					<button type="button" class="butt iconbutt" id="chatAdd" aria-label="Add a picture or GIF" aria-haspopup="menu" aria-expanded="false" popovertarget="chatAddMenu" hidden style="anchor-name: --tip-chatAdd" aria-describedby="tip-chatAdd">
+						<i class="material-symbols-outlined" aria-hidden="true"> add </i>
+					</button>
+					<span id="tip-chatAdd" role="tooltip" class="ft-tip" style="position-anchor: --tip-chatAdd">Picture or GIF</span>
+					<input type="file" id="pickImageFile" accept="image/png,image/jpeg,image/gif,image/webp,image/heic,image/heif,image/avif" aria-label="Choose a picture to send" tabindex="-1" hidden>
 					<textarea maxlength="240" autocomplete="off" name="newchat" placeholder="Chat a thing"
 						id="newchat" tabindex="0" rows="1" enterkeyhint="send" aria-label="Chat message" aria-autocomplete="list" aria-controls="ch-emojiSuggestList"></textarea>
 					<button type="submit" class="butt iconbutt" id="chatSend" aria-label="Send" style="anchor-name: --tip-chatSend" aria-describedby="tip-chatSend">
@@ -406,6 +458,13 @@
 					</button>
 					<span id="tip-chatSend" role="tooltip" class="ft-tip" style="position-anchor: --tip-chatSend">Send</span>
 				</form>
+				<div id="chatAddMenu" popover="auto" class="ft-popover">
+					<div id="chatAddArrow" class="ft-arrow"></div>
+					<div class="ft-popover-box ft-menu" role="menu" aria-label="Add to the chat">
+						<button type="button" role="menuitem" class="butt graybutt" id="pickImage" hidden><i class="material-symbols-outlined" aria-hidden="true">add_photo_alternate</i>Picture</button>
+						<button type="button" role="menuitem" class="butt graybutt" id="pickGif" aria-haspopup="dialog" hidden><i class="material-symbols-outlined" aria-hidden="true">gif</i>GIF</button>
+					</div>
+				</div>
 				<div id="emojiPicker">
 					<div id="pickerNav"></div>
 					<input type="text" placeholder="Filter emoji…" id="pickerSearch" tabindex="-1" aria-label="Filter emoji" />
@@ -924,6 +983,7 @@
 			<button type="button" role="menuitem" class="butt graybutt" data-act="merge"><i class="material-symbols-outlined" aria-hidden="true">merge_type</i> Merge playlists…</button>
 			<button type="button" role="menuitem" class="butt graybutt" data-act="check"><i class="material-symbols-outlined" aria-hidden="true">troubleshoot</i> Check for broken tracks</button>
 			<button type="button" role="menuitem" class="butt graybutt" data-act="export"><i class="material-symbols-outlined" aria-hidden="true">file_download</i> Export as a list of songs</button>
+			<button type="button" role="menuitem" class="butt graybutt" data-act="share"><i class="material-symbols-outlined" aria-hidden="true">share</i> Share…</button>
 			<hr class="ft-menu-sep" />
 			<button type="button" role="menuitem" class="butt graybutt ft-menu-danger" data-act="delete"><i class="material-symbols-outlined" aria-hidden="true">delete</i> Delete this playlist…</button>
 		</div>
@@ -971,6 +1031,7 @@
 		<div class="ft-popover-box ft-menu" role="menu" aria-label="Playlist options">
 			<button type="button" role="menuitem" class="butt graybutt" data-act="rename"><i class="material-symbols-outlined" aria-hidden="true">edit</i> Rename</button>
 			<button type="button" role="menuitem" class="butt graybutt" data-act="check"><i class="material-symbols-outlined" aria-hidden="true">troubleshoot</i> Check for broken tracks</button>
+			<button type="button" role="menuitem" class="butt graybutt" data-act="share"><i class="material-symbols-outlined" aria-hidden="true">share</i> Share…</button>
 			<button type="button" role="menuitem" class="butt graybutt ft-menu-danger" data-act="delete"><i class="material-symbols-outlined" aria-hidden="true">delete</i> Delete…</button>
 		</div>
 	</div>
@@ -1211,6 +1272,11 @@
 						</div>
 						<p class="settingHint">Image links, and Imgur and Giphy links, show as pictures.</p>
 						<div class="settingline">
+							<input type="checkbox" id="showGifsToggle" name="showGifsToggle" checked>
+							<label for="showGifsToggle">Show GIFs in chat</label>
+						</div>
+						<p class="settingHint">GIFs sent with the chat's GIF button, even with images off.</p>
+						<div class="settingline">
 							<input type="checkbox" id="showAvatarsToggle" name="showAvatarsToggle">
 							<label for="showAvatarsToggle">Show user avatars in chat</label>
 						</div>
@@ -1304,6 +1370,7 @@
 			<button type="button" role="menuitem" class="butt graybutt nav-acctItem" data-acct="account-tab"><i class="material-symbols-outlined" aria-hidden="true">manage_accounts</i>Account and sign-in</button>
 			<button type="button" role="menuitem" class="butt graybutt nav-acctItem" data-acct="settings-tab"><i class="material-symbols-outlined" aria-hidden="true">settings</i>Settings</button>
 			<button type="button" role="menuitemcheckbox" aria-checked="false" class="butt graybutt nav-acctItem" id="nav-acctLook"><i class="material-symbols-outlined" aria-hidden="true">light_mode</i>Light mode<span class="nav-lookSwitch" aria-hidden="true"></span></button>
+			<button type="button" role="menuitemcheckbox" aria-checked="false" class="butt graybutt nav-acctItem" id="nav-emailView"><i class="material-symbols-outlined" aria-hidden="true">mail</i>Email view<span class="nav-lookSwitch" aria-hidden="true"></span></button>
 			<button type="button" role="menuitem" class="butt graybutt nav-acctItem" data-acct="mod-tab" id="nav-acctMod" hidden><i class="material-symbols-outlined" aria-hidden="true">shield</i>Mod tools</button>
 			<!-- only in the Turntable theme (js/ttskin.js) -->
 			<button type="button" role="menuitem" class="butt graybutt nav-acctItem" id="nav-ttAvatar" hidden><i class="material-symbols-outlined" aria-hidden="true">face</i>Turntable avatar</button>
@@ -1330,6 +1397,7 @@
 					<dt><kbd>H</kbd></dt><dd>Fire the song playing ("h0t tracks")</dd>
 					<dt><kbd>G</kbd></dt><dd>Grab it to the playlist you grabbed to last</dd>
 					<dt><kbd>M</kbd></dt><dd>Mute or unmute</dd>
+					<dt><kbd>Z</kbd></dt><dd>Snooze the room's song (quiet for you until the next one), or unsnooze it</dd>
 					<dt><kbd>F</kbd></dt><dd>The full-screen player; <kbd>V</kbd> there turns the video on or off</dd>
 					<dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
 					<dt><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd>The previous or next song in Discover</dd>
@@ -1348,6 +1416,7 @@
 					<dt><code>/block name</code>, <code>/unblock name</code></dt><dd>Stop or start seeing someone's chat</dd>
 					<dt><code>/shrug</code>, <code>/tableflip</code>, <code>/unflip</code>, <code>/storm</code></dt><dd>Say it with feeling</dd>
 					<dt><code>/light</code>, <code>/dark</code>, <code>/auto</code></dt><dd>Light mode, the dark site, or whichever this device is set to (only you see it)</dd>
+					<dt><code>/email</code>, <code>/outlook</code></dt><dd>The email view, for listening at work: the room drawn as a mail program, with nothing left out (again, or its switch at the top right, to leave). It's in your account menu too</dd>
 					<dt><code>:co</code></dt><dd>Type a colon and two letters for matching emoji: <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>Tab</kbd> or <kbd>Enter</kbd> put it in, <kbd>Esc</kbd> closes</dd>
 				</dl>
 				<h3>The bot</h3>
@@ -1366,6 +1435,11 @@
 				<div class="helpMods">
 					<h3>Mods</h3>
 					<dl class="helpKeys">
+						<dt><code>/mute name 1h</code>, <code>/unmute name</code></dt><dd>No chat or reactions for a while (<code>5m</code>, <code>15m</code> unless said, <code>1h</code>, <code>1d</code>); they can still DJ</dd>
+						<dt><code>/slow 30</code>, <code>/slow off</code></dt><dd>Slow mode: one message every so many seconds (not for mods)</dd>
+						<dt><code>/lock</code>, <code>/unlock</code></dt><dd>Lock the decks: only mods and Resident DJs hop on</dd>
+						<dt><code>/move name 2</code>, <code>/maxlength 10</code></dt><dd>Put someone at a place in the waitlist (1 is next); the longest track, in minutes, or <code>off</code></dd>
+						<dt>Mod tools, <em>Room safety</em></dt><dd>The new-account wait, links from mods only, the word filter, who's muted and the mod log</dd>
 						<dt><code>!remove name</code></dt><dd>Take someone off the decks or the line</dd>
 						<dt><code>!removeafter 3 name</code>, <code>!leavein 30 name</code>, <code>!stay name</code></dt><dd>Put someone of lower rank on the bus, or take them off it</dd>
 						<dt><code>!fixtags artist - title</code></dt><dd>Fix the playing song's tags</dd>
@@ -1458,6 +1532,9 @@
 			</a>
 			<a title="Last.fm" target="_blank" class="header_icon sociallogo lastfm">
 				<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M10.584 17.209l-.88-2.392s-1.43 1.595-3.573 1.595c-1.897 0-3.244-1.65-3.244-4.289 0-3.381 1.704-4.591 3.382-4.591 2.419 0 3.188 1.567 3.849 3.574l.88 2.75c.879 2.667 2.528 4.811 7.284 4.811 3.409 0 5.719-1.044 5.719-3.793 0-2.227-1.265-3.381-3.629-3.932l-1.76-.385c-1.209-.275-1.566-.77-1.566-1.594 0-.935.742-1.485 1.952-1.485 1.319 0 2.034.495 2.144 1.677l2.749-.33c-.22-2.474-1.924-3.491-4.729-3.491-2.474 0-4.893.935-4.893 3.931 0 1.87.907 3.052 3.188 3.602l1.869.439c1.402.33 1.869.907 1.869 1.705 0 1.017-.989 1.43-2.858 1.43-2.776 0-3.932-1.457-4.591-3.464l-.907-2.749c-1.155-3.574-2.997-4.894-6.653-4.894-4.041-.001-6.186 2.556-6.186 6.899 0 4.179 2.145 6.433 5.993 6.433 3.107.001 4.591-1.457 4.591-1.457z"/></svg>
+			</a>
+			<a title="Patreon" target="_blank" class="header_icon sociallogo patreon">
+				<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.231 1.093 7.391 1.046 11.54c-.039 3.411.302 12.396 5.369 12.46 3.765.047 4.326-4.804 6.068-7.141 1.24-1.662 2.836-2.132 4.801-2.618 3.376-.836 5.678-3.501 5.673-7.031Z"/></svg>
 			</a>
 		</div>
 	</div>
@@ -1649,6 +1726,7 @@
 			<button class="utt-icon-btn utt-bus-btn" data-action="toggle-bus" aria-haspopup="menu" title="Catch the bus"><i class="material-symbols-outlined" aria-hidden="true">departure_board</i></button>
 			<button class="utt-icon-btn utt-stepdown-btn" data-action="step-down" title="Step down from deck"><i class="material-symbols-outlined" aria-hidden="true">logout</i></button>
 			<button class="utt-icon-btn utt-block-btn" data-action="toggle-block" title="Block"><i class="material-symbols-outlined" aria-hidden="true">block</i></button>
+			<button class="utt-icon-btn utt-mod-btn" data-action="mod-menu" aria-haspopup="menu" title="Mod actions: mute, Resident DJ, waitlist place"><i class="material-symbols-outlined" aria-hidden="true">shield</i></button>
 		</div>
 	</div>
 
@@ -1701,7 +1779,9 @@
 	<script type="text/javascript" src="js/mentions-inbox.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/emoji-suggest.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/chat-commands.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/chat-gate.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/chat-send.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/chat-add.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/install.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/cast.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/push.js?v=01.12.08"></script>
@@ -1739,6 +1819,7 @@
 	<script type="text/javascript" src="js/discover-queue.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/discover-shuffle.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/discover-tabs.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/bar-tap.js?v=01.12.08"></script>
 	<!-- what Discover plays for each song: its YouTube Music track, or a working copy of a broken link -->
 	<script type="text/javascript" src="js/discover-play.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/discover.js?v=01.12.08"></script>

@@ -14,6 +14,11 @@ import { songOf } from "./content.mjs";
 import { targetsFor, configured, withinBudget, budgets, onFailure, release } from "./run.mjs";
 import { emptyState, saveState, loadState, markPosted, count, today } from "./state.mjs";
 import { oneLine, usable } from "./render.mjs";
+import { vivid } from "./ground.mjs";
+import { points, scores, arms, choose, remember } from "./learn.mjs";
+import { HOOKS, PROMPTS, hookFor, promptFor } from "./hooks.mjs";
+import { due, measure, report, weekly } from "./metrics.mjs";
+import { contenders, answers, verdict, votes, pollFact } from "./versus.mjs";
 
 const post = (o = {}) => ({
   id: "fresh:1_abc", kind: "fresh", emoji: "🆕", title: "Röyksopp & Robyn - Do It Again", targets: "song",
@@ -215,4 +220,151 @@ test("drawing helpers", () => {
   assert.equal(usable("#7f7f7f"), "#cc9933"); // grey: the room's gold
   assert.equal(usable("nonsense"), "#cc9933");
   assert.match(usable("#0a2a10"), /^#[0-9a-f]{6}$/);
+  // a cover's colour is its liveliest hue, not its average: a little neon pink on black is pink, not grey
+  const px = (n, rgb) => Array.from({ length: n }, () => rgb).flat();
+  const pink = vivid(Buffer.from([...px(900, [8, 8, 10]), ...px(100, [255, 40, 160])]));
+  assert.match(pink, /^#f[0-9a-f]2[0-9a-f]a[0-9a-f]$/);
+  assert.notEqual(usable(pink), "#cc9933");
+  assert.equal(vivid(Buffer.from(px(1000, [120, 120, 124]))), null); // a grey cover has none: the room's gold
+  assert.equal(usable(vivid(Buffer.from(px(1000, [120, 120, 124])))), "#cc9933");
+});
+
+// ---------------------------------------------------------------- learning from results, hooks, the poll
+
+const DAY = 86400000, NOW = Date.UTC(2026, 11, 7, 18);
+/** Measured posts on Bluesky: each `[way, likes]`, a day apart. */
+const measured = (rows, group = "hook:fresh") => Object.fromEntries(rows.map(([way, likes], i) => ["p" + i, { at: NOW - (i + 2) * DAY, kind: "fresh", title: "Post " + i, v: { [group]: way }, ids: { bluesky: "at://x/" + i }, m: { bluesky: { likes, at: NOW } } }]));
+
+test("a post's score is where it stands among the platform's others, by what people did for each who saw it", () => {
+  assert.deepEqual(points({ likes: 10, comments: 2, shares: 3, saves: 1 }), { raw: 10 + 4 + 12 + 3, rate: null });
+  assert.equal(points({ likes: 10, reach: 200 }).rate, 0.05);
+  assert.equal(points({ likes: 3, reach: 5 }).rate, null, "too few people to make a rate of");
+  const sc = scores(measured([["keyword", 1], ["stat", 9], ["keyword", 3], ["stat", 6]]), NOW);
+  assert.deepEqual(["p0", "p1", "p2", "p3"].map((id) => sc.get(id)), [0, 1, 1 / 3, 2 / 3]);
+  assert.equal(scores(measured([["keyword", 1], ["stat", 9]]), NOW).size, 0, "too few posts to rank");
+  // a big account's likes don't beat a small one's sends: reach is taken out
+  const r = { a: { at: NOW, m: { instagram: { reach: 5000, likes: 50 } } }, b: { at: NOW, m: { instagram: { reach: 400, shares: 6 } } },
+    c: { at: NOW, m: { instagram: { reach: 900, likes: 2 } } }, d: { at: NOW, m: { instagram: { reach: 700, likes: 5 } } } };
+  assert.equal(scores(r, NOW).get("b"), 1);
+  assert.equal(scores({ old: { at: NOW - 200 * DAY, m: { bluesky: { likes: 99 } } }, ...measured([["a", 1], ["a", 2], ["a", 3], ["a", 4]]) }, NOW).has("old"), false);
+});
+
+test("the next post is written the way that has done best, and nothing is written off on a post or two", () => {
+  const none = { results: {} };
+  const first = choose(none, "hook:fresh", ["keyword", "stat", "like"], "fresh:1", NOW);
+  assert.equal(first, choose(none, "hook:fresh", ["keyword", "stat", "like"], "fresh:1", NOW), "the same post always gets the same way");
+  assert.equal(choose(none, "hook:fresh", ["keyword"], "x", NOW), "keyword");
+  const results = measured([["keyword", 1], ["stat", 9], ["keyword", 2], ["stat", 8], ["keyword", 3], ["stat", 7]]);
+  const known = arms(results, "hook:fresh", NOW);
+  assert.deepEqual([known.keyword.n, known.stat.n, known.keyword.mean.toFixed(2), known.stat.mean.toFixed(2)], [3, 3, "0.20", "0.80"]);
+  assert.equal(choose({ results }, "hook:fresh", ["keyword", "stat"], "fresh:9", NOW), "stat", "the way that's ahead");
+  assert.equal(choose({ results }, "hook:fresh", ["keyword", "stat", "like"], "fresh:9", NOW), "like", "a way never tried comes first");
+  assert.equal(choose({ results }, "hook:fresh", ["keyword"], "fresh:9", NOW), "keyword", "only the ways that are true for this song are on offer");
+  // one good post doesn't beat a way that's steadily nearly as good: the way tried least gets its bonus
+  const thin = measured([["stat", 9], ["keyword", 8], ["keyword", 8], ["keyword", 8], ["keyword", 8], ["keyword", 8], ["keyword", 1], ["keyword", 1]]);
+  assert.equal(choose({ results: thin }, "hook:fresh", ["keyword", "stat"], "z", NOW), "stat");
+});
+
+test("a hook is only written a way that's true for the song, and always names it", () => {
+  const ctx = { state: { results: {} }, now: NOW };
+  const song = { a: "Justice", t: "Neverender", cid: "abc", rel: "2026-12-04", plays: 0 };
+  assert.deepEqual(Object.entries(HOOKS.fresh({ t: song, g: "French house", like: [], now: NOW })).filter(([, v]) => v).map(([k]) => k), ["keyword"], "nobody has played it yet: no plays to open on");
+  const played = HOOKS.fresh({ t: { ...song, plays: 6 }, g: "French house", like: ["Breakbot", "Daft Punk", "SebastiAn"], now: NOW });
+  assert.equal(played.stat, "6 plays in its first 3 days here: Justice, \"Neverender\" (new French house)");
+  assert.equal(played.like, "For fans of Breakbot and Daft Punk: Justice, \"Neverender\" (new French house)");
+  for (const text of Object.values(played)) assert.ok(text.includes("Justice") && text.includes("Neverender"), text);
+  assert.equal(HOOKS.fresh({ t: { ...song, plays: 6, rel: "2026-10-01" }, g: "", like: [], now: NOW }).stat, null, "an old release's plays aren't its first days");
+  assert.equal(HOOKS.onthisday({ t: { ...song, plays: 4 }, g: "", room: "the room", ago: 1 }).stat, null);
+  assert.match(HOOKS.onthisday({ t: { ...song, plays: 142 }, g: "electro", room: "Indie Discotheque", ago: 14 }).stat, /^142 plays and still going: Justice's "Neverender" first played in Indie Discotheque 14 years ago today \(electro\)$/);
+  const rows = [{ a: "A", t: "One", mv: "new" }, { a: "B", t: "Two", mv: 2 }, { a: "C", t: "Three", mv: "new" }, { a: "D", t: "Four", mv: "new" }];
+  const chart = HOOKS.chart({ rows, top: rows[0], words: "house", room: "the room" });
+  assert.equal(chart["new"], "3 new songs in this week's top 4 house songs, by plays in the room");
+  assert.equal(HOOKS.chart({ rows: rows.slice(0, 2), top: rows[0], words: "house", room: "the room" })["new"], null);
+  // the way it was written is kept, so its results count for that way
+  const h = hookFor(ctx, "fresh", { t: { ...song, plays: 6 }, g: "house", like: [], now: NOW }, "fresh:1_abc");
+  assert.ok(["keyword", "stat"].includes(h.way) && h.text.includes("Neverender"));
+  const p = promptFor(ctx, "song", "fresh:1_abc");
+  assert.ok(PROMPTS.song[p.way].includes(p.text));
+  assert.ok(Object.values(PROMPTS).every((g) => ["save", "send", "ask"].every((k) => g[k].length)), "every kind of post can ask for a save, a send or an answer");
+});
+
+test("a finished post is remembered with where it went, and read back a day and a week later", async () => {
+  const state = emptyState();
+  const p = post({ at: NOW - 30 * 3600000, variant: { "hook:fresh": "stat", "prompt:song": "send" }, platforms: {
+    bluesky: { status: "done", id: "at://did/app.bsky.feed.post/1", url: "https://bsky.app/x" }, instagram: { status: "done", id: 123 },
+    tiktok: { status: "done", id: "draft1", draft: true }, threads: { status: "failed" }, telegram: { status: "done", id: 7, pollId: 8 } } });
+  remember(state, p, NOW);
+  const r = state.results["fresh:1_abc"];
+  assert.deepEqual(r.ids, { bluesky: "at://did/app.bsky.feed.post/1", instagram: "123", telegram: "7" }, "not the draft, not the one that failed");
+  assert.deepEqual(r.v, { "hook:fresh": "stat", "prompt:song": "send" });
+  remember(state, post({ id: "none", platforms: { studio: { status: "done", id: null } } }), NOW);
+  assert.equal(state.results.none, undefined, "nothing to read back: nothing kept");
+  assert.deepEqual(due(state.results, NOW), ["fresh:1_abc"]);
+  assert.deepEqual(due(state.results, NOW - 10 * 3600000), [], "not before it's a day old");
+  const log = [];
+  const readers = { bluesky: async () => ({ likes: 4, comments: 1, shares: 2, saves: undefined }), instagram: async () => { throw new HttpError("https://graph.facebook.com/v23.0/123/insights", 403, "(#10) permission"); } };
+  const env = { INSTAGRAM_TOKEN: "t" };
+  assert.equal(await measure(state, { env, now: NOW, log: (m) => log.push(m), readers }), 1);
+  assert.deepEqual(r.m, { bluesky: { likes: 4, comments: 1, shares: 2, at: NOW } });
+  assert.ok(log.some((m) => /instagram: couldn't read.*instagram_manage_insights/.test(m)), "a token without the permission says how to fix it");
+  assert.deepEqual(due(state.results, NOW + DAY), [], "read once: not again until it's a week old");
+  assert.deepEqual(due(state.results, NOW + 7 * DAY), ["fresh:1_abc"]);
+  await measure(state, { env, now: NOW + 7 * DAY, log: () => {}, readers });
+  assert.equal(r.final, true);
+  assert.deepEqual(due(state.results, NOW + 30 * DAY), []);
+  await measure(state, { env, now: NOW + 200 * DAY, log: () => {}, readers });
+  assert.deepEqual(state.results, {}, "old results are dropped");
+});
+
+test("the week's numbers go to the private channel once, on Monday", async () => {
+  const monday = Date.UTC(2026, 11, 7, 17); // 11:00 in Chicago
+  const state = { ...emptyState(), results: measured([["keyword", 1], ["stat", 9], ["keyword", 3], ["stat", 6]]) };
+  for (const [i, r] of Object.values(state.results).entries()) { r.at = monday - (i + 1) * DAY; r.urls = { bluesky: "https://bsky.app/p/" + i }; }
+  const text = report(state, { now: monday, tz: "America/Chicago" });
+  assert.match(text, /^📈 The week on social, Nov 30–Dec 6: 4 post\(s\)/);
+  assert.match(text, /1\. Post 1 \(100\)\n {3}bluesky: 9 likes https:\/\/bsky\.app\/p\/1/);
+  assert.match(text, /hook \(fresh\): opens on one of the room's numbers 83 over 2 · opens on the genre and the artist 17 over 2/);
+  assert.equal(report(emptyState(), { now: monday }), null, "nothing read back yet: nothing to say");
+  const sent = [];
+  const send = async (url, o) => { sent.push([url, JSON.parse(o.body)]); return {}; };
+  const env = { TZ: "America/Chicago", STUDIO_DISCORD_WEBHOOK: "https://discord.com/api/webhooks/1/x" };
+  assert.equal(await weekly(state, { env, now: monday - DAY, log: () => {}, send }), null, "not on a Sunday");
+  assert.ok(await weekly(state, { env, now: monday, log: () => {}, send }));
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0][1].content.startsWith("📈 The week on social"));
+  assert.equal(await weekly(state, { env, now: monday + 3600000, log: () => {}, send }), null, "once a week");
+});
+
+test("the poll: the two songs at the top, answers that fit, and Monday's verdict", async () => {
+  const rows = [{ a: "Slow Magic", t: "Lost", cid: "a1", plays: 3 }, { a: "Slow Magic & Friend", t: "Another", cid: "a2", plays: 3 },
+    { a: "The Knocks", t: "Slow Song feat. Dragonette and a great many more words", cid: "b1", plays: 3, g: "Indie Rock" }, { a: "One Play", t: "Wonder", cid: "c1", plays: 1 }];
+  assert.deepEqual(contenders(rows).map((r) => r.cid), ["a1", "b1"], "two artists, not one artist twice");
+  assert.equal(contenders(rows.slice(0, 2)), null);
+  assert.equal(contenders([rows[0], rows[3]]), null, "a song played once isn't in the running");
+  const poll = { week: "2026-W49", hours: 90, songs: [rows[0], rows[2]].map((r) => ({ cid: r.cid, a: r.a, t: r.t })), vote: "Vote for the one you'd play.", reply: "A or B? Tell us below." };
+  assert.deepEqual(answers(poll, 25), ["Slow Magic: Lost", "The Knocks: Slow Song…"]);
+  assert.ok(answers(poll, 25).every((o) => graphemes(o) <= 25), "Instagram's and Threads' limit");
+  const same = answers({ songs: [{ a: "An Artist With A Long Name", t: "One" }, { a: "An Artist With A Long Name", t: "Two" }] }, 25);
+  assert.notEqual(same[0], same[1]);
+  assert.ok(same.every((o) => graphemes(o) <= 25));
+  // the words end on "vote" where the poll is real, and ask for a reply where it isn't
+  const p = post({ id: "versus:2026-W49", kind: "versus", targets: "poll", prompt: "", poll, listen: null });
+  for (const name of ["threads", "mastodon", "telegram", "discord"]) assert.match(caption(p, name), /Vote for the one you'd play\./, name);
+  for (const name of ["instagram", "facebook", "bluesky"]) assert.match(caption(p, name), /A or B\? Tell us below\./, name);
+  assert.match(caption(p, "instagram", { poll: true }), /Vote for the one you'd play\./, "Instagram with a poll attached");
+  assert.ok(graphemes(caption(p, "bluesky")) <= 300 && graphemes(caption(p, "threads")) <= 500);
+  const env = { BLUESKY_HANDLE: "a", BLUESKY_APP_PASSWORD: "b", INSTAGRAM_TOKEN: "f", THREADS_TOKEN: "t", DISCORD_WEBHOOK_URL: "g", STUDIO_DISCORD_WEBHOOK: "h" };
+  assert.deepEqual(targetsFor(p, env), ["instagram", "threads", "bluesky", "discord"], "no Stories, no kit");
+  // Monday: every platform's votes added up, set against where the room's plays put the song
+  const final = [{ cid: "b1" }, { cid: "zz" }, { cid: "a1" }];
+  assert.equal(verdict(poll, [3, 9], final), "You called it: 75% of 12 votes picked \"Slow Song feat. Dragonette and a great many more words\" for number one.");
+  assert.equal(verdict(poll, [9, 3], final), "Thursday's poll picked \"Lost\" (75% of 12 votes). The room's plays put it at number 3.");
+  assert.equal(verdict(poll, [9, 3], [{ cid: "zz" }]), "Thursday's poll picked \"Lost\" (75% of 12 votes). The room's plays had other ideas.");
+  assert.equal(verdict(poll, [2, 2], final), "", "level: nothing to say");
+  assert.equal(verdict(poll, [3, 1], final), "", "too few votes to repeat");
+  const readers = { threads: async () => [4, 6], mastodon: async () => { throw new Error("down"); }, telegram: async (id) => (id === "8" ? [1, 2] : [50, 50]) };
+  assert.deepEqual(await votes({ ids: { threads: "1", mastodon: "2", telegram: "7", bluesky: "at://x" }, pollIds: { telegram: "8" } }, { env: {}, state: emptyState(), readers }), [5, 8], "Telegram's poll is its own message; a platform that's down goes uncounted");
+  const ctx = { state: { results: { "versus:2026-W49": { poll, ids: {} } } }, env: {} };
+  assert.equal(await pollFact(ctx, "2026-W49", final), "", "no votes read: the chart says nothing about it");
+  assert.equal(await pollFact(ctx, "2026-W48", final), "", "no poll that week");
 });

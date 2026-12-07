@@ -45,6 +45,8 @@ var STORAGE = {
   mute:               "firetableMute",
   disableMedia:       "firetableDisableMedia",
   showImages:         "firetableShowImages",
+  showGifs:           "firetableShowGifs",
+  klipyId:            "firetableKlipyId", // this device's id for KLIPY (js/gif-picker.js), never the account's
   showAvatars:        "firetableShowAvatars",
   showSongAnnouncements: "firetableShowSongAnnouncements",
   badoop:             "firetableBadoop",
@@ -68,6 +70,9 @@ var STORAGE = {
   ttAvatar:           "firetableTurntableAvatar", // your Turntable avatar, also kept at users/<uid>/ttAvatar
   ttLaptop:           "firetableTurntableLaptop", // your laptop's lid and stickers, also kept at users/<uid>/ttLaptop
   ttLayout:           "firetableTurntableLayout", // the theme's sidebars: "one" or "two"
+  olSkin:             "firetableEmail",       // "1": the email theme is on, on this device (js/olskin.js)
+  olNav:              "firetableEmailNav",    // "0": the email theme's folders are hidden
+  olDark:             "firetableEmailDark",   // "1": the email theme is drawn dark
   rail:               "firetableRail",        // the left column on this device, a person's choice (js/rail.js): "1" folded into a toolbar, "0" open; none: the width's default (folded on a smaller computer screen once the device has signed in). js/head.js reads it before this file loads
   side:               "firetableSide",        // "1": Discover's right column is folded to a strip on this device (js/side-panel.js). js/head.js reads it before this file loads
   look:               "firetableLook",        // light mode: "light" or "auto" (none: the dark site). js/head.js reads it before this file loads"

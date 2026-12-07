@@ -61,7 +61,8 @@ firetable.init = function () {
     { cls: "discord",    url: ftconfigs.discordURL },
     { cls: "soundcloud", url: ftconfigs.soundcloudURL },
     { cls: "bluesky",    url: ftconfigs.blueskyURL },
-    { cls: "lastfm",     url: ftconfigs.lastfmURL }
+    { cls: "lastfm",     url: ftconfigs.lastfmURL },
+    { cls: "patreon",    url: ftconfigs.patreonURL }
   ];
   socialLinks.forEach(function (link) {
     if (!link.url) return;
@@ -165,7 +166,7 @@ firetable.init = function () {
   document.addEventListener('visibilitychange', function () {
     // (nothing playing, the bot's cid 0 too: nothing to start again, or the last song loaded would play)
     if (document.hidden || firetable.disableMediaPlayback || !firetable.song || firetable.song.cid == 0) return;
-    var vol = firetable.utilities.getEffectiveVolume();
+    var vol = firetable.utilities.getEffectiveVolume(true);
     if (firetable.song && firetable.song.type == MEDIA_YOUTUBE && firetable.ytLoaded && !firetable.preview) {
       if (player.getPlayerState() !== 1) {
         player.setVolume(vol);
@@ -188,6 +189,7 @@ firetable.init = function () {
   firetable.push.init();
   firetable.snow.init();
   if (firetable.tt) firetable.tt.init();
+  if (firetable.ol) firetable.ol.init();
 };
 
 // ─── Auto-start ──────────────────────────────────────────────────────────────

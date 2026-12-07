@@ -151,6 +151,7 @@ firetable.tt = (function () {
 
   stub = {
     init: function () {
+      if (ftPopout) return; // a popped-out chat has no stage to theme
       var on = null;
       try { on = localStorage.getItem(STORAGE.ttSkin); } catch (e) { /* storage blocked */ }
       if (on === "1") { real(); return; }
@@ -175,6 +176,55 @@ firetable.tt = (function () {
     openLaptop: noop,
     isOn: function () { return false; }
   };
+  return stub;
+})();
+
+/*
+ * The email theme's stand-in (js/olskin.js: Live drawn as a mail program, for
+ * listening at work): /email (or /outlook) in chat, or Email view in the
+ * account menu, loads it and goes in; on a device where it was left on, it
+ * loads with the page.
+ */
+firetable.ol = (function () {
+  "use strict";
+  var started = null, stub;
+
+  /** The real theme, loaded and started (once). */
+  function real() {
+    if (!started) {
+      started = Promise.all([ftLazy.own("ol-chrome-js", "js/ol-chrome.js"), ftLazy.own("ol-mail-js", "js/ol-mail.js")]).then(function () {
+        return ftLazy.own("ol-js", "js/olskin.js");
+      }).then(function () {
+        if (firetable.ol === stub) throw new Error("js/olskin.js didn't set up the theme");
+        firetable.ol.init();
+      });
+      started.catch(function (err) {
+        started = null; // try again next time
+        console.error("[firetable] the email theme:", err);
+        if (firetable.ui && firetable.ui.toast) firetable.ui.toast("The email view didn't load. Try again in a moment.", "error");
+      });
+    }
+    return started;
+  }
+
+  stub = {
+    init: function () {
+      if (ftPopout) return; // a popped-out chat is only the chat
+      var on = null;
+      try { on = localStorage.getItem(STORAGE.olSkin); } catch (e) { /* storage blocked */ }
+      if (on === "1") real();
+    },
+    toggle: function () { real().then(function () { firetable.ol.toggle(); }, function () {}); },
+    leave: function () {},
+    isOn: function () { return false; }
+  };
+  // the account menu's Email view: the same switch as /email
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#nav-emailView")) return;
+    var menu = document.getElementById("nav-accountMenu");
+    if (menu && menu.matches(":popover-open")) menu.hidePopover();
+    firetable.ol.toggle();
+  });
   return stub;
 })();
 
@@ -313,7 +363,7 @@ firetable.rail = (function () {
     if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.isComposing) return false;
     var t = e.target;
     if (/^(input|textarea|select)$/i.test(t.tagName || "") || t.isContentEditable) return false;
-    if (document.querySelector("dialog[open]") || document.body.classList.contains("tt-skin")) return false;
+    if (document.querySelector("dialog[open]") || document.body.classList.contains("tt-skin") || document.body.classList.contains("ol-skin")) return false;
     return !!(window.matchMedia && window.matchMedia("(min-width: 1024px)").matches);
   }
   document.addEventListener("keydown", function (e) {
@@ -364,17 +414,35 @@ firetable.actions = firetable.actions || {};
 
 /*
  * The mods' tools (js/mod-tools.js): the stage's mod menu and flagging,
- * loaded once you turn out to be a mod (modCheck, room.js). A flag pressed
+ * with the room's moderation (js/mod-actions.js, js/mod-kit.js,
+ * js/mod-safety.js), loaded once you turn out to be a mod (modCheck, room.js). A flag pressed
  * before they're here loads them first.
  */
 firetable.ui = firetable.ui || {};
 firetable.ui.loadModTools = function () {
-  return ftLazy.own("modtools-js", "js/mod-tools.js").then(function () {
+  return Promise.all([
+    ftLazy.own("modtools-js", "js/mod-tools.js"), ftLazy.own("modactions-js", "js/mod-actions.js"),
+    ftLazy.own("modkit-js", "js/mod-kit.js"), ftLazy.own("modsafety-js", "js/mod-safety.js")
+  ]).then(function () {
     if (firetable.modTools.ready) return;
     firetable.modTools.ready = true;
     firetable.modTools.init();
+    firetable.modKit.init(); // the room's moderation: chat commands, the card's menu, Room safety
   });
 };
+// The mods' actions (js/mod-actions.js, each with its mod log line) come with
+// the mod tools: until they're here, each loads them first
+["banUser", "unbanUser", "modUser", "unmodUser", "deleteChat", "setRoomSetting", "mute", "unmute", "setResident", "setFilterWords"].forEach(function (name) {
+  var stub = ftapi.actions[name] = function () {
+    var args = arguments;
+    return firetable.ui.loadModTools().then(function () {
+      return ftapi.actions[name] !== stub && ftapi.actions[name].apply(ftapi.actions, args);
+    }, function () {
+      firetable.ui.toast("Couldn't load the mod tools. Check your connection and try again.", "error");
+      return false;
+    });
+  };
+});
 (function () {
   var stub = firetable.ui.openFlagMenu = function (btn, target) {
     return firetable.ui.loadModTools().then(function () {
@@ -439,4 +507,77 @@ firetable.userTip = (function () {
     bind: function () {}
   };
   return stub;
+})();
+
+/*
+ * The chat in its own window (js/popout.js; css/popout.css comes with it).
+ * In the room, "Pop out chat" at the top of the chat column (#ch-head), on a
+ * computer's screen, loads it the first time it's pressed. In that window (?popout=chat: js/head.js's
+ * ftPopout) it loads with the page.
+ */
+firetable.popout = (function () {
+  "use strict";
+  var btn = document.getElementById("popoutChat");
+  var head = document.getElementById("ch-head");
+  var stub = {
+    open: function () {
+      return ftLazy.own("popout-js", "js/popout.js").then(function () {
+        if (firetable.popout === stub) throw new Error("js/popout.js didn't load");
+        firetable.popout.open();
+      }).catch(function (err) {
+        console.error("[firetable] pop out chat:", err);
+        firetable.ui.toast("The chat's window didn't open. Check your connection and try again.", "error");
+      });
+    }
+  };
+  if (ftPopout) {
+    ftLazy.own("popout-js", "js/popout.js").then(function () { firetable.popout.start(); }, function (err) {
+      console.error("[firetable] the chat's window:", err);
+    });
+    return stub;
+  }
+  if (!btn || !head || !window.matchMedia) return stub;
+  var wide = matchMedia("(min-width: 1024px) and (hover: hover)");
+  function fit() { head.hidden = !wide.matches; }
+  fit();
+  if (wide.addEventListener) wide.addEventListener("change", fit);
+  btn.addEventListener("click", function () { firetable.popout.open(); });
+  return stub;
+})();
+
+/*
+ * Snooze this song (js/snooze.js), the first time its button (beside the
+ * volume) or Z is pressed; once it's here it answers its button itself.
+ */
+(function () {
+  var btn = document.getElementById("snoozeBtn");
+  if (!btn) return;
+  btn.addEventListener("click", function first() {
+    btn.removeEventListener("click", first);
+    ftLazy.own("snooze-js", "js/snooze.js").then(function () { firetable.snooze.toggle(); }, function () {
+      btn.addEventListener("click", first);
+      firetable.ui.toast("Couldn't load Snooze. Check your connection and try again.", "error");
+    });
+  });
+})();
+
+/*
+ * Sharing a playlist (js/playlist-share.js), the first time Share is chosen
+ * in the playlist's ⋮ or All playlists' row ⋮. A shared playlist's link,
+ * <site>/?list=<uid>.<listId>, opens its page in Discover
+ * (#discover/list/…, js/discover-list.js).
+ */
+firetable.actions = firetable.actions || {};
+(function () {
+  var stub = firetable.actions.shareList = function (id, name) {
+    return ftLazy.own("share-js", "js/playlist-share.js").then(function () {
+      if (firetable.actions.shareList !== stub) firetable.actions.shareList(id, name);
+    }, function () {
+      firetable.ui.toast("Couldn't load Share. Check your connection and try again.", "error");
+    });
+  };
+  var q = /[?&]list=([A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,40})(?:&|$)/.exec(location.search);
+  if (!q) return;
+  var rest = location.search.replace(/([?&])list=[^&]*&?/, "$1").replace(/[?&]$/, "");
+  try { history.replaceState(history.state, "", location.pathname + rest + "#discover/list/" + q[1]); } catch (e) { /* stays as it is */ }
 })();

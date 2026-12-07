@@ -5,7 +5,12 @@
  * 2. Light mode (ftLook): data-look="light" on <html>, and the color-scheme
  *    and theme-color metas (before this in <head>), so even the blank page
  *    before the stylesheets is the right colour. The stage, the full-screen
- *    player and the Turntable theme stay dark (css/looks.css, js/ttskin.js).
+ *    player and the Turntable theme stay dark (css/looks.css, js/ttskin.js);
+ *    the email theme is light (js/olskin.js).
+ * 4. The chat in its own window (?popout=chat, js/popout.js): html.popout
+ *    and its stylesheet (css/popout.css), so the window paints as just the
+ *    chat. (Below 3 in the file, but it runs first: a popped-out chat has no
+ *    columns to fold.)
  * 3. The left column folded into a toolbar (js/rail.js): where it was left
  *    folded, or, with no choice kept, on a smaller computer screen with a
  *    mouse once this device has signed in, html.rail and its stylesheet
@@ -49,14 +54,15 @@ var ftLook = (function () {
     return pref;
   }
 
-  /** Turntable is on: it's drawn dark whatever the look. */
-  function turntable() {
-    return !!(document.body && document.body.classList.contains("tt-skin"));
+  /** A theme that's on has its own look whatever the choice: Turntable dark, the email theme (js/olskin.js) light, or dark when its own Dark mode is on. */
+  function themed() {
+    var c = document.body && document.body.classList;
+    return !c ? null : c.contains("tt-skin") ? "dark" : c.contains("ol-skin") ? (c.contains("ol-dark") ? "dark" : "light") : null;
   }
 
   /** Put the look on the page: data-look on <html>, the browser's bar colour, every control's state. */
   function apply() {
-    var look = turntable() ? "dark" : wanted();
+    var look = themed() || wanted();
     if (look === "light") root.setAttribute("data-look", "light");
     else root.removeAttribute("data-look");
     // the browser's own drawing (the blank page before the stylesheets, scrollbars,
@@ -119,6 +125,22 @@ var ftLook = (function () {
   };
 })();
 
+// ── 4. The chat in its own window ──
+// Everything else reads ftPopout: no player (js/player.js), no presence or
+// idle reports of its own (js/firetable.js), no Turntable theme (js/lazy.js).
+var ftPopout = (function () {
+  "use strict";
+  if (!/[?&]popout=chat(?:&|$)/.test(location.search)) return false;
+  document.documentElement.classList.add("popout");
+  var meta = document.querySelector('meta[name="popout-css"]');
+  var css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = meta ? meta.content : "css/popout.css";
+  css.setAttribute("blocking", "render");
+  document.head.appendChild(css);
+  return true;
+})();
+
 // ── 3. The folded columns ──
 // The left one where it was left folded ("1"; "0" is left open), or with no
 // choice kept, from 1024 to 1369px wide with a mouse once this device has
@@ -135,6 +157,7 @@ var ftLook = (function () {
     known = window.localStorage.getItem("ft-has-account"); // js/users.js AUTH_KNOWN_KEY
     if (window.localStorage.getItem("firetableSide") === "1") root.classList.add("side-shut"); // STORAGE.side
   } catch (e) { /* storage blocked */ }
+  if (ftPopout) return;
   var small = known && window.matchMedia && window.matchMedia("(min-width: 1024px) and (max-width: 1369px) and (hover: hover)").matches;
   if (on !== "1" && !(on === null && small)) return;
   root.classList.add("rail");

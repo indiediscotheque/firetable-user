@@ -32,6 +32,11 @@
 //   node tools/plain-pages.mjs --site https://indiediscotheque.com/ [--out music]
 //     [--template index.html] [--artists 5000] [--home index.html] [--cards] [--sounds "a, b"]
 //   FIREBASE_DATABASE_URL overrides config.js's database address.
+//   --cache <dir>  keep the library's pages (discover/lib/, which the bot
+//   rebuilds once a week) in <dir>/lib.json, and read them from there while
+//   discover/lib/meta's "at" is the same: the deploy runs this 10 to 25 times
+//   a day, and the database bills every byte it sends (about 15 MB a run).
+//   Charts, new releases and theme nights are always read fresh.
 //
 // The deploy (.github/workflows/deploy.yml) runs it after versioning the
 // site's links, uploads music/ and removes pages that are no longer built.
@@ -43,6 +48,7 @@ import { join } from "path";
 import { createHash } from "crypto";
 import { shareCards } from "./share-cards.mjs";
 import { songSearch } from "./song-search.mjs";
+import { writeLibCopies, monthDays } from "./lib-copies.mjs";
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => { const i = args.indexOf("--" + name); return i === -1 ? fallback : args[i + 1]; };
@@ -86,12 +92,45 @@ const DB = String(process.env.FIREBASE_DATABASE_URL || pick(/databaseURL:\s*["']
 const ROOM = pick(/roomName:\s*["']([^"']+)["']/) || "the room";
 if (!DB) throw new Error("no databaseURL in config.js");
 
-const read = async (path) => {
+const readDb = async (path) => {
   const url = new URL(DB); // keeps a ?ns= (the local emulator)
   url.pathname = url.pathname.replace(/\/$/, "") + "/" + path.split("/").map(encodeURIComponent).join("/") + ".json";
   const text = await getText(url.href);
   return text == null ? null : JSON.parse(text);
 };
+
+// The library's pages, from the last run's copy while the bot hasn't rebuilt them (--cache)
+const CACHE = arg("cache", "");
+const libCache = { at: null, pages: {}, from: 0, read: 0 };
+const cachedLib = (path) => path.startsWith("discover/lib/") && path !== "discover/lib/meta" && !path.startsWith("discover/lib/songs/");
+async function openLibCache() {
+  if (!CACHE) return;
+  const meta = await readDb("discover/lib/meta");
+  libCache.at = (meta && meta.at) || null;
+  try {
+    const kept = JSON.parse(readFileSync(join(CACHE, "lib.json"), "utf8"));
+    if (libCache.at && kept && kept.at === libCache.at && kept.pages) libCache.pages = kept.pages;
+  } catch { /* none yet */ }
+}
+function saveLibCache() {
+  if (!CACHE || !libCache.at) return;
+  mkdirSync(CACHE, { recursive: true });
+  writeFileSync(join(CACHE, "lib.json"), JSON.stringify({ at: libCache.at, pages: libCache.pages }));
+  console.log(`Library pages: ${libCache.from} from the last run's copy, ${libCache.read} read from the database.`);
+}
+const libPages = {}; // every library page read, for the static copies (tools/lib-copies.mjs)
+const read = async (path) => (path.startsWith("discover/lib/") ? (libPages[path] = await readLib(path)) : readLib(path));
+const readLib = async (path) => {
+  if (libCache.at && cachedLib(path)) {
+    if (Object.prototype.hasOwnProperty.call(libCache.pages, path)) { libCache.from++; return libCache.pages[path]; }
+    const value = await readDb(path);
+    libCache.pages[path] = value;
+    libCache.read++;
+    return value;
+  }
+  return readDb(path);
+};
+await openLibCache();
 /** Read many paths, a few at a time. */
 async function readAll(paths) {
   const out = {};
@@ -742,10 +781,15 @@ if (weeks.length) {
 
 // Search's songs: every song played here, split by word for Discover (tools/song-search.mjs)
 await songSearch({ meta, read, getText, site: SITE, out: OUT });
+await readAll(monthDays().map((d) => "discover/lib/onThisDay/" + d)); // for the copies (below), kept with the rest
+saveLibCache();
 
 // IndexNow (Bing, Yandex, Naver, Seznam...): the key, and what changed since the last run for the deploy to tell them
 writeFileSync(join(OUT, INDEXNOW_KEY + ".txt"), INDEXNOW_KEY + "\n");
 writeFileSync(join(OUT, ".changed"), JSON.stringify({ host: new URL(SITE).host, key: INDEXNOW_KEY, keyLocation: abs(INDEXNOW_KEY + ".txt"), urlList: changed.slice(0, 10000) }) + "\n");
 if (homeHtml) writeFileSync(HOME, homeHtml);
+// the library's pages as files, for Discover to read instead of the database (tools/lib-copies.mjs)
+const metaNow = await readDb("discover/lib/meta"); // the same build from start to end, or no copies
+console.log(`Library copies: ${writeLibCopies(OUT, [meta && meta.at, libCache.at || (meta && meta.at), metaNow && metaNow.at], libPages)} pages in ${OUT}/lib/.`);
 writeFileSync(join(OUT, ".built"), new Date().toISOString() + "\n");
 console.log(`plain pages: ${pages.length} pages in ${OUT}/ (${genreList.length} genres, ${djList.length} DJs, ${artistPages.length} artists, ${yearList.length} years, ${chartList.length} charts, ${nightList.length} theme nights${newTracks.length ? ", new releases" : ""}), ${changed.length} changed${homeHtml ? ", and the home page" : ""}`);

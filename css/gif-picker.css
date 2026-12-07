@@ -1,0 +1,59 @@
+/* The chat's GIF picker (js/gif-picker.js adds this the first time it opens):
+   a search box, KLIPY's GIFs three to a row in KLIPY's order, and the credit. */
+.gif-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(22rem, calc(100vw - 1.5rem));
+    max-height: min(28rem, calc(100dvh - 8rem));
+    padding: 0.5rem;
+
+    & .gif-search { width: 100%; }
+    & .gif-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-auto-rows: 5.5rem;
+        gap: 0.3rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        min-height: 5.5rem;
+    }
+    /* height: auto undoes looks.css's 2rem for every button, so the tile
+       fills its row instead of showing a 32px strip of the GIF */
+    & .gif-item {
+        position: relative;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+        background: var(--color-border);
+        cursor: pointer;
+    }
+    & .gif-item img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    & .gif-item:focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
+    }
+    & .gif-item:hover img { filter: brightness(1.08); }
+    & .gif-status {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--color-text-w60);
+    }
+    & .gif-status:empty { display: none; }
+    & .gif-more[hidden] { display: none; }
+    & .gif-more { align-self: center; }
+    & .gif-credit {
+        margin: 0;
+        font-size: 0.75rem;
+        color: var(--color-text-w60);
+        text-align: end;
+    }
+    & .gif-credit a { color: inherit; font-weight: 600; }
+}

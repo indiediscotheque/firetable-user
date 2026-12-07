@@ -254,6 +254,15 @@ try {
   await put("/songBpm", null);
   await page.waitForFunction(() => document.getElementById("npBpm").hidden, null, { timeout: 10000 }).catch(() => {});
   check(await page.$eval("#playStats", (el) => el.innerText.trim()) === "67 plays", "no tempo: just \"67 plays\"");
+  // the first play of a new version (a remix): no plays of its own, but the
+  // song's other versions have been played, so the room still says so
+  await put("/tagUpdate", { cid: youtubeSong.cid, adamData: { track_name: "Smoke Song (Optimo Mix)", artist: "Smoke Artist", all_versions_playcount: 466 } });
+  await page.waitForFunction(() => /first play/.test(document.getElementById("playCount").textContent), null, { timeout: 10000 }).catch(() => {});
+  // (the chat's now-playing line says it with playedSentence, js/room.js)
+  const firstOfVersion = await page.evaluate(() => ({ count: document.getElementById("playCount").textContent,
+    line: playedSentence(firetable.tagUpdate.adamData) }));
+  check(firstOfVersion.count === "first play · 466 all versions" && firstOfVersion.line === "First play of this version (466 counting every version).",
+    "a new version's first play still shows every version's plays (" + JSON.stringify(firstOfVersion) + ")");
 
   console.log("-- push notifications: the service worker gets a pushed @mention");
   const swReady = await page.evaluate(() => Promise.race([
@@ -1593,6 +1602,111 @@ try {
     "keys: H fires, G grabs, M mutes and ? lists them; in the chat box H is just an h (" + JSON.stringify(hotkeys) + ")");
   await page.keyboard.press("m"); // unmute again
 
+  console.log("-- Snooze this song: Z (or its button by the volume) quiets the room's song for you until the next one, then your volume and mute come back");
+  await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+  const snoozeBefore = await page.evaluate(() => ({ script: !!document.querySelector('script[src*="js/snooze.js"]'), vol: localStorage[STORAGE.volume], mute: localStorage[STORAGE.mute] }));
+  await page.keyboard.press("z");
+  await page.waitForFunction(() => window.firetable && firetable.snooze && firetable.snooze.on(), null, { timeout: 15000 }).catch(() => {});
+  const snoozed = await page.evaluate(() => {
+    const note = document.getElementById("snoozeNote"), btn = document.getElementById("snoozeBtn");
+    const out = {
+      on: firetable.snooze.on(), room: firetable.utilities.getEffectiveVolume(true), discover: firetable.utilities.getEffectiveVolume(),
+      stored: localStorage[STORAGE.volume] + "|" + localStorage[STORAGE.mute],
+      note: note && !note.hidden ? note.querySelector(".snooze-words").textContent : "", pressed: btn.getAttribute("aria-pressed"), label: btn.getAttribute("aria-label"),
+      inBar: !!btn.closest("#dMini, #pv-full")
+    };
+    // the video too, if asked: remembered on this device
+    note.querySelector(".snooze-video").click();
+    out.hidden = document.body.classList.contains("snooze-novideo") + "|" + localStorage.getItem("firetableSnoozeVideo");
+    note.querySelector(".snooze-video").click();
+    return out;
+  });
+  // the next song (here the same one started again: a new start time) ends it
+  const calls = await page.evaluate(() => {
+    window.__vols = [];
+    const was = firetable.utilities.setPlayersVolume;
+    firetable.utilities.__wasSet = was;
+    firetable.utilities.setPlayersVolume = (v) => { window.__vols.push(v); return was(v); };
+    return true;
+  });
+  await put("/songToPlay/started", youtubeSong.started + 1);
+  await page.waitForFunction(() => !firetable.snooze.on(), null, { timeout: 10000 }).catch(() => {});
+  const woke = await page.evaluate(async () => {
+    await new Promise((r) => setTimeout(r, 100));
+    const note = document.getElementById("snoozeNote"), btn = document.getElementById("snoozeBtn");
+    return { on: firetable.snooze.on(), room: firetable.utilities.getEffectiveVolume(true), stored: localStorage[STORAGE.volume] + "|" + localStorage[STORAGE.mute],
+      note: !!note && note.hidden, pressed: btn.getAttribute("aria-pressed"), body: document.body.className.includes("snooze"),
+      toast: document.getElementById("ft-toast").textContent };
+  });
+  // Unsnooze, and the volume moved by hand, each end it too
+  const ends = await page.evaluate(async () => {
+    const out = {};
+    firetable.snooze.set(true);
+    window.__vols = [];
+    document.querySelector("#snoozeNote .snooze-off").click();
+    out.unsnooze = !firetable.snooze.on() + "|" + window.__vols.join();
+    firetable.snooze.set(true);
+    const s = document.getElementById("slider");
+    s.value = Number(localStorage[STORAGE.volume]);
+    s.dispatchEvent(new Event("input", { bubbles: true }));
+    out.slider = !firetable.snooze.on();
+    firetable.snooze.set(true);
+    firetable.actions.muteToggle(); // as M does: muted, and the snooze is over
+    document.getElementById("volstatus").click();
+    out.mute = !firetable.snooze.on() + "|" + localStorage[STORAGE.mute];
+    firetable.utilities.setPlayersVolume = firetable.utilities.__wasSet;
+    return out;
+  });
+  check(!snoozeBefore.script && snoozed.on && snoozed.room === 0 && snoozed.discover === Number(snoozeBefore.vol) && snoozed.stored === snoozeBefore.vol + "|" + snoozeBefore.mute &&
+    snoozed.note === "Snoozed until the next song" && snoozed.pressed === "true" && /Unsnooze/.test(snoozed.label) && snoozed.inBar && snoozed.hidden === "true|1",
+    "Z snoozes the room's song (its script loaded then): silent for you, previews and Discover at your volume, nothing stored changed, the stage says so, the video can go too (" + JSON.stringify({ snoozeBefore, snoozed }) + ")");
+  check(calls && !woke.on && woke.room === Number(snoozeBefore.vol) && woke.stored === snoozeBefore.vol + "|" + snoozeBefore.mute && woke.note && woke.pressed === "false" && !woke.body && /snooze is over/.test(woke.toast),
+    "the next song ends it: the room plays at the same volume and mute as before, and says so (" + JSON.stringify(woke) + ")");
+  check(ends.unsnooze === "true|" + snoozeBefore.vol && ends.slider && ends.mute === "true|false",
+    "Unsnooze brings the sound back at once; moving the volume or pressing mute ends a snooze (" + JSON.stringify(ends) + ")");
+
+  console.log("-- a shared playlist's page (js/discover-list.js): its songs, whose it is, Play all, Save a copy as a new playlist; one no longer shared says so");
+  await put("/users/shareowner", { username: "sharer" });
+  await put("/playlists/shareowner/-Lshare1", { name: "Shared Smoke", list: {
+    a: { type: 1, cid: "shr00000001", name: "Share Artist - First Shared" }, b: { type: 1, cid: "shr00000002", name: "Share Artist - Second Shared", img: "https://i.ytimg.com/vi/shr00000002/mqdefault.jpg" },
+    c: { type: 2, cid: "999001", name: "SC Artist - Third Shared", url: "https://soundcloud.com/x/third" } } });
+  await put("/sharedLists/shareowner/-Lshare1", now);
+  const shareUid = await page.evaluate(() => ftapi.uid);
+  const sharedPage = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn) => { for (let i = 0; i < 80 && !fn(); i++) await wait(100); return fn(); };
+    location.hash = "#discover/list/shareowner.-Lshare1";
+    await until(() => document.querySelectorAll("#dBrowse .hist-entry").length === 3);
+    const out = {
+      title: (document.querySelector("#dBrowse .d-headrow h2") || {}).textContent,
+      facts: [...document.querySelectorAll("#dBrowse .d-facts li")].map((e) => e.textContent).join("|"),
+      songs: [...document.querySelectorAll("#dBrowse .hist-track-title")].map((e) => e.textContent).join(),
+      buttons: [...document.querySelectorAll("#dBrowse .d-actions button span")].map((e) => e.textContent).join("|"),
+      saveOne: document.querySelectorAll("#dBrowse .hist-entry .histeal").length === 3,
+      tab: document.title
+    };
+    // as a member: Save a copy makes a new playlist (a visitor's goes to the crate, as Save all's)
+    const wasMember = document.body.classList.contains("d-member");
+    firetable.discover.testSignedIn(true);
+    document.querySelector('#dBrowse .d-saveall[data-list="shared"]').click();
+    await wait(800);
+    if (!wasMember) firetable.discover.testSignedIn(false);
+    location.hash = "#discover/list/shareowner.-Lnotshared";
+    await until(() => document.querySelector("#dBrowse .d-listgone"));
+    out.gone = (document.querySelector("#dBrowse .d-listgone") || {}).textContent || "";
+    out.back = !!document.querySelector('#dBrowse .d-listgone a[href*="discover"]');
+    location.hash = "#live";
+    await wait(300);
+    return out;
+  });
+  const copies = Object.values((await (await fetch(DB + "/playlists/" + shareUid + ".json?ns=" + NS)).json()) || {}).filter((l) => l && l.name === "Shared Smoke");
+  const copied = copies.length === 1 ? Object.values(copies[0].list || {}).map((t) => t.cid).join() : "";
+  check(sharedPage.title === "Shared Smoke" && sharedPage.facts === "A playlist by sharer|3 songs" && sharedPage.songs === "First Shared,Second Shared,Third Shared" &&
+    /^Play all\|Save a copy$/.test(sharedPage.buttons) && sharedPage.saveOne && /^Shared Smoke · /.test(sharedPage.tab),
+    "a shared playlist shows its name, whose it is, how many songs, the songs in order, Play all and Save a copy (" + JSON.stringify(sharedPage) + ")");
+  check(copied === "shr00000001,shr00000002,999001", "Save a copy makes a new playlist with its songs (" + copies.length + " copies: " + copied + ")");
+  check(/isn't shared any more/.test(sharedPage.gone) && sharedPage.back, "a list that isn't shared says so, with a way back to Discover (" + sharedPage.gone.slice(0, 80) + ")");
+
   console.log("-- the stage's states: the decks open, nothing with only the bot on, Listen live");
   const tableBefore = await (await fetch(DB + "/table.json?ns=" + NS)).json();
   const stageState = async () => page.evaluate(() => {
@@ -1716,6 +1830,8 @@ try {
     const inDec = of("ttSeason");
     out.wear = { inOct, inDec, staff: of("ttStaff"), notStaff: of("ttNotStaff") };
     out.wearOk = inOct === "65" && A.DEFAULTS.includes(inDec) && inDec === A.fallback("ttSeason") && out.wear.staff === "26" && out.wear.notStaff === A.fallback("ttNotStaff");
+    // the Cat tab needs the room's history (js/ttcat.js, read through js/discover-lib.js): there before the tabs are counted
+    await until(() => { firetable.tt.openPicker(false); return document.querySelector('#tt-pickTiers [data-tier="cat"]'); }, 8000);
     out.tabs = { oct: tabsIn(10), dec: tabsIn(12), mar: tabsIn(3), grid: document.querySelectorAll("#tt-pickGrid .tt-pickCell").length };
     document.getElementById("tt-picker").close();
     A.today = realToday;
@@ -2062,6 +2178,237 @@ try {
   check(tt.ledQuiet === "Nothing playing|Last played: Smoke Song · Smoke Artist", "with nobody playing, the songboard says what the stage's card says: Nothing playing over what played last (" + tt.ledQuiet + ")");
   check(tt.liveListen, "Back in Live, Listen live is Live's own (its pill, on one line) (" + tt.liveListenInfo + ")");
   check(tt.off && tt.liveFace && tt.noTtFaceInLive, "Back to Live: Live as it was, with Live's avatars");
+
+  console.log("-- the email theme: /email in chat draws Live as a mail program; folders are Live's views, Flag is Fire, the switch leaves");
+  const ol = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn, ms = 8000) => { for (let t = 0; t < ms; t += 100) { if (fn()) return true; await wait(100); } return false; };
+    const $ = (id) => document.getElementById(id);
+    const shown = (id) => { const el = $(id); return !!el && getComputedStyle(el).display !== "none" && el.getClientRects().length > 0; };
+    const out = {};
+    location.hash = "#live";
+    await wait(300);
+    // as a member (this page is a visitor's): the room's panels in, someone signed in
+    const shellWasIn = !!$("appShell"), loginWas = $("mainGrid").classList.contains("login");
+    if (firetable.appShell && !$("appShell")) $("mainGrid").append(firetable.appShell);
+    $("mainGrid").classList.remove("login");
+    const realUid = ftapi.uid, realName = ftapi.uname;
+    ftapi.uid = "smoke";
+    ftapi.uname = "smoke";
+    const hadSmoke = ftapi.users.smoke ? Object.assign({}, ftapi.users.smoke) : null;
+    ftapi.users.smoke = ftapi.users.smoke || { username: "smoke", status: true };
+    ftapi.events.emit("usersChanged", ftapi.users);
+    await wait(200);
+    localStorage.removeItem("firetableEmail");
+    localStorage.removeItem("firetableEmailDark");
+    // a room that sets its own logo puts it on the element itself (js/init.js)
+    const logoWas = $("roomlogo").style.backgroundImage;
+    $("roomlogo").style.backgroundImage = "url(img/idlogo2.png)";
+    out.before = { inPage: !!document.querySelector("link.ol-css"), stub: firetable.ol.isOn() === false,
+      fetched: performance.getEntriesByType("resource").some((e) => /olskin|ol-chrome|ol-mail|img\/ol\//.test(e.name)) };
+    const player = $("playerArea"), src = player.getAttribute("src");
+    const title = document.title, icon = document.querySelector('link[rel="icon"]').getAttribute("href");
+    const box = $("newchat"), hint = box.getAttribute("placeholder"), view = firetable.nav.view;
+    const look = document.documentElement.getAttribute("data-look");
+    ftapi.events.emit("newChat", { chatID: "smkol" + Date.now(), feedID: "f", id: "dj1", name: "dj1", txt: "ol test", time: Date.now() });
+    // typed in chat
+    box.value = "/email";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    out.on = await until(() => document.body.classList.contains("ol-skin") && firetable.ol.isOn() && $("ol-folders") && $("ol-ribbon"));
+    await wait(300);
+    out.kept = localStorage.getItem("firetableEmail") === "1";
+    out.light = document.documentElement.getAttribute("data-look") === "light";
+    out.tab = [document.title, document.querySelector('link[rel="icon"]').getAttribute("href")].join(" | ");
+    out.tabOk = /^Mail - .+ - Outlook$/.test(document.title) && /img\/ol\/mail\.svg/.test(document.querySelector('link[rel="icon"]').getAttribute("href"));
+    // the song is the message: its subject, who it's from, the theme as its category
+    const words = (id) => $(id).textContent.replace(/\s+/g, " ").trim();
+    out.subject = words("ol-subject");
+    out.message = out.subject === (words("artist") ? words("artist") + " - " + words("track") : words("track")) && words("ol-from").length > 0 && /^To: /.test(words("ol-to"));
+    out.pill = !$("themeSlot") || $("themeSlot").closest("#ol-cat") !== null;
+    // nothing of the stage shows: no decks, no fire, no video; faces are initials
+    out.plain = !shown("deck") && getComputedStyle($("fyre")).visibility === "hidden" && getComputedStyle($("screenBox")).opacity === "0";
+    out.plainInfo = [shown("deck"), getComputedStyle($("fyre")).visibility, getComputedStyle($("screenBox")).opacity, document.querySelectorAll(".ft-avatar:not(.skel):not([data-ol-i])").length].join("|");
+    const face = document.querySelector("#chats .ft-avatar[data-ol-i]");
+    out.faces = !!face && /^"?[A-Z0-9]{1,2}"?$/.test(getComputedStyle(face, "::before").content) && document.querySelectorAll(".ft-avatar:not(.skel):not([data-ol-i])").length === 0;
+    // the folders are Live's views
+    const folder = (name) => document.querySelector('#ol-folders [data-ol-list="' + name + '"]');
+    const VIEW = { drafts: "playlists", notes: "cards", inbox: "history" }; // Live's view changes after a short fade
+    const at = async (name) => { folder(name).click(); await until(() => !VIEW[name] || firetable.nav.view === VIEW[name], 3000); await wait(150); return document.body.getAttribute("data-ol-list") + ":" + firetable.nav.view; };
+    out.folders = [await at("drafts"), shown("queuebox") && !shown("thehistoryWrap"), await at("notes"), shown("cardsWrap"), await at("people"), shown("usersbox") && !shown("cardsWrap"),
+      await at("inbox"), shown("thehistoryWrap") && !shown("usersbox")].join(",");
+    // who's here and who's away is a badge on each face's lower right (a tick, or a clock), on top of the face
+    await at("people");
+    out.presence = [...document.querySelectorAll("#allUsers .prson")].filter((r) => r.querySelector(".pe-dot")).map((r) => {
+      const d = r.querySelector(".pe-dot"), b = d.getBoundingClientRect(), f = r.querySelector(".ft-avatar").getBoundingClientRect();
+      return b.width === 10 && Math.abs(b.right - f.right) <= 1 && Math.abs(b.bottom - f.bottom) <= 1 && getComputedStyle(d).zIndex === "3" &&
+        getComputedStyle(d, "::after").maskImage.includes("svg");
+    }).join(",");
+    // one type for the list: headings 12px semibold, names 14px, what's said about them 12px; no capitals, italics or spacing
+    $("pe-audience").insertAdjacentHTML("beforeend", '<h3 class="pe-group pe-audHead smkolAud"><span class="material-symbols-outlined" aria-hidden="true">radio</span>On the radio <span>1</span></h3>' +
+      '<ul class="pe-audList smkolAud"><li class="pe-audRow"><span class="pe-flag"></span><span class="pe-audName">Austria</span><span class="pe-audN">1</span></li></ul>');
+    const audWas = $("pe-audience").hidden;
+    $("pe-audience").hidden = false;
+    const type = (sel) => [...document.querySelectorAll("#usersbox " + sel)].filter((e) => e.offsetParent).map((e) => { const c = getComputedStyle(e);
+      return [c.fontSize, c.fontWeight, c.fontStyle, c.textTransform === "uppercase" ? "caps" : "", c.letterSpacing].join("/"); });
+    const all = (list, want) => list.length > 0 && list.every((t) => t === want);
+    out.peopleType = [all(type(".waitlist-label, .pe-groupHead, .pe-audHead"), "12px/600/normal//normal"), all(type(".prsnName, .waitlist-name, .pe-audName"), "14px/400/normal//normal"),
+      all(type(".pe-you, .pe-next, .pe-plays, .pe-audN, .waitlist-empty-msg, .pe-count"), "12px/400/normal//normal")].join(",");
+    document.querySelectorAll(".smkolAud").forEach((e) => e.remove());
+    $("pe-audience").hidden = audWas;
+    await at("inbox");
+    // Live changing its own view moves the folder
+    firetable.nav.setView("playlists");
+    await until(() => document.body.getAttribute("data-ol-list") === "drafts", 3000);
+    out.follows = document.body.getAttribute("data-ol-list") === "drafts" && folder("drafts").getAttribute("aria-current") === "true";
+    // Search filters the folder you're in
+    const q = $("ol-q");
+    q.value = "moon";
+    q.dispatchEvent(new Event("input", { bubbles: true }));
+    out.search = $("queueFilter").value === "moon";
+    // and what it typed leaves with the folder
+    folder("inbox").click();
+    out.search = out.search && $("queueFilter").value === "" && q.value === "";
+    await at("drafts");
+    // the ribbon is the player bar's own buttons, renamed; every one says what it really is
+    const as = (id) => { const el = $(id); return el ? el.getAttribute("data-ol-as") : "none"; };
+    out.ribbon = [as("fire"), as("grab"), as("st-grabPick"), as("snoozeBtn"), as("songlink"), as("skipTrigger")].join(",");
+    out.inBar = $("fire").closest("#dMini") !== null && $("ol-ribbon").closest("#dMini") !== null;
+    out.named = [...document.querySelectorAll("[data-ol]")].every((b) => (b.getAttribute("aria-label") || b.getAttribute("title") || b.textContent).trim().length > 0);
+    // Flag and the message's thumbs-up are Fire itself
+    let fires = 0;
+    const count = (e) => { if (e.target.closest("#fire")) { fires++; e.stopPropagation(); e.preventDefault(); } };
+    window.addEventListener("click", count, true);
+    $("fire").hidden = false;
+    $("ol-like").hidden = false;
+    $("ol-like").click();
+    window.removeEventListener("click", count, true);
+    out.fire = fires === 1;
+    // Reply starts a line to the DJ in the chat box; the box is "Reply all"
+    box.value = "";
+    $("ol-reply").click();
+    const dj = (firetable.song || {}).djname;
+    out.reply = document.activeElement === box && box.getAttribute("placeholder") === "Reply all" && (!dj || box.value === "@" + dj + " ");
+    box.value = "";
+    // View: the screen comes back in the message when asked for
+    $("ol-tab-view").click();
+    $("ol-media").click();
+    await wait(100);
+    out.view = document.body.getAttribute("data-ol-tab") === "view" && document.body.classList.contains("ol-media") && $("ol-media").getAttribute("aria-pressed") === "true" && shown("pv-vol") && !shown("ol-new");
+    $("ol-media").click();
+    $("ol-tab-home").click();
+    // the room's logo never shows in the bar along the top, even one set on the element itself
+    out.logo = getComputedStyle($("roomlogo")).backgroundSize === "0px 0px" && getComputedStyle($("roomlogo"), "::after").content === '"Outlook"';
+    // a song starting is a line in the thread: its note sits beside its words, not on them
+    $("chats").insertAdjacentHTML("beforeend", '<div class="newChat nowplayn npmsgsmkol"><span class="material-symbols-outlined" aria-hidden="true">music_note_2</span>' +
+      '<div class="npmsg">DJ <strong>dj1</strong> started playing <strong>A Song</strong> by <strong>Someone</strong></div><span class="chatTime npmsg-time">11:49am</span><span class="npmsg-fires"></span></div>');
+    const line = $("chats").querySelector(".npmsgsmkol"), note = line.querySelector(".material-symbols-outlined").getBoundingClientRect(), said = line.querySelector(".npmsg").getBoundingClientRect();
+    out.songLine = note.width > 0 && note.right <= said.left + 0.5 && getComputedStyle(line.querySelector(".material-symbols-outlined")).position === "static";
+    line.remove();
+    // Dark mode, in View: the program's dark theme, the theme's own (the room's look is left alone), kept on this device
+    const bg = () => getComputedStyle(document.body).backgroundColor;
+    const lightBg = bg();
+    $("ol-dark").click();
+    await wait(100);
+    out.dark = document.body.classList.contains("ol-dark") && document.documentElement.getAttribute("data-look") === null && $("ol-dark").getAttribute("aria-pressed") === "true" &&
+      localStorage.getItem("firetableEmailDark") === "1" && bg() === "rgb(31, 31, 31)" && getComputedStyle($("topbar")).backgroundColor === "rgb(10, 10, 10)";
+    out.darkInfo = [bg(), getComputedStyle($("topbar")).backgroundColor, document.documentElement.getAttribute("data-look")].join(" | ");
+    $("ol-dark").click();
+    await wait(100);
+    out.dark = out.dark && !document.body.classList.contains("ol-dark") && document.documentElement.getAttribute("data-look") === "light" && bg() === lightBg && localStorage.getItem("firetableEmailDark") === null;
+    // the volume (View's Zoom) is the program's slider: pointing at it doesn't fill it in the song's colour
+    const vol = $("pv-vol");
+    if (vol) {
+      const rules = [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules]; } catch (e) { return []; } });
+      const flat = (list) => list.flatMap((r) => r.cssRules && r.cssRules.length && !r.selectorText ? flat([...r.cssRules]) : [r]);
+      const hover = flat(rules).filter((r) => r.selectorText && /\.pb-vol:hover/.test(r.selectorText) && /#pv-vol/.test(r.selectorText));
+      out.volHover = hover.some((r) => /ol-skin/.test(r.selectorText) && r.style.backgroundImage === "none") + "," + (getComputedStyle(vol).backgroundImage === "none");
+    } else out.volHover = "no slider";
+    // a notice with a button (Saved, Undo) is there to be pressed while it shows, and gone from the page after:
+    // it mustn't lie unseen over the reply box, taking its clicks
+    const toast = $("ft-toast");
+    firetable.ui.toast("Saved to Default Playlist", "success", { duration: 400, action: { label: "Undo", fn() {} } });
+    await until(() => toast.classList.contains("show"), 2000);
+    await wait(250);
+    const undo = toast.querySelector(".ft-toast-action").getBoundingClientRect();
+    const pressable = document.elementFromPoint(undo.left + undo.width / 2, undo.top + undo.height / 2) === toast.querySelector(".ft-toast-action");
+    await until(() => !toast.classList.contains("show") && getComputedStyle(toast).display === "none", 3000);
+    const reply = box.getBoundingClientRect();
+    out.toastGone = pressable + "," + (getComputedStyle(toast).display === "none") + "," +
+      [0.1, 0.5, 0.9].every((f) => document.elementFromPoint(reply.left + reply.width * f, reply.top + reply.height / 2) === box);
+    // Conversation History is the chat: the message's side (a phone's way over to it), the reply box ready, and Back undoes it
+    const convo = $("ol-fChat");
+    convo.click();
+    await wait(100);
+    out.convo = [convo.tagName === "BUTTON" && /chat/i.test(convo.title), document.body.getAttribute("data-ol-pane") === "read", document.body.classList.contains("ol-convo"), document.activeElement === box].join();
+    $("ol-back").click();
+    out.convo += "," + (document.body.getAttribute("data-ol-pane") === "list" && !document.body.classList.contains("ol-convo"));
+    box.blur();
+    // folding the folders is kept
+    $("ol-menu").click();
+    out.fold = document.body.getAttribute("data-ol-nav") === "shut" && !shown("ol-folders") && localStorage.getItem("firetableEmailNav") === "0";
+    $("ol-menu").click();
+    out.fold = out.fold && shown("ol-folders") && localStorage.getItem("firetableEmailNav") === null;
+    // only for someone signed in: a visitor sees the site as it is, and the theme is back with them
+    ftapi.uid = null;
+    document.body.classList.add("smk-ol");
+    out.visitor = await until(() => !document.body.classList.contains("ol-skin") && document.title !== out.tab.split(" | ")[0]);
+    ftapi.uid = "smoke";
+    document.body.classList.remove("smk-ol");
+    out.back = await until(() => document.body.classList.contains("ol-skin"));
+    // Discover is itself
+    document.body.classList.add("ft-discover");
+    out.discover = await until(() => !document.body.classList.contains("ol-skin"));
+    document.body.classList.remove("ft-discover");
+    await until(() => document.body.classList.contains("ol-skin"));
+    out.same = $("playerArea") === player && player.getAttribute("src") === src;
+    // the way out: the switch at the top right
+    $("ol-exit").click();
+    await wait(300);
+    out.off = !document.body.classList.contains("ol-skin") && !firetable.ol.isOn() && localStorage.getItem("firetableEmail") === null && !shown("ol-folders") && !shown("ol-read") &&
+      !document.body.hasAttribute("data-ol-list") && document.documentElement.getAttribute("data-look") === look;
+    out.restored = document.title === title && document.querySelector('link[rel="icon"]').getAttribute("href") === icon && box.getAttribute("placeholder") === hint &&
+      $("queueFilter").value === "" && (!$("themeSlot") || $("themeSlot").closest("#ol-cat") === null);
+    out.restoredInfo = [document.title, box.getAttribute("placeholder"), $("queueFilter").value].join(" | ");
+    // the other ways in and out: Email view in the account menu (a switch that says which it is), and /outlook
+    const item = $("nav-emailView");
+    out.item = !!item && item.getAttribute("aria-checked") === "false" && item.querySelector("i").textContent === "mail";
+    item.click();
+    out.itemOn = await until(() => document.body.classList.contains("ol-skin") && item.getAttribute("aria-checked") === "true");
+    box.value = "/outlook";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    out.outlook = await until(() => !document.body.classList.contains("ol-skin") && item.getAttribute("aria-checked") === "false" && document.title === title);
+    firetable.nav.setView(view);
+    ftapi.uid = realUid;
+    ftapi.uname = realName;
+    if (hadSmoke) ftapi.users.smoke = hadSmoke; else delete ftapi.users.smoke;
+    ftapi.events.emit("usersChanged", ftapi.users);
+    if (!shellWasIn) (firetable.appShell = $("appShell")).remove();
+    $("mainGrid").classList.toggle("login", loginWas);
+    localStorage.removeItem("firetableEmailNav");
+    $("roomlogo").style.backgroundImage = logoWas;
+    return out;
+  });
+  check(!ol.before.inPage && !ol.before.fetched && ol.before.stub, "nothing of the email theme (its scripts, stylesheets or icon) is fetched until someone goes in (" + JSON.stringify(ol.before) + ")");
+  check(ol.on && ol.kept && ol.light, "/email in chat turns the email theme on, light whatever the look, and it's kept on this device");
+  check(ol.tabOk, "the tab is a mailbox's while it's on: its title and its icon (" + ol.tab + ")");
+  check(ol.message && ol.pill, "the song is the message: its subject is the artist and title, it's from the DJ, and the room's theme is its category (" + ol.subject + ")");
+  check(ol.plain && ol.faces && ol.logo, "no decks, fire, video or logo show, and every face is its initials (" + ol.plainInfo + ")");
+  check(ol.presence && !ol.presence.includes("false"), "People: here or away is a badge on the face's lower right, not under it (" + ol.presence + ")");
+  check(ol.peopleType === "true,true,true", "People is set in one type: headings, names, and what's said about them (" + ol.peopleType + ")");
+  check(ol.volHover === "true,true", "the volume keeps the program's plain slider when pointed at (" + ol.volHover + ")");
+  check(ol.toastGone === "true,true,true", "a notice with a button can be pressed while it shows, and is off the page after: the reply box under it takes clicks (" + ol.toastGone + ")");
+  check(ol.convo === "true,true,true,true,true", "Conversation History opens the chat, the reply box ready, and Back returns to the list (" + ol.convo + ")");
+  check(ol.songLine, "a song starting is a line in the thread, its note beside its words");
+  check(ol.dark, "Dark mode, in View, draws the program's dark theme and back, and is kept on this device (" + ol.darkInfo + ")");
+  check(ol.folders === "drafts:playlists,true,notes:cards,true,people:cards,true,inbox:history,true" && ol.follows, "the folders are Live's views: Inbox is Recent, Drafts your playlists, Notes your cards, the group who's here (" + ol.folders + ")");
+  check(ol.search, "Search filters the folder you're in");
+  check(ol.ribbon === "Flag,Archive,Move to,Snooze,Forward,Delete" && ol.inBar && ol.named, "the ribbon is the player bar's own buttons, renamed, each with its real name (" + ol.ribbon + ")");
+  check(ol.fire && ol.reply, "the message's thumbs-up is Fire, and Reply starts a line to the DJ in the chat box");
+  check(ol.view && ol.fold, "View has the volume and brings the screen back when asked; the folders fold, and stay folded");
+  check(ol.visitor && ol.back && ol.discover, "a visitor never sees it, and Discover is itself; it's back with Live and the member");
+  check(ol.same, "going in and out never touches the room's player (the same frame, the same video)");
+  check(ol.off && ol.restored, "the New Outlook switch leaves: Live as it was, its title, icon, look and chat box back (" + ol.restoredInfo + ")");
+  check(ol.item && ol.itemOn && ol.outlook, "Email view in the account menu (a mail icon and a switch) goes in, and /outlook is /email (" + [ol.item, ol.itemOn, ol.outlook] + ")");
 
   console.log("-- the stage's volume slider (a native range input)");
   const vol = await page.evaluate(async () => {
@@ -2651,7 +2998,7 @@ try {
     return out;
   });
   check(wlCard.wl.open && wlCard.wl.facts === "Name=wl1|Role=Member|Status=Here|DJ=Waitlist, 1 of 3", "a waitlist avatar's card shows their place in line (" + JSON.stringify(wlCard.wl) + ")");
-  check(wlCard.wl.actions === "chat-at:@ in chat|remove-from-deck:Remove from waitlist|toggle-bus:Send wl1 home: after a song or more, or in a while|toggle-block:Block",
+  check(wlCard.wl.actions === "chat-at:@ in chat|remove-from-deck:Remove from waitlist|toggle-bus:Send wl1 home: after a song or more, or in a while|toggle-block:Block|mod-menu:Mod actions: mute, Resident DJ, waitlist place",
     "mods get the deck's actions on the waitlist: remove and the bus, no \"Add to deck\" (" + wlCard.wl.actions + ")");
   check(wlCard.deck.open && /DJ=On deck\|This turn=2 plays\|Leaving=After next play/.test(wlCard.deck.facts) && /remove-from-deck:Remove from deck\|toggle-bus:dj2 steps down after next play: change or let them stay/.test(wlCard.deck.actions),
     "the on-deck card still shows plays, in the people list's words (it was 2/∞), and its actions (" + JSON.stringify(wlCard.deck) + ")");
@@ -2663,6 +3010,21 @@ try {
     wlCard.self.actions === "toggle-bus:You're stepping down after next play: change or stay|step-down:Leave the waitlist",
     "your own waitlist card lets you take the bus or leave the waitlist (" + JSON.stringify(wlCard.self) + ")");
   check(wlCard.redraw.open && wlCard.redraw.anchored && /DJ=Waitlist, 2 of 3/.test(wlCard.redraw.facts), "an open card follows its person when the waitlist redraws (" + JSON.stringify(wlCard.redraw) + ")");
+  // the card's mod menu (js/mod-kit.js): mute, Resident DJ, a place in the waitlist
+  const modMenu = await page.evaluate(async () => {
+    await firetable.ui.loadModTools();
+    firetable.modKit.cardMenu(document.querySelector("header") || document.body, "wl1");
+    await new Promise((r) => setTimeout(r, 300));
+    const m = document.getElementById("modCardMenu");
+    const out = { open: m.matches(":popover-open"), who: document.getElementById("modCardWho").textContent, items: [...m.querySelectorAll("[data-mk]")].map((b) => b.getAttribute("data-mk")).join() };
+    m.hidePopover();
+    firetable.modKit.cardMenu(document.querySelector("header") || document.body, "boss");
+    out.boss = [...m.querySelectorAll("[data-mk]")].map((b) => b.getAttribute("data-mk")).join();
+    m.hidePopover();
+    return out;
+  });
+  check(modMenu.open && modMenu.who === "wl1" && modMenu.items === "mute:15m,mute:1h,mute:1d,resident,move:top,move:1,move:3" && modMenu.boss === "move:top,move:2",
+    "a mod's card menu: mute and Resident DJ for a member, a place in the waitlist for anyone (" + JSON.stringify(modMenu) + ")");
   await put("/waitlist", null);
   await put("/table", [{ name: "dj1", id: "dj1", plays: 1 }, { name: "dj2", id: "dj2", plays: 0 }]);
 
@@ -2862,7 +3224,40 @@ try {
     await close();
     return out;
   });
+  // real clicks on the bar (js/bar-tap.js): beside a control (sel), by its box; or in the empty stretch after it
+  // ("after": midway to the next control on its right). Resolves whether the full-screen player opened, and closes it.
+  const barSpot = (sel, where) => page.evaluate(([sel, where]) => {
+    const bar = document.getElementById("dMini");
+    // the first match that's on screen (which of the song's buttons the bar has depends on who's looking), else play
+    const el = [...bar.querySelectorAll(sel)].find((x) => x.offsetParent && x.getBoundingClientRect().width) || bar.querySelector(".pb-main");
+    const box = bar.getBoundingClientRect(), b = el.getBoundingClientRect();
+    const midX = b.left + b.width / 2, midY = b.top + b.height / 2;
+    if (where === "above") return [midX, (box.top + b.top) / 2];
+    if (where === "below") return [midX, (b.bottom + box.bottom) / 2];
+    if (where === "left") return [b.left - 6, midY];
+    if (where === "right") return [b.right + 6, midY];
+    // the nearest control to its right that doesn't open the player itself
+    const next = [...bar.querySelectorAll("button, a, input")].filter((el) => el.offsetParent && !el.classList.contains("d-mini-open"))
+      .map((el) => el.getBoundingClientRect().left).filter((x) => x > b.right + 1).sort((x, y) => x - y)[0];
+    return [(b.right + (next || box.right)) / 2, midY, Math.round((next || box.right) - b.right)];
+  }, [sel, where]);
+  const barClick = async (sel, where) => {
+    const at = await barSpot(sel, where);
+    // the control itself isn't what's under the pointer: the bar's own space is
+    const onBar = await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return !!el && !!el.closest("#dMini") && !el.closest("button, a, input"); }, at);
+    await page.mouse.click(at[0], at[1]);
+    await sleep(300);
+    const open = await page.evaluate(() => document.body.classList.contains("pv-full-on"));
+    // closed all the way (it shrinks back into the bar, over it meanwhile) before the next click
+    if (open) await page.evaluate(() => document.getElementById("pv-fclose").click());
+    await page.waitForFunction(() => !document.body.classList.contains("pv-full-on"), null, { timeout: 5000 });
+    return (onBar ? "" : "not the bar's space: ") + (open ? "opens" : "stays");
+  };
+  const phoneTaps = { above: await barClick(".pb-keep :is(button, a)", "above"), below: await barClick(".pb-main", "below"), beside: await barClick(".pb-keep :is(button, a)", "left"),
+    blank: await barClick(".pb-title .d-sheetlink", "after") };
   await page.setViewportSize({ width: 1280, height: 720 });
+  check(phoneTaps.above === "stays" && phoneTaps.below === "stays" && phoneTaps.beside === "stays" && phoneTaps.blank === "opens",
+    "phone: a tap that just misses a button (above or beside the song's first button, below play) doesn't open the full-screen player; the blank space after the title does (" + JSON.stringify(phoneTaps) + ")");
   check(phoneRow.inBar && phoneRow.fire === "44x44" && phoneRow.main === "44x44" && phoneRow.grab === "44x44" && phoneRow.pick === "hidden" && phoneRow.open === "gone" && phoneRow.text >= 140,
     "phone: Fire, Grab and play are 44px, the ▾ and ⌃ are gone from the bar, and the song has more room (" + JSON.stringify(phoneRow) + ")");
   check(phoneRow.fireWord === "none", "phone: Fire is its flame alone, the word stays for computers (" + phoneRow.fireWord + ")");
@@ -2881,11 +3276,6 @@ try {
     out.pill = parseFloat(getComputedStyle(bar.querySelector(".pb-kind")).fontSize);
     const status = bar.querySelector(".pb-src > span:last-child");
     out.status = status ? Math.round(status.getBoundingClientRect().width) + ":" + (status.textContent.length > 0) : "none";
-    // a click on the bar's own space
-    bar.querySelector(".pb-now").dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    await wait(300);
-    out.spaceOpens = isOpen();
-    await close();
     // the title is still the song's page
     const link = bar.querySelector("#pv-title .d-sheetlink");
     if (link) link.click();
@@ -2898,7 +3288,37 @@ try {
   });
   check(wideBar.expand === "gone" && wideBar.pill === 0 && /^1:true$/.test(wideBar.status),
     "computer: no ⌃ and no LIVE pill on the bar; who's on deck stays for screen readers (" + JSON.stringify(wideBar) + ")");
-  check(wideBar.spaceOpens && wideBar.titleSheet, "computer: a click on the bar opens the full-screen player; the title still opens the song's page (" + JSON.stringify(wideBar) + ")");
+  check(wideBar.titleSheet, "computer: the title still opens the song's page, not the full-screen player (" + JSON.stringify(wideBar) + ")");
+
+  console.log("-- the bar opens the full-screen player from its empty stretches only: a near miss of a button or a slider does nothing (js/bar-tap.js)");
+  const wideTaps = {
+    aboveKeep: await barClick(".pb-keep :is(button, a)", "above"), besideKeep: await barClick(".pb-keep :is(button, a)", "left"), belowPlay: await barClick(".pb-main", "below"), besidePlay: await barClick(".pb-main", "right"),
+    aboveVolume: await barClick("#pv-vol", "above"), belowVolume: await barClick("#pv-vol", "below"), byHairline: await barClick("#songlink", "right"),
+    aboveFull: await barClick("#fullscreenBtn", "above"), underTitle: await barClick("#pv-title .d-sheetlink", "above"),
+    afterPlay: await barClick(".pb-main", "after"), afterTitle: await barClick("#pv-title .d-sheetlink", "after")
+  };
+  const stretch = (await barSpot(".pb-main", "after"))[2];
+  check(["aboveKeep", "besideKeep", "belowPlay", "besidePlay", "aboveVolume", "belowVolume", "byHairline", "aboveFull", "underTitle"].every((k) => wideTaps[k] === "stays"),
+    "computer: a click just above, below or beside the song's buttons, play, the volume, full screen or the title does nothing (" + JSON.stringify(wideTaps) + ")");
+  check(wideTaps.afterPlay === "opens" && wideTaps.afterTitle === "opens" && stretch > 60,
+    "computer: the empty stretches (after the title, between play and the tools: " + stretch + "px) still open it (" + JSON.stringify(wideTaps) + ")");
+  // the hand shows only where a click would open it
+  const hand = async (sel, where) => {
+    const at = await barSpot(sel, where);
+    await page.mouse.move(at[0], at[1]);
+    return page.evaluate(() => getComputedStyle(document.getElementById("dMini")).cursor);
+  };
+  const hands = { empty: await hand(".pb-main", "after"), near: await hand(".pb-main", "right"), above: await hand("#pv-vol", "above"), back: await hand("#pv-title .d-sheetlink", "after") };
+  check(hands.empty === "pointer" && hands.near !== "pointer" && hands.above !== "pointer" && hands.back === "pointer",
+    "computer: the mouse is a hand over the bar only where a click opens the player (" + JSON.stringify(hands) + ")");
+  // the keyboard's way in is the cover (Enter on it), whatever is beside it
+  await page.focus("#pv-art");
+  await page.keyboard.press("Enter");
+  await sleep(300);
+  const coverKey = await page.evaluate(() => document.body.classList.contains("pv-full-on"));
+  await page.evaluate(() => document.getElementById("pv-fclose").click());
+  await sleep(500);
+  check(coverKey, "the cover still opens the full-screen player from the keyboard");
 
   console.log("-- the bar's Fire says its word from 1440px, as the bar's other words (the owner, November 25, 2026)");
   const fireWord = async (w, h) => {
@@ -3337,6 +3757,18 @@ try {
     out.edge.drag = fill.style.width + "|" + track.classList.contains("is-scrubbing") + "|" + (tip() ? tip().textContent : "none");
     seekEl.dispatchEvent(new Event("change", { bubbles: true }));
     out.edge.let = !track.classList.contains("is-scrubbing") && !tip();
+    // a click that just misses the progress line doesn't open the full-screen player; lower down, over the
+    // song's length (clear of every button), it does (js/bar-tap.js)
+    const lenBox = document.getElementById("dLen").getBoundingClientRect(), lineBox = track.getBoundingClientRect();
+    const clickAt = async (y) => {
+      el().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: lenBox.left + lenBox.width / 2, clientY: y }));
+      await wait(300);
+      const open = document.body.classList.contains("pv-full-on");
+      if (open) { firetable.discover.closeFull(); await wait(500); }
+      return open;
+    };
+    out.edge.missStays = !(await clickAt(lineBox.bottom + 6));
+    out.edge.lowerOpens = await clickAt(lenBox.top + lenBox.height / 2);
     document.querySelector("#dMini .pb-main").click();
     await wait(100);
     out.paused = snap().cls;
@@ -3463,6 +3895,7 @@ try {
     "the progress is a line along the bar's whole top edge, and the transport is previous, play, next (" + JSON.stringify(bar.edge) + ")");
   check(bar.edge.tip === "1:40" && bar.edge.drag === "25%|true|0:50" && bar.edge.let && bar.live.noTip,
     "pointing at the progress shows the time under the pointer, dragging moves the fill, and the room's song shows neither (" + JSON.stringify(bar.edge) + ")");
+  check(bar.edge.missStays && bar.edge.lowerOpens, "a click that just misses the progress line doesn't open the full-screen player; clear of it, the bar's empty space does (" + JSON.stringify(bar.edge) + ")");
 
   console.log("-- at 1440, where the bar's words show, play stays in its exact middle beside a pick's tools, in Discover and in Live");
   const barSize = dPage.viewportSize();
@@ -4091,6 +4524,7 @@ try {
     "the picture's script loads the first time one is made, not with the page, and names the file after the chart (" + (download ? download.suggestedFilename() : "no download") + ")");
   await dPage.click("#dBrowse .d-share");
   await dPage.click('#dMenu [data-share="embed"]');
+  await dPage.waitForSelector("#dEmbedBox[open] textarea", { timeout: 15000 }).catch(() => {}); // js/chart-embed.js, loaded the first time
   const embedCode = await dPage.$eval("#dEmbedBox textarea", (el) => el.value).catch(() => "");
   await dPage.evaluate(() => document.getElementById("dEmbedBox").close());
   check(/<iframe src="http:\/\/127\.0\.0\.1:\d+\/embed\/chart\/\?period=week" /.test(embedCode), "Put it on your site gives the iframe code for the latest week (" + embedCode.slice(0, 90) + ")");
@@ -6376,6 +6810,8 @@ console.log("-- the empty stage: Nothing playing, what played last, then the son
 console.log("-- the live stage for other sites (embed/stage/)");
 {
   const NS2 = NS + "-stage", put2 = putAs(NS2);
+  // its own namespace gets the tests' rules too, with the database's indexes: the stage asks for who's online by status, as the live database allows
+  await fetch(DB + "/.settings/rules.json?ns=" + NS2, { method: "PUT", headers: { Authorization: "Bearer owner" }, body: readFileSync(new URL("./database.rules.json", import.meta.url)) });
   const htaccess = readFileSync(join(ROOT, ".htaccess"), "utf8");
   const stageBlock = (htaccess.match(/<If "%\{REQUEST_URI\} =~ m#\^\/embed\/stage\/#">([\s\S]*?)<\/If>/) || ["", ""])[1];
   const stagePolicy = (stageBlock.match(/Content-Security-Policy "([^"]+)"/) || ["", ""])[1];
@@ -6520,6 +6956,342 @@ console.log("-- the live stage for other sites (embed/stage/)");
   } finally {
     await stageCtx.close();
     site2.server.close();
+  }
+}
+
+// The chat's GIF picker (js/gif-picker.js) and the chat in its own window
+// (js/popout.js): a site with a klipyKey, KLIPY answered here (page.route).
+console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent as a link alone; and pop out chat");
+{
+  const siteG = await serveSite({ csp: CSP, configJs: CONFIG.replace(/youtubeKey:/, 'klipyKey: "smoke-klipy", youtubeKey:') });
+  const gCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const asked = [], shared = [];
+  let failNext = 0;
+  const gif = (id, title) => ({ id, slug: "slug-" + id, title, type: "gif", file: {
+    md: { gif: { url: "https://static.klipy.com/ii/" + id + "/md.gif", width: 300, height: 200 } },
+    sm: { webp: { url: "https://static.klipy.com/ii/" + id + "/sm.webp", width: 150, height: 100 }, jpg: { url: "https://static.klipy.com/ii/" + id + "/sm.jpg", width: 150, height: 100 } }
+  } });
+  await gCtx.route("https://api.klipy.com/**", async (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    if (req.method() === "POST") { shared.push({ path: u.pathname, body: req.postDataJSON() }); return route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }); }
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "GET, POST" } });
+    asked.push(u.pathname + u.search);
+    if (failNext) { failNext--; return route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": "*" }, body: "busy" }); }
+    const q = u.searchParams.get("q");
+    const data = q ? [gif("c1", "Cat one"), gif("c2", "Cat two")] : [gif("t1", "Trend one"), gif("t2", "Trend two"), gif("t3", "Trend three")];
+    return route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
+      body: JSON.stringify({ result: true, data: { data, current_page: 1, per_page: 24, has_next: false } }) });
+  });
+  // KLIPY's pictures: a 1×1 GIF
+  const pixel = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  await gCtx.route(/^https:\/\/static\d?\.klipy\.com\//, (route) => route.fulfill({ status: 200, contentType: "image/gif", body: pixel }));
+  const gp = await gCtx.newPage();
+  gp.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("GIFs: " + e.message); });
+  try {
+    await openPage(gp, siteG.SITE + "#live");
+    await gp.waitForFunction(() => window.firetable && firetable.started, null, { timeout: 30000 });
+    // a member, with the chat on screen (smoke has no sign-in: the panels put back by hand)
+    const off = await gp.evaluate(async () => {
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
+      ftapi.uid = "smoke";
+      const box = document.getElementById("newchat"), btn = document.getElementById("chatAdd");
+      box.disabled = true;
+      await new Promise((r) => setTimeout(r, 20));
+      const out = { shown: !btn.hidden && !document.getElementById("pickGif").hidden && document.getElementById("pickImage").hidden, offWithBox: btn.disabled };
+      box.disabled = false;
+      await new Promise((r) => setTimeout(r, 20));
+      out.onWithBox = !btn.disabled;
+      return out;
+    });
+    check(off.shown && off.offWithBox && off.onWithBox, "with a klipyKey, the chat box has a \"+\" with GIF in its menu (and no Picture), off while the box is (" + JSON.stringify(off) + ")");
+    await gp.click("#chatAdd");
+    await gp.click("#pickGif");
+    await gp.waitForFunction(() => document.querySelectorAll("#gifPicker .gif-item").length === 3, null, { timeout: 10000 }).catch(() => {});
+    const opened = await gp.evaluate(() => {
+      const el = document.getElementById("gifPicker");
+      return {
+        open: el.matches(":popover-open"), focus: document.activeElement && document.activeElement.className,
+        placeholder: el.querySelector(".gif-search").placeholder, credit: el.querySelector(".gif-credit").textContent,
+        order: [...el.querySelectorAll(".gif-item")].map((b) => b.getAttribute("aria-label")).join(),
+        pics: [...el.querySelectorAll(".gif-item img")].map((i) => i.getAttribute("src")).join(),
+        expanded: document.getElementById("chatAdd").getAttribute("aria-expanded"), menu: document.getElementById("chatAddMenu").matches(":popover-open"),
+        css: !!document.getElementById("gif-picker-css"),
+        fill: [...el.querySelectorAll(".gif-item")].every((b) => b.getBoundingClientRect().height >= parseFloat(getComputedStyle(el.querySelector(".gif-grid")).gridAutoRows) - 1)
+      };
+    });
+    check(opened.open && opened.focus === "gif-search" && opened.placeholder === "Search KLIPY" && /Powered by KLIPY/.test(opened.credit) &&
+      opened.order === "Trend one,Trend two,Trend three" && /t1\/sm\.webp/.test(opened.pics) && opened.expanded === "true" && !opened.menu && opened.css && opened.fill,
+      "the GIF button opens the picker on what's trending, in KLIPY's order, each GIF filling its row, with its search box focused and KLIPY's credit (" + JSON.stringify(opened) + ")");
+    const first = asked[0] ? new URL("https://x" + asked[0]) : null;
+    check(!!first && /\/api\/v1\/smoke-klipy\/gifs\/trending$/.test(first.pathname) && first.searchParams.get("content_filter") === "medium" &&
+      /^[\w-]{8,}$/.test(first.searchParams.get("customer_id") || "") && first.searchParams.get("customer_id") !== "smoke",
+      "KLIPY is asked with the app's key, content_filter=medium and this device's own id, never the account's (" + asked[0] + ")");
+    // a search that fails says so, with Try again
+    failNext = 1;
+    await gp.fill("#gifPicker .gif-search", "cats");
+    await gp.waitForFunction(() => /didn't load/.test(document.querySelector("#gifPicker .gif-status").textContent), null, { timeout: 5000 }).catch(() => {});
+    const failed = await gp.evaluate(() => ({ status: document.querySelector("#gifPicker .gif-status").textContent, retry: !!document.querySelector("#gifPicker .gif-retry") }));
+    check(/The GIFs didn't load \(KLIPY answered 503\)/.test(failed.status) && failed.retry, "a search that fails says what failed, with Try again (" + JSON.stringify(failed) + ")");
+    await gp.click("#gifPicker .gif-retry");
+    await gp.waitForFunction(() => document.querySelectorAll("#gifPicker .gif-item").length === 2, null, { timeout: 5000 }).catch(() => {});
+    const searched = await gp.evaluate(() => [...document.querySelectorAll("#gifPicker .gif-item")].map((b) => b.getAttribute("aria-label")).join());
+    check(searched === "Cat one,Cat two" && asked.filter((a) => /search\?q=cats/.test(a)).length === 2, "Try again searches again, and the search's GIFs replace the trending ones (" + searched + ")");
+    // the keyboard: down into the GIFs, across, Enter sends
+    const sent = await gp.evaluate(() => { window.__sent = []; ftapi.actions.sendChat = (t) => { window.__sent.push(t); return Promise.resolve(); }; });
+    void sent;
+    await gp.focus("#gifPicker .gif-search");
+    await gp.keyboard.press("ArrowDown");
+    await gp.keyboard.press("ArrowRight");
+    const onSecond = await gp.evaluate(() => document.activeElement.getAttribute("aria-label"));
+    await gp.keyboard.press("Enter");
+    await gp.waitForFunction(() => window.__sent.length === 1, null, { timeout: 5000 }).catch(() => {});
+    for (let i = 0; i < 20 && !shared.length; i++) await sleep(100);
+    const after = await gp.evaluate(() => ({ sent: window.__sent.slice(), open: document.getElementById("gifPicker").matches(":popover-open"), focus: document.activeElement && document.activeElement.id }));
+    check(onSecond === "Cat two" && after.sent.join() === "https://static.klipy.com/ii/c2/md.gif" && !after.open && after.focus === "newchat",
+      "arrow keys move through the GIFs; Enter sends the GIF's link alone and goes back to the chat box (" + JSON.stringify({ onSecond, ...after }) + ")");
+    check(shared.length === 1 && shared[0].path === "/api/v1/smoke-klipy/gifs/share/slug-c2" && shared[0].body.q === "cats" && first && shared[0].body.customer_id === first.searchParams.get("customer_id"),
+      "KLIPY is told which GIF was sent, with the search and this device's id (" + JSON.stringify(shared) + ")");
+    // Escape closes it, and focus goes back to the button
+    await gp.click("#chatAdd");
+    await gp.click("#pickGif");
+    await gp.waitForFunction(() => document.getElementById("gifPicker").matches(":popover-open"), null, { timeout: 3000 }).catch(() => {});
+    await gp.keyboard.press("Escape");
+    const esc = await gp.evaluate(() => ({ open: document.getElementById("gifPicker").matches(":popover-open"), focus: document.activeElement && document.activeElement.id, expanded: document.getElementById("chatAdd").getAttribute("aria-expanded") }));
+    check(!esc.open && esc.focus === "chatAdd" && esc.expanded === "false", "Escape closes the picker and focus goes back to the \"+\" (" + JSON.stringify(esc) + ")");
+    // the GIF as the chat shows it: a picture, with Show images off
+    const shown = await gp.evaluate(() => {
+      const was = firetable.showImages;
+      firetable.showImages = false;
+      const html = firetable.ui.formatChatText("https://static.klipy.com/ii/c2/md.gif");
+      firetable.showImages = was;
+      return html;
+    });
+    check(/<img [^>]*alt="GIF"/.test(shown), "a GIF from KLIPY shows as a picture in chat, with Show images off");
+
+    // ── Pop out chat ──
+    const pop = await gp.evaluate(() => {
+      const b = document.getElementById("popoutChat"), song = document.querySelector("#songlink i");
+      return { shown: b.offsetParent !== null, inChat: !!b.closest("#actualChat"), inHeader: !!b.closest("#topbar"),
+        icon: b.textContent.trim(), songIcon: song ? song.textContent.trim() : "" };
+    });
+    check(pop.shown && pop.inChat && !pop.inHeader && pop.icon && pop.icon !== pop.songIcon,
+      "a member on a computer's screen has Pop out chat at the top of the chat, its icon not Open the song's (" + JSON.stringify(pop) + ")");
+    const [win] = await Promise.all([gCtx.waitForEvent("page", { timeout: 10000 }), gp.click("#popoutChat")]);
+    win.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("Pop-out: " + e.message); });
+    await win.waitForLoadState("domcontentloaded");
+    await win.waitForFunction(() => window.firetable && firetable.started && firetable.popout && firetable.popout.start && /^Chat · /.test(document.title), null, { timeout: 30000 }).catch(() => {});
+    const folded = await gp.evaluate(() => ({ popped: document.documentElement.classList.contains("chat-popped"), note: (document.getElementById("chatPopped") || {}).textContent || "",
+      chats: getComputedStyle(document.getElementById("chatsWrap")).display }));
+    check(/popout=chat/.test(win.url()) && folded.popped && /Chat is in its own window/.test(folded.note) && /Bring it back/.test(folded.note) && folded.chats === "none",
+      "Pop out chat opens ?popout=chat in its own window, and the room's chat folds into a note with Bring it back (" + JSON.stringify({ url: win.url(), ...folded }) + ")");
+    await sleep(1500); // time for a player to have been made, if one were
+    const inWin = await win.evaluate(() => {
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
+      const box = (id) => { const el = document.getElementById(id); if (!el) return 0; const r = el.getBoundingClientRect(); return getComputedStyle(el).display === "none" ? 0 : Math.round(r.width * r.height); };
+      return {
+        popout: document.documentElement.classList.contains("popout") && ftPopout === true, title: document.title,
+        chat: box("actualChat"), stage: box("stage"), people: box("usersbox"), tabs: box("sidepanel-tabs"), button: box("popoutChat"), inbox: box("inboxTrigger"),
+        player: !!document.querySelector("#playerArea iframe") || !!firetable._ytPlayerCreated, sc: !!document.getElementById("sc-widget").getAttribute("src"),
+        media: firetable.disableMediaPlayback, gif: !document.getElementById("pickGif").hidden
+      };
+    });
+    check(inWin.popout && inWin.title === "Chat · Indie Discotheque" && inWin.chat > 100000 && !inWin.stage && !inWin.people && !inWin.tabs && !inWin.button && inWin.inbox > 0 && inWin.gif,
+      "the chat's window shows the chat alone, filling it, with the mentions and the GIF button, titled Chat · the room (" + JSON.stringify(inWin) + ")");
+    check(!inWin.player && !inWin.sc && inWin.media === true, "the chat's window plays nothing: no YouTube or SoundCloud player (" + JSON.stringify(inWin) + ")");
+    await win.close();
+    await gp.waitForFunction(() => !document.documentElement.classList.contains("chat-popped"), null, { timeout: 5000 }).catch(() => {});
+    const back = await gp.evaluate(() => ({ popped: document.documentElement.classList.contains("chat-popped"), note: !!document.getElementById("chatPopped"), chats: getComputedStyle(document.getElementById("chatsWrap")).display }));
+    check(!back.popped && !back.note && back.chats !== "none", "closing the chat's window brings the room's chat back (" + JSON.stringify(back) + ")");
+  } catch (e) {
+    check(false, "GIFs and pop-out test threw: " + e.message);
+  } finally {
+    await gCtx.close();
+    siteG.server.close();
+  }
+  // no klipyKey: no GIF button
+  check(await page.evaluate(() => (document.getElementById("pickGif") || firetable.appShell.querySelector("#pickGif")).hidden), "without a klipyKey there's no GIF in the \"+\"");
+  check(await page.evaluate(() => (document.getElementById("chatAdd") || firetable.appShell.querySelector("#chatAdd")).hidden), "with neither GIFs nor pictures on, there's no \"+\" in the chat box");
+}
+
+// Pictures in chat (js/chat-upload.js): a site with imageUploads, its
+// api/imgbb.php answered here (page.route), ImgBB's pictures too.
+console.log("-- pictures in chat: paste, drop or pick one; made smaller; sent to api/imgbb.php; its ImgBB link sent alone");
+{
+  const siteU = await serveSite({ csp: CSP, configJs: CONFIG.replace(/youtubeKey:/, "imageUploads: true, youtubeKey:") });
+  const uCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const posts = [];
+  let failNext = 1;
+  await uCtx.route(/\/api\/imgbb\.php$/, async (route) => {
+    const req = route.request();
+    const body = req.postDataBuffer() || Buffer.alloc(0);
+    posts.push({ method: req.method(), token: req.headers()["x-id-token"], type: req.headers()["content-type"], size: body.length,
+      riff: body.subarray(0, 4).toString() + body.subarray(8, 12).toString(), width: body.length > 30 ? (body.readUInt16LE(26) & 0x3fff) : 0 });
+    if (failNext) { failNext--; return route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "ImgBB didn't take the picture. Try again in a moment." }) }); }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: "https://i.ibb.co/abc123/image.webp", width: 2048, height: 1024, thumb: "https://i.ibb.co/abc123/t.webp" }) });
+  });
+  const pixel = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+  await uCtx.route(/^https:\/\/i\.ibb\.co\//, (route) => route.fulfill({ status: 200, contentType: "image/gif", body: pixel }));
+  const up = await uCtx.newPage();
+  up.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("Pictures: " + e.message); });
+  // A picture on the clipboard (or dragged), as a page script: a 3000×1500 PNG, with text or without
+  const paste = (withText) => up.evaluate(async (t) => {
+    const c = document.createElement("canvas");
+    c.width = 3000; c.height = 1500;
+    c.getContext("2d").fillRect(0, 0, 10, 10);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "shot.png", { type: "image/png" }));
+    if (t) dt.setData("text/plain", "a table copied with its picture");
+    const box = document.getElementById("newchat");
+    box.focus();
+    return box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, withText);
+  const tray = () => up.evaluate(() => {
+    const t = document.getElementById("chatUpload");
+    if (!t) return { shown: false };
+    return { shown: !t.hidden, status: t.querySelector(".chat-upload-status").textContent, send: t.querySelector(".chat-upload-send").textContent,
+      thumb: /^blob:/.test(t.querySelector(".chat-upload-thumb").getAttribute("src") || ""), focus: document.activeElement && (document.activeElement.id || document.activeElement.className),
+      failed: t.classList.contains("failed"), sent: window.__sent.slice(), css: !!document.getElementById("chat-upload-css") };
+  });
+  const ready = () => up.waitForFunction(() => /^Ready to send/.test((document.querySelector("#chatUpload .chat-upload-status") || {}).textContent || ""), null, { timeout: 10000 }).catch(() => {});
+  try {
+    await openPage(up, siteU.SITE + "#live");
+    await up.waitForFunction(() => window.firetable && firetable.started, null, { timeout: 30000 });
+    const btn = await up.evaluate(async () => {
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
+      ftapi.uid = "smoke";
+      ftapi.roomSettings = {};
+      window.__sent = [];
+      ftapi.actions.sendChat = (t) => { window.__sent.push(t); return Promise.resolve(); };
+      const box = document.getElementById("newchat"), b = document.getElementById("chatAdd");
+      box.disabled = true;
+      await new Promise((r) => setTimeout(r, 20));
+      const out = { shown: !b.hidden && !document.getElementById("pickImage").hidden && document.getElementById("pickGif").hidden, offWithBox: b.disabled };
+      box.disabled = false;
+      await new Promise((r) => setTimeout(r, 20));
+      out.onWithBox = !b.disabled;
+      return out;
+    });
+    check(btn.shown && btn.offWithBox && btn.onWithBox, "with imageUploads, the chat box has a \"+\" with Picture in its menu (and no GIF), off while the box is (" + JSON.stringify(btn) + ")");
+    // The "+" menu by keyboard: Enter opens it on Picture, Escape closes it back to the "+"
+    await up.focus("#chatAdd");
+    await up.keyboard.press("Enter");
+    await up.waitForFunction(() => document.activeElement && document.activeElement.id === "pickImage", null, { timeout: 5000 }).catch(() => {});
+    const menuState = () => up.evaluate(() => ({ open: document.getElementById("chatAddMenu").matches(":popover-open"), focus: document.activeElement && document.activeElement.id, expanded: document.getElementById("chatAdd").getAttribute("aria-expanded") }));
+    const menuOpen = await menuState();
+    await up.keyboard.press("Escape");
+    await sleep(150);
+    const menuShut = await menuState();
+    check(menuOpen.open && menuOpen.focus === "pickImage" && menuOpen.expanded === "true" && !menuShut.open && menuShut.focus === "chatAdd" && menuShut.expanded === "false",
+      "the \"+\" opens its menu on its first item; Escape closes it back to the \"+\" (" + JSON.stringify({ menuOpen, menuShut }) + ")");
+    // Picked: "+", then Picture, opens the file chooser; the picture waits in the tray
+    await up.click("#chatAdd");
+    const [chooser] = await Promise.all([up.waitForEvent("filechooser", { timeout: 5000 }), up.click("#pickImage")]);
+    await chooser.setFiles({ name: "p.gif", mimeType: "image/gif", buffer: pixel });
+    await ready();
+    const picked = { ...(await tray()), menu: (await menuState()).open };
+    check(picked.shown && /^Ready to send/.test(picked.status) && !picked.menu,
+      "Picture in the \"+\" closes the menu and opens the file chooser; the picked picture waits in the tray (" + JSON.stringify(picked) + ")");
+    await up.click("#chatUpload .chat-upload-cancel");
+    // Text came with the picture (a spreadsheet's cells): the text is pasted, as before
+    const withText = await paste(true);
+    await sleep(300);
+    check(withText === true && !(await tray()).shown, "a paste with text and a picture pastes the text: no picture tray");
+    // A screenshot pasted: the tray, nothing sent yet
+    const kept = await paste(false);
+    await up.waitForFunction(() => window.firetable.chatUpload && document.getElementById("chatUpload"), null, { timeout: 10000 }).catch(() => {});
+    await up.evaluate(() => { firetable.chatUpload.token = () => Promise.resolve("hdr.claims.sig"); });
+    await ready();
+    const shown = await tray();
+    check(kept === false && shown.shown && shown.thumb && shown.css && /^Ready to send · \d+ KB$/.test(shown.status) && shown.focus === "butt chat-upload-send" && !posts.length && !shown.sent.length,
+      "a pasted picture waits in a tray above the box (its picture, its size, Send focused) and nothing is sent before Send (" + JSON.stringify(shown) + ")");
+    // Send: ImgBB fails first, the tray says so and offers Try again
+    await up.click("#chatUpload .chat-upload-send");
+    await up.waitForFunction(() => document.getElementById("chatUpload").classList.contains("failed"), null, { timeout: 10000 }).catch(() => {});
+    const failed = await tray();
+    check(failed.failed && failed.status === "ImgBB didn't take the picture. Try again in a moment." && failed.send === "Try again" && !failed.sent.length,
+      "a failed send says what failed and keeps the picture, with Try again (" + JSON.stringify(failed) + ")");
+    const p0 = posts[0] || {};
+    check(p0.method === "POST" && p0.token === "hdr.claims.sig" && p0.type === "image/webp" && p0.riff === "RIFFWEBP" && p0.size > 0 && p0.size < 200000,
+      "the picture goes to api/imgbb.php as WebP with the account's sign-in (" + JSON.stringify(p0) + ")");
+    await up.click("#chatUpload .chat-upload-send");
+    await up.waitForFunction(() => window.__sent.length === 1, null, { timeout: 10000 }).catch(() => {});
+    const done = await tray();
+    check(!done.shown && done.sent.join() === "https://i.ibb.co/abc123/image.webp" && done.focus === "newchat",
+      "Try again sends it: ImgBB's link goes alone, the tray goes and the chat box has focus (" + JSON.stringify(done) + ")");
+    // Enter with the box empty sends; Escape doesn't
+    await paste(false);
+    await ready();
+    await up.focus("#newchat");
+    await up.keyboard.press("Enter");
+    await up.waitForFunction(() => window.__sent.length === 2, null, { timeout: 10000 }).catch(() => {});
+    await paste(false);
+    await ready();
+    await up.keyboard.press("Escape");
+    await sleep(200);
+    const keys = await tray();
+    check(keys.sent.length === 2 && !keys.shown && posts.length === 3, "Enter with the box empty sends the picture; Escape puts it away unsent (" + JSON.stringify({ ...keys, posts: posts.length }) + ")");
+    // Dropped on the chat
+    const dropped = await up.evaluate(async () => {
+      const c = document.createElement("canvas");
+      c.width = 40; c.height = 40;
+      const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], "d.png", { type: "image/png" }));
+      const chat = document.getElementById("actualChat");
+      const over = new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true });
+      chat.dispatchEvent(over);
+      const lit = document.getElementById("newchatForm").classList.contains("dropping");
+      chat.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return { taken: over.defaultPrevented, lit, after: document.getElementById("newchatForm").classList.contains("dropping") };
+    });
+    await ready();
+    const dropTray = await tray();
+    check(dropped.taken && dropped.lit && !dropped.after && dropTray.shown, "a picture dropped on the chat lights the box, then waits in the tray (" + JSON.stringify({ ...dropped, tray: dropTray.shown }) + ")");
+    await up.click("#chatUpload .chat-upload-cancel");
+    // Links from mods only: a picture is held back before anything is sent
+    await up.evaluate(() => { ftapi.roomSettings = { linksModsOnly: true }; });
+    await paste(false);
+    await sleep(400);
+    const gated = await up.evaluate(() => ({ tray: !document.getElementById("chatUpload").hidden, toast: document.body.textContent.includes("Only mods can post links here right now.") }));
+    check(!gated.tray && gated.toast && posts.length === 3, "with links from mods only, a pasted picture is held back with the reason, nothing sent (" + JSON.stringify(gated) + ")");
+    // As the chat shows it
+    const html = await up.evaluate(() => { const was = firetable.showImages; firetable.showImages = true; const h = firetable.ui.formatChatText("https://i.ibb.co/abc123/image.webp"); firetable.showImages = was; return h; });
+    check(/<img [^>]*src="https:\/\/i\.ibb\.co\/abc123\/image\.webp"[^>]*alt="Image from i\.ibb\.co"/.test(html), "ImgBB's link shows as a picture with Show images on");
+  } catch (e) {
+    check(false, "pictures in chat test threw: " + e.message);
+  } finally {
+    await uCtx.close();
+  }
+  check(await page.evaluate(() => (document.getElementById("pickImage") || firetable.appShell.querySelector("#pickImage")).hidden), "without imageUploads there's no Picture in the \"+\"");
+  // On a phone the "+" folds away while there's text, and comes back when the box is empty
+  const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  const phone = await phoneCtx.newPage();
+  phone.on("pageerror", (e) => { if (!theirs(e)) pageErrors.push("Pictures (phone): " + e.message); });
+  try {
+    await openPage(phone, siteU.SITE + "#live");
+    await phone.waitForFunction(() => window.firetable && firetable.started, null, { timeout: 30000 });
+    const fold = await phone.evaluate(async () => {
+      if (firetable.appShell && !document.getElementById("appShell")) document.getElementById("mainGrid").append(firetable.appShell);
+      document.getElementById("mainGrid").classList.remove("login", "pre-auth");
+      const box = document.getElementById("newchat"), add = document.getElementById("chatAdd");
+      const shown = () => getComputedStyle(add).display !== "none";
+      const empty = shown();
+      box.value = "typing a thing";
+      const typing = shown();
+      box.value = "";
+      return { coarse: matchMedia("(pointer: coarse)").matches, empty, typing, again: shown() };
+    });
+    check(fold.coarse && fold.empty && !fold.typing && fold.again, "on a phone the \"+\" folds away while there's text in the box, and comes back when it's empty (" + JSON.stringify(fold) + ")");
+  } catch (e) {
+    check(false, "the \"+\" on a phone test threw: " + e.message);
+  } finally {
+    await phoneCtx.close();
+    siteU.server.close();
   }
 }
 

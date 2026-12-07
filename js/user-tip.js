@@ -1,7 +1,9 @@
 /**
  * user-tip.js — a person's card (#ft-user-tip): who they are, their role,
  * whether they're here, their cards and DJ page, and where they are on the
- * decks; with @ in chat, block, and the mods' deck actions.
+ * decks; with @ in chat, block, and the mods' deck actions. A mod also gets
+ * a menu of the room's moderation (mute, Resident DJ, moving someone in the
+ * waitlist: js/mod-kit.js, with the mod tools).
  *
  * Opens from a face in the people list, the waitlist or the decks (their
  * clicks are js/tooltips.js's), and the Turntable theme's floor, through
@@ -63,7 +65,7 @@ firetable.userTip = (function () {
 
   /** The card's lines, as HTML (every value escaped or the card's own). */
   function factsHtml(uid, user, dj, leaving) {
-    var role = user.hostbot ? 'Bot' : user.supermod ? 'Supermod' : user.mod ? 'Mod' : 'Member';
+    var role = user.hostbot ? 'Bot' : user.supermod ? 'Supermod' : user.mod ? 'Mod' : user.resident ? 'Resident DJ' : 'Member';
     var facts = [{ label: 'Name', val: esc(user.username || '') }];
     if (user.joined) facts.push({ label: 'Joined', val: firetable.utilities.format_date(user.joined) });
     facts.push({ label: 'Role', val: role });
@@ -118,6 +120,7 @@ firetable.userTip = (function () {
     tipEl.classList.toggle('can-step-down', isSelf && isDj);
     tipEl.classList.toggle('can-bus-other', isMod && !isSelf && isDj && rank(user) < rank(me));
     tipEl.classList.toggle('departure-on', !!leaving);
+    tipEl.classList.toggle('can-mod', isMod && !isSelf && !user.hostbot);
     button('.utt-remove-deck-btn', onWaitlist ? 'Remove from waitlist' : 'Remove from deck');
     button('.utt-stepdown-btn', onWaitlist ? 'Leave the waitlist' : 'Step down from deck');
     button('.utt-bus-btn', isSelf
@@ -234,6 +237,15 @@ firetable.userTip = (function () {
     'toggle-block': function () {
       toggleBlock();
       tipEl.hidePopover();
+    },
+    'mod-menu': function (btn) {
+      // the mods' menu for this person (js/mod-kit.js, loaded with the mod tools), where the card was opened from
+      var uid = tipEl.getAttribute('data-for');
+      var anchor = anchorEl && anchorEl.isConnected ? anchorEl : btn;
+      tipEl.hidePopover();
+      firetable.ui.loadModTools().then(function () { firetable.modKit.cardMenu(anchor, uid); }, function () {
+        firetable.ui.toast("Couldn't load the mod tools. Check your connection and try again.", "error");
+      });
     }
   };
   // these do nothing while they're off

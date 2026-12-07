@@ -4,6 +4,7 @@ api/soundcloud-config.php
 node_modules/
 api/lastfm-config.php
 api/audience-config.php
+api/imgbb-config.php
 *-debug.log
 music/
 tests/screens/

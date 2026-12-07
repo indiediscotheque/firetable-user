@@ -982,12 +982,7 @@ section .d-chips a.d-chip {
 
 /* Join or log in: the site's sign-in dialog (#joinBox) is styled in looks.css */
 
-/* Put the chart on your site */
-#dEmbedBox .modalBox { width: 30rem; max-width: min(30rem, calc(100vw - 2rem)); }
-.d-embed { display: flex; flex-direction: column; gap: var(--pad3); overflow-y: auto; }
-.d-embed p { margin: 0; }
-.d-embed textarea { box-sizing: border-box; width: 100%; padding: var(--pad2); font: 0.75rem var(--font-numbers); color: var(--color-text); background: rgba(0, 0, 0, 0.5); border: 1px solid var(--color-border); border-radius: var(--radius-md); resize: vertical; }
-.d-embed iframe { align-self: center; max-width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+/* Put the chart on your site: css/share.css (js/chart-embed.js loads it) */
 
 /* Every name is a door: titles open the song sheet, robots their DJ page */
 .d-sheetlink { cursor: pointer; }
@@ -1083,7 +1078,7 @@ body.ft-discover #dSide #actualChat {
     body.ft-discover #mainGrid.login { --col-left: 18rem; }
     /* search is the column's own box, right under the header (as on a phone,
        and in the toolbar: css/rail.css) */
-    body.ft-discover:not(.tt-skin) #dSearchOpen { display: none; }
+    body.ft-discover:not(.tt-skin, .ol-skin) #dSearchOpen { display: none; }
     body.ft-discover #mainGrid {
         grid-template-columns: var(--col-left) minmax(0, 1fr) var(--col-right);
     }
@@ -1109,7 +1104,7 @@ body.ft-discover #dSide #actualChat {
     /* The right column folds to a strip and opens again (js/side-panel.js): its
        button at the column's top right, past its tabs; folded, the strip's, with
        Chat's unread count. Not in the Turntable theme (its own layout) */
-    body.ft-discover:not(.tt-skin) {
+    body.ft-discover:not(.tt-skin, .ol-skin) {
         & #nav-sideBtn {
             grid-column: 3;
             grid-row: 1 / -1;
@@ -1130,7 +1125,7 @@ body.ft-discover #dSide #actualChat {
         }
         & .d-sidetabs { padding-right: 2.5rem; }
     }
-    :root.side-shut body.ft-discover:not(.tt-skin) {
+    :root.side-shut body.ft-discover:not(.tt-skin, .ol-skin) {
         & #mainGrid { grid-template-columns: var(--col-left) minmax(0, 1fr) 3.5rem; }
         & #dSide > * { display: none; }
         & #nav-sideBtn { justify-self: center; margin: var(--pad2) 0 0; }
@@ -1254,12 +1249,13 @@ body.ft-discover #dSide #actualChat {
 .pb-title, .pb-artist { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The bar, as YouTube Music's (the owner, November 22, 2026): a click or tap on
-   the bar opens the full-screen player (js/discover.js barTapOpens), so there's
-   no ⌃; the song in two lines, the title, then where it's from as a mark (the
+   the bar's empty stretches opens the full-screen player (js/bar-tap.js, which
+   sets data-can-open while a mouse is over one: beside a button or a slider a click
+   does nothing, so there's no hand), so there's no ⌃; the song in two lines, the title, then where it's from as a mark (the
    room's red dot, a ring when you aren't listening, Discover's compass) beside
    the artist. The words (Live, who's on deck, how many are here) stay for
    screen readers. The song fills its room, so the buttons beside it stay put. */
-.pb { cursor: pointer; }
+.pb[data-can-open] { cursor: pointer; }
 .pb-text { flex: 1 1 0; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title title" "src artist"; align-items: center; column-gap: 0.375rem; row-gap: 0.125rem; }
 .pb-text .pb-title { grid-area: title; font-size: var(--fs-body); }
 .pb-text .pb-artist { grid-area: artist; font-size: var(--fs-meta); }
@@ -1544,6 +1540,8 @@ body.yt-stalled:not(.media-blocked, .media-off, .preview-stalled) :is(.pb.is-roo
    without it play stays in the bar's exact middle at 1440 beside a pick's
    tools, as in Discover (it sat 29px left of it) */
 body:is(.ft-discover, .pb-elsewhere) .pb #screenControl { display: none; }
+/* Snooze is for the room's song: not while you hear a Discover song (or have stopped the room) */
+body.pb-elsewhere .pb #snoozeBtn { display: none; }
 #reloadtrack.on i, #reloadtrack.working i { animation: pb-spin 1s linear infinite; }
 @keyframes pb-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #reloadtrack.on i, #reloadtrack.working i { animation: none; } }
@@ -1645,7 +1643,7 @@ body.ft-has-discover #djStage .avtr { height: max(5rem, min(26cqw, var(--stage-m
         /* with no DJ standing at the right, the card's words have the width ("Last played: …") */
         &:has(#djStage.st-empty) #nowplaying { margin-right: var(--pad3); }
         /* (not in the Turntable theme, whose room keeps the note where it was, over its floor's middle) */
-        body:not(.tt-skin) & #djStage.st-empty > .st-state {
+        body:not(.tt-skin, .ol-skin) & #djStage.st-empty > .st-state {
             left: var(--pad4);
             right: calc(var(--dj-side-w) + var(--pad3) * 2);
             bottom: var(--pad3);
@@ -1939,7 +1937,7 @@ body.ft-discover #dSide #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #ti
        Turntable theme the room stays over its Queue tab: ttskin.css) */
     body.ft-has-discover #mm-playlists { display: none; }
     body.nt-library #minimodeoptions { display: none; }
-    body.nt-library:not(.pv-full-on):not(.tt-skin) #stage {
+    body.nt-library:not(.pv-full-on):not(.tt-skin, .ol-skin) #stage {
         position: fixed !important;
         left: -10000px;
         top: 0;
@@ -1958,7 +1956,7 @@ body.ft-discover #dSide #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #ti
        would stop counting as a narrow stage, and the DJs up next and the open
        spots, which a narrow stage hands to the People tab (ui.js
        applyDeckPlacement), would go back into it and out of reach. */
-    body:not(.ft-discover):not(.pv-full-on):not(.tt-skin) #mainGrid:is(.mmqueue, .mmusrs):not(.login):not(.pre-auth) #stage {
+    body:not(.ft-discover):not(.pv-full-on):not(.tt-skin, .ol-skin) #mainGrid:is(.mmqueue, .mmusrs):not(.login):not(.pre-auth) #stage {
         position: fixed !important;
         left: -10000px;
         top: 0;
@@ -2492,7 +2490,7 @@ body.pv-full-closing #mainGrid #stage { opacity: 0; transition: opacity 0.25s ea
    is a row across for members too (css/looks.css). The Turntable theme's bar
    keeps its own */
 @media only screen and (min-width: 640px) and (max-width: 1023px) and (min-height: 401px) {
-    body:not(.tt-skin) #modeTabs { flex: none; width: auto; margin: 0 var(--pad1); border-bottom: 0; }
+    body:not(.tt-skin, .ol-skin) #modeTabs { flex: none; width: auto; margin: 0 var(--pad1); border-bottom: 0; }
     #modeTabs .tab { flex: none; padding: 0 var(--pad3); }
     #topbarUtils { order: 11; }
 }

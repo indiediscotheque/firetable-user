@@ -213,6 +213,8 @@ firetable.discover = (function () {
     } else if (view === "bpm") {
       if (!isTempo(Number(p[2]))) return null;
       r.sub = String(Number(p[2]));
+    } else if (view === "list") {
+      if (!(r.sub = /^[\w-]{1,128}\.[\w-]{1,40}$/.test(p[2] || "") ? p[2] : null)) return null; // someone's shared playlist: <uid>.<listId>
     } else if (view === "page") {
       // one of the library's own lists (PAGES): shown as it was built
       r.sub = p.slice(2).join("/");
@@ -501,7 +503,7 @@ firetable.discover = (function () {
     { id: "themes", label: "Theme nights", icon: "nightlife" },
     { id: "recent", label: "Recent plays", icon: "history" }
   ];
-  var VIEW_IDS = VIEWS.map(function (v) { return v.id; }).concat(["artist", "search", "bpm", "page"]);
+  var VIEW_IDS = VIEWS.map(function (v) { return v.id; }).concat(["artist", "search", "bpm", "page", "list"]);
 
   function head(title, link, linkTo) {
     return '<div class="d-head"><h2>' + esc(title) + "</h2>" + (link ? '<a href="' + hrefTo(linkTo) + '">' + esc(link) + "</a>" : "") + "</div>";
@@ -610,6 +612,7 @@ firetable.discover = (function () {
     else if (v === "search") h = viewSearch(D.sub || "");
     else if (v === "page") h = viewPage(D.sub);
     else if (v === "fresh") h = fresh("page");
+    else if (v === "list") h = sharedList();
     else if (v === "recent") {
       var rt = recentTracks();
       setList("recent", "Recent plays", rt);
@@ -785,10 +788,10 @@ firetable.discover = (function () {
 
   var libData = {};
   var libAsked = {}; // path -> the read, done once it's in libData
-  /** discover/lib/<path>, read once: undefined while it loads, null if there's none. */
+  /** discover/lib/<path>, read once (from the web host's copy when it's current: js/discover-lib.js): undefined while it loads, null if there's none. */
   function lib(path) {
     if (!libAsked[path]) {
-      libAsked[path] = db().ref("discover/lib/" + path).once("value").then(function (s) { libLoaded(path, s.val()); }, function (err) { quiet(err); libLoaded(path, null); });
+      libAsked[path] = ftLazy.own("lib-js", "js/discover-lib.js").then(function () { return firetable.discoverLib.read(path); }).then(function (v) { libLoaded(path, v); }, function (err) { quiet(err); libLoaded(path, null); });
     }
     return libData[path];
   }
@@ -827,9 +830,9 @@ firetable.discover = (function () {
       return "<i" + (k ? ' style="background-image:url(' + esc(coverOf(k)) + ')"' : "") + "></i>";
     }).join("") + "</span>";
   }
-  function playAllButton(listName, label, hint) {
+  function playAllButton(listName, label, hint, saveLabel) {
     return '<button type="button" class="butt d-playall d-panelmain" data-list="' + esc(listName) + '"' + (hint ? ' title="' + esc(hint) + '"' : "") + ">" + ms("play_arrow", true) + "<span>" + esc(label) + "</span></button>" +
-      saveAllButton(listName);
+      saveAllButton(listName, saveLabel);
   }
   // The genre's playlist on YouTube Music, once the bot has made it (discover/ytm)
   var ytmLists, ytmAsked = false;
@@ -2020,6 +2023,18 @@ firetable.discover = (function () {
     return part === "page" ? '<div class="d-headrow"><h2>Fresh</h2></div>' + loading() : "<section>" + loading() + "</section>";
   }
 
+  // Someone's shared playlist (#discover/list/<uid>.<listId>): js/discover-list.js, loaded the first time one's opened
+  var listPage = null, listAsked = null, listFailed = false;
+  function sharedList() {
+    if (listPage) return listPage.page(D.sub);
+    if (listFailed) { listFailed = false; return failNote("Couldn't load the shared playlist's page. Check your connection."); } // the next draw asks again
+    listAsked = listAsked || ftLazy.own("list-page-js", "js/discover-list.js").then(function () {
+      listPage = firetable.discoverList({ row: row, loading: loading, emptyNote: emptyNote, failNote: failNote, setList: setList, playAllButton: playAllButton,
+        factChips: factChips, capped: capped, esc: esc, ms: ms, hrefTo: hrefTo, state: function () { return D; }, render: renderBrowse });
+    }, function (err) { listAsked = null; listFailed = true; quiet(err); }).then(function () { if (D.view === "list") renderBrowse(); });
+    return loading();
+  }
+
   function djList() { return queue.djList(); }
 
   // ─── The room, as Discover plays alongside it ───────────────────────────
@@ -2391,7 +2406,8 @@ firetable.discover = (function () {
   var STAGE_BUTTONS = [["fire", "tip-fire", "pv-livekeep"], ["grab", "tip-grab", "pv-livekeep"], ["st-grabPick", "tip-st-grabPick", "pv-livekeep"], ["songlink", "tip-songlink", "pv-liveacts"],
     ["skipTrigger", "tip-skipTrigger", "pv-liveacts"], ["npModBtn", "tip-npModBtn", "pv-liveacts"]];
   // The stage's own utilities: its screen (synced, on, off), reload, play on a
-  // speaker or TV, and full screen. With the player along the bottom they live
+  // speaker or TV, snooze (before cast: it hides while you hear Discover, and what's to the right of
+  // it never moves), and full screen. With the player along the bottom they live
   // in it too, in Discover and Live, and the stage is left to the DJs. The
   // screen, reload and the cast button go into the full-screen player's top
   // while it's open, in the bar's order with a Discover song's own reload
@@ -2403,7 +2419,7 @@ firetable.discover = (function () {
   // sight there and shows when YouTube stops on the song (css/discover.css); a
   // pick's is in its ⋮ too (openMenu).
   var STAGE_TOOLS = [["screenControl", "screenControlTip", "pv-tools", "pv-fscreen"], ["reloadtrack", "tip-reloadtrack", "pv-tools", "pv-fscreen"],
-    ["st-cast", "tip-st-cast", "pv-cast", "pv-fcast"], ["fullscreenBtn", "tip-fullscreenBtn", "pv-fs", null]];
+    ["snoozeBtn", "tip-snoozeBtn", "pv-cast", "pv-fcast"], ["st-cast", "tip-st-cast", "pv-cast", "pv-fcast"], ["fullscreenBtn", "tip-fullscreenBtn", "pv-fs", null]];
   // a Discover song's reload, the same in the bar and the full-screen player
   var RELOAD_SONG = '<button type="button" class="butt graybutt iconbutt d-reload" title="Reload audio (if it stalls)" aria-label="Reload audio">' + ms("refresh") + "</button>";
   // Where the stage's buttons are: in the bar along the bottom, or in the
@@ -3185,6 +3201,7 @@ firetable.discover = (function () {
     else if (v === "djs" && D.sub) name = (libData["dj/" + D.sub] || (libData.djs || {})[D.sub] || {}).name ? (libData["dj/" + D.sub] || libData.djs[D.sub]).name + ", DJ" : "";
     else if (v === "artist") { name = (libData["artist/" + D.sub] || {}).name || ((libData.artistIndex || {})[D.sub] || [])[0] || ""; if (name) name += ": top songs"; }
     else if (v === "page") return (builtPages[D.sub] || {}).title || "The library · " + room;
+    else if (v === "list") name = listPage ? listPage.title() : "";
     else if (v === "years" && D.sub) name = "The best songs of " + D.sub;
     else if (v === "bpm") name = D.sub + " BPM songs";
     else if (v === "search") name = D.sub ? "Search: " + D.sub : "Search";
@@ -3438,23 +3455,13 @@ firetable.discover = (function () {
 
   // ─── Events ─────────────────────────────────────────────────────────────
 
-  // The player bar opens the full-screen player wherever it's clicked or
-  // tapped, as YouTube Music's does (the owner, November 22, 2026); its buttons
-  // still do their own thing. On a phone the title and artist open it too
-  // (the song's page and the artist are a tap away there); with a mouse
-  // they're links of their own.
-  function barTapOpens(t) {
-    if (!t.closest || !t.closest("#dMini")) return false;
-    var hit = t.closest("button, a, input, select, label, [role='button']");
-    if (!hit || hit.classList.contains("d-mini-open")) return true;
-    var phone = matchMedia("(max-width: 639px)").matches;
-    return phone && (hit.classList.contains("d-sheetlink") || !!hit.closest(".pb-artist"));
-  }
-
+  // The player bar opens the full-screen player from its empty stretches (clear
+  // of its buttons and sliders: js/bar-tap.js), as YouTube Music's does (the
+  // owner, November 22 and December 5, 2026).
   function onClick(e) {
     var t = e.target;
     var b;
-    if (barTapOpens(t)) { e.preventDefault(); return openFull(document.getElementById("pv-art")); }
+    if (firetable.barTap.opens(e)) { e.preventDefault(); return openFull(document.getElementById("pv-art")); }
     if ((b = t.closest("#modeTabs [data-mode]"))) return setMode(b.getAttribute("data-mode"), { remember: true });
     if ((b = t.closest("#nav-tabs [data-tab]"))) return tabBar.go(b.getAttribute("data-tab"));
     if (soundMap && (b = t.closest("#dBrowse .d-mapg, #dBrowse .d-mapnext")) && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
@@ -4004,37 +4011,15 @@ firetable.discover = (function () {
     });
   }
 
-  /** The code to put the chart on another site, always showing the latest. */
+  /** The code to put the chart on another site, always showing the latest (js/chart-embed.js, loaded the first time). */
   function embedDialog() {
     var period = D.chart.period;
-    var src = location.origin + "/embed/chart/?period=" + period + (D.chart.id && period !== "all" ? "&id=" + encodeURIComponent(D.chart.id) : "");
-    // a line of credit under it, a real link to this chart's page (a link inside the frame doesn't count as one from their site)
-    var code = '<iframe src="' + src + '" width="400" height="640" style="border:0;border-radius:8px" title="' + esc(ftconfigs.roomName || "Room") + ' chart" loading="lazy"></iframe>' +
-      '\n<p style="margin:4px 0 0;font:12px sans-serif"><a href="' + esc(location.origin + (pathOf(current()) || MUSIC_PATH + "charts/")) + '">' + esc(ftconfigs.roomName || "Room") + " chart</a></p>";
-    var dlg = document.getElementById("dEmbedBox");
-    if (!dlg) {
-      dlg = document.createElement("dialog");
-      dlg.id = "dEmbedBox";
-      dlg.setAttribute("aria-labelledby", "dEmbedTitle");
-      document.body.appendChild(dlg);
-      dlg.addEventListener("click", function (e) {
-        if (e.target.closest(".closeModal") || e.target === dlg) return dlg.close();
-        if (e.target.closest(".d-copycode")) {
-          var text = dlg.querySelector("textarea").value;
-          var done = function () { firetable.ui.toast("Code copied", "success"); };
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { dlg.querySelector("textarea").select(); });
-          else dlg.querySelector("textarea").select();
-        }
-      });
-    }
-    dlg.innerHTML = '<div class="modalBox"><div class="modalHeader"><h2 id="dEmbedTitle">Put the chart on your site</h2>' +
-      '<button type="button" class="butt graybutt iconbutt closeModal" title="Close" aria-label="Close">' + ms("close") + "</button></div>" +
-      '<div class="modalContent d-embed"><p>Paste this where the chart should go. ' + (D.chart.id && period !== "all" ? "It shows this chart." : "It always shows the latest " + (period === "all" ? "all-time chart" : period + "'s chart") + ".") +
-      " Each song links back here.</p>" +
-      '<textarea readonly rows="4" aria-label="The code">' + esc(code) + "</textarea>" +
-      '<button type="button" class="butt d-copycode">Copy the code</button>' +
-      '<iframe src="' + esc(src) + '" width="400" height="640" title="Preview" loading="lazy"></iframe></div></div>';
-    if (!dlg.open) dlg.showModal();
+    var o = { src: location.origin + "/embed/chart/?period=" + period + (D.chart.id && period !== "all" ? "&id=" + encodeURIComponent(D.chart.id) : ""),
+      credit: location.origin + (pathOf(current()) || MUSIC_PATH + "charts/"), name: ftconfigs.roomName || "Room",
+      note: D.chart.id && period !== "all" ? "It shows this chart." : "It always shows the latest " + (period === "all" ? "all-time chart" : period + "'s chart") + "." };
+    ftLazy.own("chart-embed-js", "js/chart-embed.js").then(function () { firetable.chartEmbed(o); }, function () {
+      firetable.ui.toast("Couldn't load the code. Check your connection and try again.", "error");
+    });
   }
 
   function copyLink() {

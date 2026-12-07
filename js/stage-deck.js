@@ -7,6 +7,8 @@
  * (#ondeck: Hop on in an empty seat). The fire stands behind the DJ playing.
  * The waitlist (#usersWaitlist): who's next in line (you can leave it, or
  * catch the bus), or Hop on.
+ * Locked decks (the bot's !lock, js/chat-gate.js): a note above the line,
+ * and Hop on off for anyone who isn't a mod or a resident DJ.
  *
  * The table and the spotlight arrive as separate updates; the spotlight
  * switches with the song's colours (colorsChanged, room.js), or after 2 s.
@@ -101,7 +103,14 @@ firetable.deck = (function () {
       "</div></div>";
   };
 
-  var HOP_ON = '<button type="button" class="butt graybutt small addmeButt">Hop on <span class="material-symbols-filled" aria-hidden="true">queue_music</span></button>';
+  /** The decks are locked and you can't hop on (js/chat-gate.js). */
+  D.locked = function () { return !!(firetable.chatGate && firetable.chatGate.lockedOut()); };
+
+  /** Hop on, or (the decks locked to you) a button that's off and says so. */
+  D.hopOn = function (cls) {
+    if (D.locked()) return '<button type="button" class="butt graybutt small ' + cls + '" disabled title="Only mods and resident DJs can hop on while the decks are locked">Decks locked <span class="material-symbols-filled" aria-hidden="true">block</span></button>';
+    return '<button type="button" class="butt graybutt small ' + cls + '">Hop on <span class="material-symbols-filled" aria-hidden="true">queue_music</span></button>';
+  };
 
   /** The next three in rotation (the DJ after the one playing first, round to the one before), empty seats to Hop on. */
   D.ondeckHtml = function (next, selfOnDeck) {
@@ -113,7 +122,7 @@ firetable.deck = (function () {
           '<div class="ft-avatar" data-stage-uid="' + esc(dj.id) + '" data-stage-name="' + esc(dj.name) + '" style="background-image: url(' +
           esc(firetable.utilities.avatarURL(dj.id, dj.name, firetable.utilities.sharpAvatarSize(64))) + ')"></div></button>';
       } else {
-        html += '<button class="ondeck-slot empty" aria-label="Hop on the decks"' + (selfOnDeck ? " disabled" : "") + "></button>";
+        html += '<button class="ondeck-slot empty" aria-label="' + (D.locked() ? "The decks are locked" : "Hop on the decks") + '"' + (selfOnDeck || D.locked() ? " disabled" : "") + "></button>";
       }
     }
     return html + "</div>";
@@ -134,7 +143,7 @@ firetable.deck = (function () {
       if (activeIdx < all.length) deckHtml = D.spotHtml(all[activeIdx]);
       for (var j = 1; j < all.length; j++) next.push(all[(activeIdx + j) % all.length]);
     }
-    if (!deckHtml) deckHtml = '<div class="spot empty"><div class="djplaque">' + (data && selfOnDeck ? "&nbsp;" : HOP_ON) + "</div></div>";
+    if (!deckHtml) deckHtml = '<div class="spot empty"><div class="djplaque">' + (data && selfOnDeck ? "&nbsp;" : D.hopOn("addmeButt")) + "</div></div>";
     byId("deck").innerHTML = deckHtml;
     // by reference: on a narrow stage a visitor's #ondeck is in the detached People panel
     var ondeck = firetable.ui.ondeckEl ? firetable.ui.ondeckEl() : byId("ondeck");
@@ -215,6 +224,7 @@ firetable.deck = (function () {
     if (u.hostbot) return '<span class="material-symbols-filled prsnRole" aria-hidden="true">smart_toy</span>';
     if (u.supermod) return '<span class="material-symbols-filled prsnRole" aria-hidden="true">local_police</span>';
     if (u.mod) return '<span class="material-symbols-filled-outlined prsnRole" aria-hidden="true">shield</span>';
+    if (u.resident) return '<span class="material-symbols-outlined prsnRole" title="Resident DJ" aria-hidden="true">headphones</span>';
     return "";
   };
 
@@ -264,15 +274,17 @@ firetable.deck = (function () {
     var list = byId("usersWaitlist");
     if (!list) return;
     var label = '<div class="waitlist-label"><span class="material-symbols-filled" aria-hidden="true">queue_music</span> DJ Waitlist</div>';
+    // the decks locked (the bot's !lock): said above the line, for everyone
+    if ((ftapi.roomSettings || {}).decksLocked) label += '<p class="wl-lockNote">The decks are locked: only mods and resident DJs can hop on for now.</p>';
     var canJoin = !!(ftapi.uid && !selfInLine && !D.selfOnDeck());
     if (rows) {
-      list.innerHTML = label + rows + (canJoin ? D.joinRow(place) : "");
+      list.innerHTML = label + rows + (canJoin && !D.locked() ? D.joinRow(place) : "");
     } else {
       // Nobody waiting: one line, and Hop on only for someone who can (a
       // DJ already on the decks had a greyed-out button that did nothing)
       list.innerHTML = label + '<div class="waitlist-empty"><span class="waitlist-empty-msg">' +
         (Object.keys(firetable.tableData || {}).length < 4 ? "Less than 4 DJs = no need to wait!" : "The decks are full. Nobody is waiting yet.") + "</span>" +
-        (canJoin ? '<button class="butt graybutt small wlAddMeBtn">Hop on <span class="material-symbols-filled" aria-hidden="true">queue_music</span></button>' : "") + "</div>";
+        (canJoin ? D.hopOn("wlAddMeBtn") : "") + "</div>";
     }
     list.classList.toggle("has-entries", !!rows);
     if (firetable.ui.tooltip) firetable.ui.tooltip.refreshUserTip();

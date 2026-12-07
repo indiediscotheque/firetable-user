@@ -484,6 +484,16 @@ button {
     font-optical-sizing: auto;
 }
 
+/* Text fields keep their direction. Chrome and Edge on Windows flip a focused
+   field to right-to-left on Ctrl+Right Shift (it sets dir="rtl"), and a
+   stray press left the chat box typing "backwards" from the right edge. The
+   text itself still picks its own direction, line by line, so Hebrew or
+   Arabic reads right to left as it should. */
+:where(textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) {
+    direction: ltr;
+    unicode-bidi: plaintext;
+}
+
 h2 {
     font-size: 1.2rem;
     font-weight: 700;
@@ -1288,7 +1298,7 @@ button.track-warning {
    community, mentions and you. Visitors have no account menu:
    theirs stay in the header. Not in the Turntable theme, whose bar and menu
    are its own. */
-body:not(.tt-skin) #mainGrid:not(.login):not(.pre-auth) :is(#nav-look, #tip-nav-look, #roomInfo, #tip-roomInfo) { display: none; }
+body:not(.tt-skin, .ol-skin) #mainGrid:not(.login):not(.pre-auth) :is(#nav-look, #tip-nav-look, #roomInfo, #tip-roomInfo) { display: none; }
 body.tt-skin #nav-acctAbout { display: none; }
 /* the toolbar's buttons: wide screens only (below, and css/rail.css) */
 #nav-railBtn,
@@ -1356,7 +1366,9 @@ a.sociallogo[href] {
 }
 
 #mainGrid.login #loggedInUser,
-#mainGrid.pre-auth #loggedInUser {
+#mainGrid.pre-auth #loggedInUser,
+#mainGrid.login #ch-head, /* the chat is for members */
+#mainGrid.pre-auth #ch-head {
     display: none;
 }
 
@@ -1766,6 +1778,13 @@ a.sociallogo[href] {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+}
+
+/* The decks locked (the bot's !lock): said above the line */
+.wl-lockNote {
+    margin: 0 0 var(--pad1);
+    font-size: var(--fs-micro);
+    color: var(--color-text-muted);
 }
 
 .waitlist-empty-msg {
@@ -2753,7 +2772,8 @@ body.dance-mode .dance-start-right {
     }
 }
 
-.addmeButt:disabled {
+.addmeButt:disabled,
+.wlAddMeBtn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;
@@ -2804,12 +2824,11 @@ body.dance-mode .dance-start-right {
     width: 100%;
 }
 
-/* YouTube shows its own title bar, share buttons and logo for a few seconds
-   whenever a video starts or resumes. The player (sized exactly like the
-   screen, so videos and cover art scale as they always have) stays hidden
-   until the video has been playing long enough for those to go away, then
-   fades in over the song's picture (css/screen-poster.css, once the screen
-   has been down). player.js sets body.yt-revealed. */
+/* The player (sized exactly like the screen, so videos and cover art scale
+   as they always have) shows from the moment its video plays to its end, and
+   hides only when YouTube has nothing but a still to show: its thumbnail
+   before play, its grid of other videos after the end. player.js sets
+   body.yt-revealed. */
 #playerArea {
     opacity: 0;
 }
@@ -3735,21 +3754,21 @@ input.ft-filter {
    glyphs and their tooltips do the work. */
 .cr-toolLabel { display: none; }
 @media only screen and (min-width: 1200px) {
-    body:not(.tt-skin) #queueFilterForm :is(#cr-showOnly, #cr-sort, #cr-select) {
+    body:not(.tt-skin, .ol-skin) #queueFilterForm :is(#cr-showOnly, #cr-sort, #cr-select) {
         display: inline-flex;
         align-items: center;
         gap: 0.3rem;
         width: auto;
         padding: 0 0.75rem 0 0.5rem;
     }
-    body:not(.tt-skin) #queueFilterForm .cr-toolLabel {
+    body:not(.tt-skin, .ol-skin) #queueFilterForm .cr-toolLabel {
         display: inline;
         font-size: 0.75rem;
         font-weight: 600;
         white-space: nowrap;
     }
     /* the name is on the button, so the tooltip would say it twice */
-    body:not(.tt-skin) #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #tip-cr-select) { display: none; }
+    body:not(.tt-skin, .ol-skin) #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #tip-cr-select) { display: none; }
 }
 #cr-showOnly { position: relative; flex: none; }
 #cr-showOnly.is-on { color: var(--color-accent); }
@@ -4037,6 +4056,10 @@ input.ft-filter {
     gap: 0;
     min-width: 11rem;
     padding: var(--pad1);
+    /* a long menu on a short window scrolls rather than running off it */
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .ft-menu .ft-menu-danger {
@@ -4689,7 +4712,7 @@ body.d-queue-here .cr-djtag > span {
     padding: var(--pad2) var(--pad4) 0;
 }
 @media only screen and (min-width: 1024px) {
-    :is(#usersbox, :root:is(:not(.rail), .rail-peek) body:not(.tt-skin) #topbar) {
+    :is(#usersbox, :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) #topbar) {
         & #themePill {
             display: flex;
             flex-direction: column;
@@ -4751,7 +4774,7 @@ body.d-queue-here .cr-djtag > span {
         & #themePillText code { font-size: 0.875em; }
     }
     @media (hover: hover) {
-        :is(#usersbox, :root:is(:not(.rail), .rail-peek) body:not(.tt-skin) #topbar) #themePill:hover { background: var(--color-bg-t1); }
+        :is(#usersbox, :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) #topbar) #themePill:hover { background: var(--color-bg-t1); }
     }
 }
 
@@ -4812,6 +4835,47 @@ body.d-queue-here .cr-djtag > span {
     margin: 0 auto;
 }
 
+/* The chat column's head on a computer's screen (js/lazy.js shows it): its
+   name, as the left column's section heads (.pe-groupHead), and Pop out chat
+   at the right, a flat icon as the column's fold button (#nav-railBtn) */
+#ch-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pad1);
+    /* the title over the avatars: #chatsWrap's, .newChat's margin and its padding */
+    padding: var(--pad2) var(--pad2) 0 calc(var(--pad2) * 2 + var(--pad3));
+}
+.ch-headTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pad1);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-text-muted);
+    & [class*="material-symbols-"] { font-size: 1rem; }
+}
+#popoutChat {
+    width: 2.25rem;
+    min-width: 0;
+    height: 2.25rem;
+    min-height: 0;
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    background: none;
+    box-shadow: none;
+    & [class*="material-symbols-"] { font-size: 1.25rem; }
+}
+@media (hover: hover) {
+    #popoutChat:hover {
+        color: var(--color-text-light);
+        background: var(--color-bg-t1);
+    }
+}
+
 /* The chat box (November 2026): one rounded field holding the emoji button,
    the text and the send arrow. The text is the chat's own size, and its line
    plus padding is exactly the buttons' height, so one line sits centred
@@ -4830,7 +4894,7 @@ body.d-queue-here .cr-djtag > span {
 
     &:hover { border-color: rgba(var(--ink-rgb), 0.18); }
 
-    &:focus-within {
+    &:focus-within, &.dropping {
         border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
         box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
     }
@@ -4876,8 +4940,18 @@ body.d-queue-here .cr-djtag > span {
     color: var(--color-text-muted);
 }
 
-/* Emoji: a quiet icon inside the field; tinted while its picker is open */
-#pickEmoji {
+/* The chat's "+" (a picture, a GIF: js/chat-add.js) and the chat column's
+   head with Pop out chat (js/popout.js) show only where they work */
+#chatAdd[hidden], #pickGif[hidden], #pickImage[hidden], #ch-head[hidden] { display: none; }
+
+/* On a phone the "+" folds away while there's text, as chat apps do: the
+   words get the room, and a picture or GIF goes as a message of its own */
+@media (pointer: coarse) and (max-width: 600px) {
+    #newchatForm:not(:has(#newchat:placeholder-shown)) #chatAdd:not(.on) { display: none; }
+}
+
+/* Emoji and the "+": quiet icons inside the field; tinted while their picker or menu is open */
+#pickEmoji, #chatAdd {
     color: var(--color-text-w60);
     background: transparent;
 
@@ -4888,7 +4962,7 @@ body.d-queue-here .cr-djtag > span {
 }
 
 @media (hover: hover) {
-    #pickEmoji:not(:disabled):not(.on):hover {
+    :is(#pickEmoji, #chatAdd):not(:disabled):not(.on):hover {
         color: var(--color-text-light);
         background: rgba(var(--ink-rgb), 0.1);
     }
@@ -4985,6 +5059,8 @@ body.d-queue-here .cr-djtag > span {
 
 .chatContent {
     flex: 1;
+    /* a flex item: without this, a one-line reply quote widens the message past the chat */
+    min-width: 0;
 }
 
 /* the role icon is the people list's: filled, and as grey as the name */
@@ -5474,7 +5550,7 @@ img.emoji,
    given up on the left as #queuebox does, with the filter bar giving it up on
    the right as .queuetop does, so every edge lines up. Turntable's side panel
    keeps its own inset. */
-body:not(.tt-skin) {
+body:not(.tt-skin, .ol-skin) {
     & #thehistoryWrap { padding-inline-start: var(--scroll-gutter, 0px); }
     & #thehistoryWrap #histFilterBar { padding-inline: 0; margin-inline-end: var(--scroll-gutter, 0px); }
     & #thehistory { padding-inline: 0; }
@@ -7107,6 +7183,16 @@ select.im-tag.im-pick {
     gap: var(--pad3);
     pointer-events: auto;
 }
+/* Gone, it mustn't lie over the page: the display above outlives the popover's own "closed", and it was an
+   unseen box at the foot of the page that took the clicks meant for what's under it (the chat box, in the
+   email view) and kept its button in the tab order. */
+#ft-toast.has-action:not(.show) { pointer-events: none; }
+@supports selector(:popover-open) {
+    #ft-toast.has-action:not(:popover-open) { display: none; }
+}
+@supports not selector(:popover-open) {
+    #ft-toast.has-action:not(.\:popover-open) { display: none; }
+}
 
 .ft-toast-action {
     flex: none;
@@ -7514,6 +7600,14 @@ html#about body {
     display: flex;
 }
 
+/* The mods' menu for this person (js/mod-kit.js) */
+.utt-mod-btn {
+    display: none;
+}
+#ft-user-tip.can-mod .utt-mod-btn {
+    display: flex;
+}
+
 /* Block button: hidden for self, disabled for protected roles */
 .utt-block-btn {
     display: none;
@@ -7695,7 +7789,7 @@ html#about body {
        the column's bottom right (its lists end with room for it), its icon
        showing what a click does: collapse while the column shows, open while
        it's the toolbar. Not in the Turntable theme, which has its own layout. */
-    body:not(.tt-skin) #nav-railBtn {
+    body:not(.tt-skin, .ol-skin) #nav-railBtn {
         grid-area: people;
         align-self: end;
         justify-self: end;
@@ -7714,21 +7808,21 @@ html#about body {
         background: none;
     }
     @media (hover: hover) {
-        body:not(.tt-skin) #nav-railBtn:hover { background: var(--color-bg-t1); }
+        body:not(.tt-skin, .ol-skin) #nav-railBtn:hover { background: var(--color-bg-t1); }
     }
     /* with no plate under it, the people list fades out over its last 2.5rem
        as it scrolls, so no row runs into the icon (the list's end, with its
        3rem of room, is never faded). Discover's views stop above it already */
-    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin) :is(#allUsersWrap, #mainGrid.login:not(.pre-auth) #pe-here:not(:empty)) {
+    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) :is(#allUsersWrap, #mainGrid.login:not(.pre-auth) #pe-here:not(:empty)) {
         -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent calc(100% - 0.25rem));
         mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent calc(100% - 0.25rem));
     }
-    :root.rail:not(.rail-peek) body:not(.tt-skin) #nav-railBtn .nav-railClose,
-    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin) #nav-railBtn .nav-railOpen { display: none; }
+    :root.rail:not(.rail-peek) body:not(.tt-skin, .ol-skin) #nav-railBtn .nav-railClose,
+    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) #nav-railBtn .nav-railOpen { display: none; }
     /* the column's lists end with room for it (not in the Turntable theme: its
        layout is its own, and stays exactly as it is) */
-    body:not(.tt-skin) :is(#allUsersWrap, #dRail) { padding-bottom: 3rem; }
-    body:not(.tt-skin) #mainGrid.login:not(.pre-auth) #pe-here:not(:empty) { padding-bottom: 3.5rem; }
+    body:not(.tt-skin, .ol-skin) :is(#allUsersWrap, #dRail) { padding-bottom: 3rem; }
+    body:not(.tt-skin, .ol-skin) #mainGrid.login:not(.pre-auth) #pe-here:not(:empty) { padding-bottom: 3.5rem; }
 
 
     /* The column is narrow: under the logo, Discover | Live takes the first
@@ -7902,14 +7996,14 @@ body.media-off .q-art.no-art {
    Room panel has People here of its own. */
 #pe-here { display: none; }
 @media only screen and (min-width: 1024px) {
-    body:not(.tt-skin) #mainGrid.login:not(.pre-auth) #pe-here:not(:empty) {
+    body:not(.tt-skin, .ol-skin) #mainGrid.login:not(.pre-auth) #pe-here:not(:empty) {
         display: block;
         grid-area: people;
         min-height: 0;
         overflow: auto;
         padding: var(--topbar-h, 10rem) var(--pad4) var(--pad4);
     }
-    body:not(.tt-skin) #mainGrid.login:not(.pre-auth):has(#pe-here:not(:empty)) #roomPulse { display: none; }
+    body:not(.tt-skin, .ol-skin) #mainGrid.login:not(.pre-auth):has(#pe-here:not(:empty)) #roomPulse { display: none; }
 }
 body.ft-discover #pe-here { display: none !important; }
 .pe-head {
@@ -8148,6 +8242,15 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
 /* "alice is typing…" (#33). Its line above the chat box is always there,
    empty or not, so the chat above doesn't jump each time someone starts or
    stops typing; the words fade in instead. */
+/* Why your chat box is off, or slow mode's wait (js/chat-gate.js) */
+.chatGateNote {
+    margin: 0 var(--pad3) var(--pad1);
+    font-size: var(--fs-micro);
+    color: var(--color-text-muted);
+
+    &[hidden] { display: none; }
+}
+
 #typingIndicator {
     display: flex;
     align-items: center;
@@ -8248,7 +8351,7 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
     cursor: pointer;
 }
 .chatQuote:hover { color: var(--color-text-light); }
-.chatQuote > i { font-size: 0.9rem; transform: scaleX(-1); }
+.chatQuote > i { flex: none; font-size: 0.9rem; transform: scaleX(-1); }
 .chatQuote > b { flex: none; font-weight: 600; color: var(--color-text-light); }
 .chatQuote > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .chatQuote img.emoji { width: 1em; height: 1em; vertical-align: -0.1em; }
@@ -8508,6 +8611,13 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
     text-transform: uppercase; color: var(--color-text-subtle);
     padding: 0 .35rem; border: 1px solid var(--plx-line); border-radius: var(--radius-sm);
   }
+}
+
+/* a shared list (js/playlist-share.js): anyone with its link can see it */
+.plx-shared {
+  display: inline-flex; align-items: center; gap: .25rem; padding: 0 .45rem;
+  font-size: var(--fs-meta); color: var(--color-accent);
+  & i { font-size: 1rem; }
 }
 
 /* Kept to: a quiet picker that brightens once a list is kept to something */
@@ -9023,6 +9133,20 @@ html body .is-saved :is(i, .material-symbols-outlined, .material-symbols-filled)
 }
 .ac-section { margin: 0 0 var(--pad4); }
 .ac-section[hidden] { display: none; }
+/* The Mod tab's Room safety (js/mod-safety.js) */
+.mo-pick { justify-content: space-between; gap: var(--pad2); }
+.mo-wordsLabel { display: block; margin: var(--pad2) 0 var(--pad1); }
+#mo-words { width: 100%; resize: vertical; font: inherit; }
+.mo-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li { display: flex; align-items: center; justify-content: space-between; gap: var(--pad2); padding: var(--pad1) 0; }
+}
+.mo-log li { display: block; font-size: var(--fs-micro); }
+.mo-log time { color: var(--color-text-muted); margin-right: var(--pad1); }
+.modCardWho { margin: 0 0 var(--pad1); font-weight: 600; }
 .ac-label {
     margin: 0 0 var(--pad2);
     color: var(--color-text-muted);

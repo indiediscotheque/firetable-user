@@ -18,7 +18,7 @@
  * Creates the YT.Player instance inside #playerArea.
  */
 function onYouTubeIframeAPIReady() {
-  if (firetable._ytPlayerCreated) return; // called by YouTube and by the check below
+  if (firetable._ytPlayerCreated || ftPopout) return; // called by YouTube and by the check below; a popped-out chat plays nothing
   firetable._ytPlayerCreated = true;
   var frame = document.getElementById('screenFrame');
   var stage = document.getElementById('djStage');
@@ -98,7 +98,7 @@ function keepFocusOut(id) {
 function onPlayerReady(event) {
   firetable.ytLoaded = true;
   keepFocusOut('playerArea'); // the iframe is certainly in place now
-  player.setVolume(firetable.utilities.getEffectiveVolume());
+  player.setVolume(firetable.utilities.getEffectiveVolume(!firetable.preview));
 
   // ── Resume song if one was already playing when YT loaded ──
   // (with nothing playing, the player's placeholder video doesn't start: firetable.media.hush)
@@ -398,11 +398,8 @@ firetable.media = {
   directTap: false,
   /** @type {boolean}  Screen was lowered only so the user could tap YouTube's play button */
   forcedScreen: false,
-  /** @type {boolean}  The video has played long enough for YouTube's own bars to hide (see yt-revealed in CSS) */
+  /** @type {boolean}  The video is playing, so it shows (see yt-revealed in CSS) */
   revealed: false,
-  /** How long a video must play before it's shown: YouTube hides its title bar and logo by then */
-  REVEAL_MS: 3000,
-  _revealTimer: null,
   /** @type {boolean}  A SoundCloud song should be playing but the browser blocked it */
   scBlocked: false,
   _scTimer: null,
@@ -419,6 +416,8 @@ firetable.media = {
   /** Seconds before the room's song ends within which its video running out is just the song ending */
   ENDING_S: 5,
   _poster: null,
+  /** @type {boolean}  The room's current song has played here (a pause after that isn't autoplay being held back) */
+  roomPlayed: false,
 
   /** The preview that starts a quarter of the way in when it first plays (null: none waiting). */
   quarterFor: null,
@@ -487,13 +486,15 @@ firetable.media = {
   },
 
   /**
-   * The song's own picture on the screen between songs (js/screen-poster.js):
-   * loaded the first time it changes song or state with the screen down, then kept in step.
+   * A SoundCloud song's cover on the screen (js/screen-poster.js): loaded the
+   * first time one comes with the screen down, then kept in step. A YouTube
+   * song never gets a still: its video shows the whole time it plays.
    */
   poster: function () {
     var m = firetable.media, b = document.body.classList;
     if (!m._poster) {
       if (!b.contains('screen') && !b.contains('pv-full-video')) return;
+      if (!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD)) return;
       m._poster = ftLazy.own('poster-js', 'js/screen-poster.js');
     }
     m._poster.then(function () { firetable.screenPoster.sync(); }, function () { m._poster = null; });
@@ -519,6 +520,9 @@ firetable.media = {
   onYouTubeState: function (state) {
     var m = firetable.media;
     m.ytState = state;
+    if (state === 1 && !firetable.preview) m.roomPlayed = true;
+    // paused by itself part way through: it plays on (js/yt-resume.js); the stall timer below still shows Listen live if it doesn't
+    if (state === 2 && m.roomPlayed && !firetable.preview) ftLazy.own("resume-js", "js/yt-resume.js").then(function () { m.selfResume(); }, function () {});
     if (state === 1 || state === 5) m.noCaptions(player); // playing, or a video cued
     m.poster();
     if (state === 0 && firetable.preview === "discover" && firetable.discover) firetable.discover.onEnded();
@@ -526,18 +530,12 @@ firetable.media = {
     if (state === 1) {
       if (firetable.preview) m.toQuarter(player, firetable.preview);
       m.syncYouTube();
-      // Playing: show the video once YouTube's start-of-play bars are gone
-      if (!m.revealed && !m._revealTimer) {
-        m._revealTimer = setTimeout(function () {
-          m._revealTimer = null;
-          m.revealed = true;
-          m.refresh();
-        }, m.REVEAL_MS);
-      }
+      // Playing: the video shows from its first frame (refresh() below), never a still first
+      m.revealed = true;
     } else if (state !== 3) {
-      // Paused, ended, cued or unstarted: YouTube shows its bars again when
-      // play resumes, so hide until it has been playing a moment (buffering
-      // doesn't bring them back, so it leaves the video showing)
+      // Paused, ended, cued or unstarted: YouTube's own still is all it would
+      // show (its thumbnail before play, its grid of other videos after the
+      // end), so the video hides until it plays again. Buffering leaves it showing.
       m.hideVideo();
     }
     if (m._isPlaying(state)) {
@@ -577,7 +575,7 @@ firetable.media = {
     var url = SC_API_TRACK_URL + cid;
     opts = opts || {};
     if (firetable.scwidget) return firetable.scwidget.load(url, opts);
-    if (typeof SC === "undefined" || !SC.Widget) return; // SoundCloud's script was blocked
+    if (typeof SC === "undefined" || !SC.Widget || ftPopout) return; // SoundCloud's script was blocked, or a popped-out chat
     var iframe = document.getElementById("sc-widget");
     var params = new URLSearchParams({ url: url, show_artwork: "false" });
     Object.keys(opts).forEach(function (k) { if (k !== "callback") params.set(k, String(opts[k])); });
@@ -586,7 +584,7 @@ firetable.media = {
     w.bind(SC.Widget.Events.READY, function () {
       // When a SC track starts playing, apply volume + seek
       w.bind(SC.Widget.Events.PLAY, function () {
-        w.setVolume(firetable.utilities.getEffectiveVolume());
+        w.setVolume(firetable.utilities.getEffectiveVolume(!firetable.preview));
         // Previews start where asked; the room's song joins the room where it is now
         if (firetable.preview) {
           if (firetable.scSeek) w.seekTo(firetable.scSeek);
@@ -664,11 +662,9 @@ firetable.media = {
     firetable.media.refresh();
   },
 
-  /** Hide the YouTube player until it has played for REVEAL_MS again. */
+  /** Hide the YouTube player until it plays again. */
   hideVideo: function () {
     var m = firetable.media;
-    clearTimeout(m._revealTimer);
-    m._revealTimer = null;
     m.revealed = false;
     // right away (refresh() runs later on purpose, to ignore short gaps)
     if (!m.directTap) document.body.classList.remove('yt-revealed');
@@ -693,11 +689,12 @@ firetable.media = {
     clearTimeout(m._stallTimer);
     m.ytState = null;
     m.ytError = false;
+    m.roomPlayed = false;
     m.hideVideo(); // hide the video again until the new one has been playing a moment
     clearTimeout(m._scTimer);
     m.scBlocked = false;
     m._scErrorShown = false;
-    m.poster(); // the screen cuts to the new song's picture until its video is ready
+    m.poster(); // a SoundCloud song's cover on the screen; a video shows itself as it plays
     m.refresh();
   },
 
@@ -710,7 +707,7 @@ firetable.media = {
     var s = m.ytState;
     var known = s !== null && s !== undefined;
     // The room's video ran out as its song ends: that's between songs, not a stall,
-    // so the screen stays down on the song's picture until the next one cuts in
+    // so the screen stays down until the next one plays
     var between = s === 0 && !firetable.preview && m.songEnding();
     var stalled = ytActive && known && !m._isPlaying(s) && !m.directTap && !between;
     var blocked = stalled && !firetable.preview && !firetable.disableMediaPlayback &&

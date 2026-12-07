@@ -1,0 +1,62 @@
+/* The chat in a window of its own (js/popout.js). js/head.js adds this before
+   the first paint in that window (?popout=chat: html.popout), and the room's
+   window adds it when the chat pops out (html.chat-popped). */
+
+/* ── The pop-out window: the header's few icons and the chat (not its head, with Pop out chat), nothing else ── */
+html.popout {
+    & #mainGrid,
+    & #mainGrid.login,
+    & #mainGrid.mmchat,
+    & #mainGrid.mmusrs,
+    & #mainGrid.mmqueue {
+        display: flex !important;
+        flex-direction: column;
+        height: 100dvh;
+    }
+    /* the stage, the panels' tabs, Discover, the column's buttons and the people: not here */
+    & #mainGrid > :not(#topbar, #appShell, #login),
+    & #appShell > :not(#actualChat),
+    & #dMini,
+    & #nav-tabs,
+    & #topbar > :not(#roomlogo, .flexpacer, #topbarUtils),
+    & #topbarUtils > :is(#socialTrigger, #roomInfo, #dSearchOpen, #nav-railPeople),
+    & #tip-socialTrigger,
+    & #tip-roomInfo,
+    & #ch-head,
+    & #nav-skip [data-skip="playlist"],
+    & #nav-skip [data-skip="player"] {
+        display: none !important;
+    }
+    & #topbar { flex: none; }
+    & #topbar > .flexpacer { flex: 1; }
+    & #actualChat {
+        display: flex !important;
+        flex: 1;
+        min-height: 0;
+        border: 0;
+    }
+    & #mainGrid.login #login {
+        flex: 1;
+        max-width: none;
+        overflow: auto;
+    }
+}
+
+/* ── The room's window while the chat is out: a note in its place ── */
+html.chat-popped:not(.popout) #actualChat > :not(#chatPopped) {
+    display: none !important;
+}
+#chatPopped {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    flex: 1;
+    padding: var(--pad3, 1rem);
+    text-align: center;
+    color: var(--color-text-w60);
+
+    & > [class*="material-symbols-"] { font-size: 2rem; }
+    & p { margin: 0; }
+}

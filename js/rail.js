@@ -45,8 +45,8 @@ firetable.rail = (function () {
 
   function on() { return root.classList.contains("rail"); }
   function peeking() { return root.classList.contains("rail-peek"); }
-  /** The toolbar is what's showing: folded, on a wide screen, outside the Turntable theme. */
-  function showing() { return on() && wide.matches && !document.body.classList.contains("tt-skin"); }
+  /** The toolbar is what's showing: folded, on a wide screen, outside the Turntable and email themes. */
+  function showing() { var b = document.body.classList; return on() && wide.matches && !b.contains("tt-skin") && !b.contains("ol-skin"); }
 
   // ── Folding and opening ─────────────────────────────────────────────────
 

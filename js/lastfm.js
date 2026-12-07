@@ -162,7 +162,7 @@ firetable.lastfm = {
   /** The play this person is hearing right now, or null. */
   _hearing: function () {
     var L = firetable.lastfm;
-    if (firetable.disableMediaPlayback || firetable.utilities.getEffectiveVolume() <= 0) return null;
+    if (firetable.disableMediaPlayback || firetable.utilities.getEffectiveVolume(true) <= 0) return null;
     var p;
     if (firetable.preview === "discover") p = L._discoverPlay(); // a Discover song (or the room stopped)
     else if (firetable.preview) return null;                     // a 30-second preview

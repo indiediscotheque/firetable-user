@@ -355,6 +355,8 @@ body.tt-skin #actualChat .chatName[data-tt-name]::before { content: attr(data-tt
 
 /* chat on the theme's panel: its names and times kept readable */
 body.tt-skin #actualChat .chatName { color: #d6d6d6; }
+/* the Chat tab names the panel already: only Pop out chat, at the right (css/looks.css #ch-head) */
+body.tt-skin #ch-head .ch-headTitle { visibility: hidden; }
 body.tt-skin #actualChat .chatTime { color: #a8a8a8; }
 body.tt-skin #actualChat .ch-bot .chatText { color: #b4b4b4; }
 

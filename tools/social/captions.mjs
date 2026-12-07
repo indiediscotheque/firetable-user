@@ -43,6 +43,10 @@ export function mentions(post, platform) {
   return [...new Set(list)].slice(0, 3).map((h) => "@" + h);
 }
 
+// where a post's poll is a real one, voted on in the post itself (Instagram too, when its
+// login can attach one: platforms/meta.mjs says so). Elsewhere the post asks for a reply
+export const POLLS = new Set(["threads", "mastodon", "telegram", "discord"]);
+
 /** "▶ Hear it: <the song's video>", where links are clickable. */
 const listen = (post) => post.listen ? `▶ Hear it: ${post.listen}` : "";
 const join = (...parts) => parts.flat().filter((p) => p != null && String(p).trim() !== "").join("\n\n");
@@ -57,10 +61,16 @@ function fit(max, make, facts) {
 }
 
 /**
- * The text for a platform.
+ * The text for a platform. A post with a poll ends on "vote" where the
+ * platform carries the poll (`poll` says so when the platform itself can't
+ * be sure), and on "tell us below" where it doesn't.
+ * @param {{poll?: boolean}} [o]
  * @returns {string}
  */
-export function caption(post, platform) {
+export function caption(post, platform, { poll = POLLS.has(platform) } = {}) {
+  const prompt = post.poll ? (poll ? post.poll.vote : post.poll.reply) : post.prompt;
+  // the platforms whose words end on the link: a poll's question still goes above it
+  const ask = post.poll ? prompt : "";
   const link = linkFor(post, platform);
   const tags = hashtags(post, platform).join(" ");
   const at = mentions(post, platform).join(" ");
@@ -70,25 +80,25 @@ export function caption(post, platform) {
     case "instagram":
     case "tiktok":
     case "studio":
-      return clip(join(hook, facts, at && "🎤 " + at, post.prompt, `🎧 ${post.cta}: link in bio`, tags), 2150);
+      return clip(join(hook, facts, at && "🎤 " + at, prompt, `🎧 ${post.cta}: link in bio`, tags), 2150);
     case "facebook":
       // the song's video plays in the post itself (platforms/meta.mjs): the site's link goes here
-      return join(hook, facts, post.prompt, `🎧 ${post.cta}: ${link}`, tags);
+      return join(hook, facts, prompt, `🎧 ${post.cta}: ${link}`, tags);
     case "youtube":
-      return join(hook, `🎧 ${post.cta}: ${link}`, facts, post.prompt, ["#Shorts", ...hashtags(post, "youtube")].join(" "));
+      return join(hook, `🎧 ${post.cta}: ${link}`, facts, prompt, ["#Shorts", ...hashtags(post, "youtube")].join(" "));
     case "threads":
-      return fit(500, (f) => join(hook, f, at, post.prompt, listen(post), `${post.cta}: ${link}`, tags), facts);
+      return fit(500, (f) => join(hook, f, at, prompt, listen(post), `${post.cta}: ${link}`, tags), facts);
     case "mastodon":
-      return fit(500, (f) => join(hook, f, listen(post), `${post.cta}: ${link}`, tags), facts);
+      return fit(500, (f) => join(hook, f, ask, listen(post), `${post.cta}: ${link}`, tags), facts);
     case "bluesky":
       // a song's video is the post's card (it plays in Bluesky): the site's link goes in the text
-      return fit(300, (f) => join(hook, f, at, link, tags), facts);
+      return fit(300, (f) => join(hook, f, at, ask, link, tags), facts);
     case "pinterest":
       return clip(join(hook, facts, `${post.cta} at ${new URL(post.link || "https://example.com").host.replace(/^www\./, "")}.`), 500);
     case "telegram":
-      return clip(join(hook, facts, listen(post), `${post.cta}: ${link}`), 1000);
+      return clip(join(hook, facts, ask, listen(post), `${post.cta}: ${link}`), 1000);
     default:
-      return join(hook, facts, listen(post), link);
+      return join(hook, facts, ask, listen(post), link);
   }
 }
 

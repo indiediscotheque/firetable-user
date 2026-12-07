@@ -1,7 +1,6 @@
-/* The song's own picture on the stage's screen, between songs (js/screen-poster.js
-   adds this the first time a song changes with the screen down). It sits under the player: the
-   screen cuts to it at once when the song changes, and the video fades in over
-   it when it's ready. */
+/* A SoundCloud song's cover on the stage's screen (js/screen-poster.js adds
+   this the first time one comes with the screen down). It sits under the
+   player; a YouTube song never shows it: its video shows the whole time it plays. */
 #screenPoster {
     position: absolute;
     inset: 0;
@@ -21,14 +20,11 @@
     object-fit: cover;
 }
 
-/* it drifts slowly in, so a still reads as the song's title card, not a stuck video */
+/* the cover whole, over a dark blur of itself, drifting slowly in so it reads
+   as the song's title card, not a stuck picture */
 #screenPoster .sp-pic {
-    animation: sp-drift 14s ease-out both;
-}
-
-/* a cover (SoundCloud) whole, over a dark blur of itself */
-#screenPoster.is-art .sp-pic {
     object-fit: contain;
+    animation: sp-drift 14s ease-out both;
 }
 
 #screenPoster .sp-fill {
@@ -43,8 +39,7 @@
     to { transform: scale(1.06); }
 }
 
-/* the video fades in over the picture once YouTube's own bars have gone
-   (player.js REVEAL_MS), and still goes at once: a cut, never a fade to black */
+/* the video fades in as it starts playing, and still goes at once */
 body.yt-revealed #playerArea {
     transition: opacity 0.45s ease;
 }

@@ -22,7 +22,8 @@ if (typeof ftconfigs === "undefined") {
 // its own (or "" to hide one), so they're live without editing the server's config.js
 [["instagramURL", "https://www.instagram.com/indie_discotheque/"],
   ["threadsURL", "https://www.threads.com/@indie_discotheque"],
-  ["blueskyURL", "https://bsky.app/profile/indiediscotheque.com"]].forEach(function (d) {
+  ["blueskyURL", "https://bsky.app/profile/indiediscotheque.com"],
+  ["patreonURL", "https://patreon.com/indiedisco"]].forEach(function (d) {
   if (typeof ftconfigs[d[0]] !== "string") ftconfigs[d[0]] = d[1];
 });
 
@@ -84,6 +85,8 @@ var firetable = {
   // ── Display Preferences ──
   /** @type {boolean}  Show inline images in chat? (typo preserved: "sbhowImages" in original) */
   showImages: false,
+  /** @type {boolean}  Show GIFs sent from the GIF picker (js/gif-picker.js) as pictures? On unless turned off */
+  showGifs: true,
   /** @type {string}  Screen control mode: "sync" | "on" | "off" */
   screenControl: "sync",
   /** @type {boolean}  Are festive lights showing? (manual switch OR season) */
