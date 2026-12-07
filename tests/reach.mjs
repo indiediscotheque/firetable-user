@@ -1,10 +1,10 @@
-// "Nothing lost" (redesign step 0.4, docs/redesign/04-step-plan.md): every
+// "Nothing lost" (from the redesign, November 2026): every
 // control people use is still in the page and can still be reached, by each
 // role, at a phone's, a tablet's and a computer's width. Fails if a change
 // removes or hides one.
 //
-// Each entry below is a feature from the inventory (docs/redesign/02-feature-
-// inventory.md): who has it, which side of the site (Live or Discover), the
+// Each entry below is a feature (its row id, such as TB-11, is from the
+// redesign's feature inventory, now in git history): who has it, which side of the site (Live or Discover), the
 // visible controls a person taps to get there (`via`), and what must then be
 // on screen (`target`). A step written "?#id" is tapped only when it's on
 // screen (a tab on phones that's always open on computers). The list is the
@@ -17,7 +17,7 @@
 // Run (Java 21 for the emulators):
 //   cd tests && npm ci && npm run reach
 // With the emulators already running (a Claude cloud session: start them
-// without the proxy, 01-ground-rules.md):
+// without the proxy, CLAUDE.md):
 //   NO_PROXY="localhost,127.0.0.1,::1" node reach.mjs
 // Narrow a run: ROLES=member,mod WIDTHS=390 ONLY=CR-,ST-11
 // Never deployed. CI: .github/workflows/smoke.yml
@@ -53,7 +53,7 @@ const full = ["#pv-title"]; // phones: tapping the bar opens the full-screen pla
 const fullMore = [...full, '#pv-full [aria-label="More controls"]'];
 
 /**
- * The features, by inventory row. `who`: the roles that have it; `widths`: only
+ * The features, by row. `who`: the roles that have it; `widths`: only
  * at these; `mode`: live (default) or discover; `via`: the controls tapped in
  * order; `target`: what must be on screen after; `hash`: where the address must
  * end up; `notFor`: roles that must NOT see `notTarget` (straight away, no taps);
@@ -423,7 +423,7 @@ try {
   server.close();
 }
 console.log("\n" + checked + " checks, " + failures.length + " failed");
-if (known.size) console.log("  Known gaps (not failed; listed in the inventory):\n  - " + [...known].join("\n  - "));
+if (known.size) console.log("  Known gaps (not failed; marked known below):\n  - " + [...known].join("\n  - "));
 if (failures.length) {
   console.log("  FAIL " + failures.join("\n  FAIL "));
   process.exitCode = 1;

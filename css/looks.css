@@ -127,8 +127,7 @@
     --color-danger-text: #ec7767; /* the red as words on the dark panels: 4.5:1 or better (--color-danger is 3.8:1) */
     --color-success: #43b581;
 
-    /* The redesign's tokens (docs/redesign/03-target-design.md, "Design
-       tokens"). In rem, so they match the design's pixels at 16px and grow
+    /* The redesign's tokens (November 2026). In rem, so they match the design's pixels at 16px and grow
        with the page on wide screens like everything else (html's font-size).
        New work uses these; the older names below point at them where they
        mean the same thing. Colours stay as they are (round 4). */

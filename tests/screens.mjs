@@ -1,5 +1,5 @@
-// Screenshot harness (redesign step 0.2, docs/redesign/04-step-plan.md): the
-// same pictures of the site before and after every redesign step. Serves the
+// Screenshot harness (from the redesign, November 2026): the
+// same pictures of the site before and after a change that people see. Serves the
 // site under its real Content-Security-Policy against the local Firebase
 // emulators, signs in real accounts, and photographs each view as four people
 // at four widths. Never deployed.
@@ -8,7 +8,7 @@
 //   cd tests && npm ci && npm run screens
 // In a Claude cloud session, start the emulators without the proxy first, then:
 //   NO_PROXY="localhost,127.0.0.1,::1" node screens.mjs
-// (01-ground-rules.md, "Run the checks").
+// (CLAUDE.md, "Running the checks in a Claude cloud session").
 //
 // Pictures go to tests/screens/<git short sha>/<role>-<width>-<view>.png, with
 // an index.html contact sheet. Narrow a run, or compare with an earlier one:
