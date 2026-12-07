@@ -151,9 +151,15 @@ function imgbb_upload(string $key, string $bytes, string $mime): array
     $data = is_array($json) ? ($json['data'] ?? null) : null;
     $url = is_array($data) ? (string)($data['url'] ?? '') : '';
     if ($res['status'] !== 200 || !preg_match(IMGBB_HOSTED, $url)) {
-        $why = is_array($json) ? (string)($json['error']['message'] ?? '') : '';
-        error_log('[firetable imgbb proxy] ImgBB answered ' . $res['status'] . ($why !== '' ? ': ' . $why : ''));
-        throw new ProxyError('ImgBB didn\'t take the picture. Try again in a moment.', 502);
+        // ImgBB's own reason ("Invalid API v1 key.", "Rate limit reached."…) is
+        // safe to show and says what to fix; the key itself never is
+        $why = is_array($json) ? trim((string)($json['error']['message'] ?? '')) : '';
+        $why = str_replace($key, '…', mb_substr(preg_replace('/\s+/', ' ', $why), 0, 160));
+        if ($why === '') {
+            $why = $res['status'] === 200 ? 'its answer had no picture address' : 'it answered ' . $res['status'];
+        }
+        error_log('[firetable imgbb proxy] ImgBB answered ' . $res['status'] . ': ' . $why . ($url !== '' ? ' (' . $url . ')' : ''));
+        throw new ProxyError('ImgBB didn\'t take the picture (' . rtrim($why, '.') . ').', 502);
     }
     $thumb = (string)($data['thumb']['url'] ?? '');
     return [
