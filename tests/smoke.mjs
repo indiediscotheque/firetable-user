@@ -7016,12 +7016,13 @@ console.log("-- GIFs in chat: the GIF button, KLIPY's trending and search, sent 
         order: [...el.querySelectorAll(".gif-item")].map((b) => b.getAttribute("aria-label")).join(),
         pics: [...el.querySelectorAll(".gif-item img")].map((i) => i.getAttribute("src")).join(),
         expanded: document.getElementById("pickGif").getAttribute("aria-expanded"),
-        css: !!document.getElementById("gif-picker-css")
+        css: !!document.getElementById("gif-picker-css"),
+        fill: [...el.querySelectorAll(".gif-item")].every((b) => b.getBoundingClientRect().height >= parseFloat(getComputedStyle(el.querySelector(".gif-grid")).gridAutoRows) - 1)
       };
     });
     check(opened.open && opened.focus === "gif-search" && opened.placeholder === "Search KLIPY" && /Powered by KLIPY/.test(opened.credit) &&
-      opened.order === "Trend one,Trend two,Trend three" && /t1\/sm\.webp/.test(opened.pics) && opened.expanded === "true" && opened.css,
-      "the GIF button opens the picker on what's trending, in KLIPY's order, with its search box focused and KLIPY's credit (" + JSON.stringify(opened) + ")");
+      opened.order === "Trend one,Trend two,Trend three" && /t1\/sm\.webp/.test(opened.pics) && opened.expanded === "true" && opened.css && opened.fill,
+      "the GIF button opens the picker on what's trending, in KLIPY's order, each GIF filling its row, with its search box focused and KLIPY's credit (" + JSON.stringify(opened) + ")");
     const first = asked[0] ? new URL("https://x" + asked[0]) : null;
     check(!!first && /\/api\/v1\/smoke-klipy\/gifs\/trending$/.test(first.pathname) && first.searchParams.get("content_filter") === "medium" &&
       /^[\w-]{8,}$/.test(first.searchParams.get("customer_id") || "") && first.searchParams.get("customer_id") !== "smoke",

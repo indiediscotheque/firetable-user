@@ -18,8 +18,11 @@
         overscroll-behavior: contain;
         min-height: 5.5rem;
     }
+    /* height: auto undoes looks.css's 2rem for every button, so the tile
+       fills its row instead of showing a 32px strip of the GIF */
     & .gif-item {
         position: relative;
+        height: auto;
         padding: 0;
         border: 0;
         border-radius: var(--radius-sm);
