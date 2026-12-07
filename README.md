@@ -42,7 +42,15 @@ Scrobbles follow what each listener actually hears: the room's song in Live, or 
 
 Without it, the "Set up Last.fm scrobbling" link and scrobbling stop working; nothing else is affected.
 
-Both proxies share `api/common.php` (config loading, caller check, rate limit, HTTP); `api/.htaccess` keeps it and the config files from being served.
+## pictures in chat (ImgBB)
+Members can paste a picture into the chat box (a screenshot, a copied image), drop one on the chat, or pick one with the picture button. It's hosted on [ImgBB](https://api.imgbb.com/), never on this server, and sent as its `https://i.ibb.co/…` link, which the chat shows as a picture for everyone with "Show images in chat" on. `js/chat-upload.js` (loaded on first use by `js/lazy.js`) shows it in a tray above the box first (Send picture, or Enter with the box empty; Cancel or Escape), makes it at most 2048 px a side as WebP (dropping the camera's details, where it was taken among them; GIFs go as they are) and sends it to `api/imgbb.php`, which keeps the ImgBB key on the server and passes the picture on without keeping it.
+- easiest: add the repository secret `IMGBB_API_KEY` (from https://api.imgbb.com/). The deploy writes `api/imgbb-config.php` on the server from it and checks the proxy answers afterwards
+- or by hand: copy `api/imgbb-config.php.example` to `api/imgbb-config.php` on the server (or set `IMGBB_API_KEY` in the environment)
+- then turn the button on in `config.js`: `imageUploads: true`
+- only signed-in members of this room: the proxy checks each upload's Firebase sign-in against Google's keys, for the project `config.js` names (or `firebase_project`), then 30 pictures an hour per account and per IP (`rate_limit`); JPEG, PNG, GIF and WebP up to 8 MB (`max_bytes`); same caller check as the other proxies. ImgBB keeps pictures until `expiration` (seconds) if you set one
+- the room's moderation applies: muted, slow mode, new accounts and "links from mods only" hold a picture back, as the database rules would its link
+
+All three proxies share `api/common.php` (config loading, caller check, rate limit, HTTP); `api/.htaccess` keeps it and the config files from being served.
 
 ## guests and radio listeners in the people list
 The people list counts everyone with the room, not just the members in it: its header shows the total (beside a crowd icon), then members, **guests** (visitors on the site without an account) and **radio listeners**, each beside its icon and named on hover (a count of none is left out, and so is its group below), and under the members, **On the radio** lists the stream's listeners merged by country (a flag, the country and how many; "Somewhere" for listeners it can't place) and **Guests** has how many visitors without an account are here, by country in the same rows, then a 🎧 **Listening live** row for how many of them hear the room. Visitors see the same under who's in the room, and the room pulse adds "N on the radio". The Turntable theme's People shows them too.

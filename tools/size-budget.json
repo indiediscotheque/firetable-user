@@ -1,7 +1,7 @@
 {
   "//": "KB, gzipped, of what the home page loads first from this site: node tools/size-budget.mjs (--write sets today's sizes + 5%)",
-  "total": 379,
-  "scripts": 231,
+  "total": 380,
+  "scripts": 232,
   "styles": 51,
-  "other": 97
+  "other": 98
 }

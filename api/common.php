@@ -1,7 +1,7 @@
 <?php
 /**
  * common.php — shared plumbing for firetable's server-side API proxies
- * (soundcloud.php, lastfm.php): JSON responses, per-proxy config files,
+ * (soundcloud.php, lastfm.php, imgbb.php): JSON responses, per-proxy config files,
  * a private cache folder, same-site caller checks, a per-IP rate limit and a
  * cURL wrapper that never follows redirects.
  *
@@ -127,17 +127,19 @@ function check_caller(): void
 /**
  * Fixed-window rate limit per client IP, so nobody can burn the app's quota.
  * rate_limit in the config: [requests, seconds], or false.
+ * @param string $who  count for this caller instead of the IP (e.g. an account id)
+ * @param string $setting the config key that can change the default
  */
-function rate_limit(int $cost, array $default): void
+function rate_limit(int $cost, array $default, string $who = '', string $setting = 'rate_limit'): void
 {
     $cfg = load_config();
-    $limit = array_key_exists('rate_limit', $cfg) ? $cfg['rate_limit'] : $default;
+    $limit = array_key_exists($setting, $cfg) ? $cfg[$setting] : $default;
     if (!$limit) return;
     [$max, $window] = [max(1, (int)$limit[0]), max(1, (int)$limit[1])];
 
     $dir = cache_dir();
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-    $path = $dir . '/rl-' . sha1($ip) . '.json';
+    $path = $dir . '/rl-' . sha1($who !== '' ? 'who:' . $who : $ip) . '.json';
     $old = umask(0077);
     $fh = fopen($path, 'c+');
     umask($old);
@@ -173,9 +175,10 @@ function rate_limit(int $cost, array $default): void
 /**
  * Minimal cURL wrapper (HTTPS only). Never follows redirects on its own, so
  * credentials can't leak to another host.
+ * @param string|array|null $body a string, or fields (and CURLStringFiles) sent as multipart
  * @return array{status: int, body: string, location: ?string}
  */
-function http_request(string $method, string $url, array $headers = [], ?string $body = null): array
+function http_request(string $method, string $url, array $headers = [], string|array|null $body = null, int $timeout = PROXY_HTTP_TIMEOUT): array
 {
     $ch = curl_init($url);
     $location = null;
@@ -183,7 +186,7 @@ function http_request(string $method, string $url, array $headers = [], ?string 
         CURLOPT_CUSTOMREQUEST  => $method,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_TIMEOUT        => PROXY_HTTP_TIMEOUT,
+        CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
         CURLOPT_HTTPHEADER     => array_merge(['Accept: application/json; charset=utf-8'], $headers),

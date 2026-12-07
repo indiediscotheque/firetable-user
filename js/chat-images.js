@@ -10,6 +10,8 @@
  *   a × to fold it away (chat.js). Pictures load lazily and without a
  *   Referer, so other sites don't learn where they were shown (and Imgur,
  *   which turns away hotlinks that send one, shows them).
+ * - Pictures sent with the picture button or pasted (js/chat-upload.js) are
+ *   ImgBB's direct links (i.ibb.co/…/image.webp), so they're image files here.
  * - GIFs sent with the GIF button (js/gif-picker.js: KLIPY's static hosts)
  *   show as pictures even with images off, unless "Show GIFs in chat" is off.
  * - Turning either setting on or off changes the messages already in chat.

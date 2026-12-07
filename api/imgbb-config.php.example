@@ -1,0 +1,44 @@
+<?php
+/*
+ * Settings for api/imgbb.php (pictures pasted, dropped or picked in the chat,
+ * hosted on ImgBB instead of this server).
+ *
+ * 1.) copy this file to imgbb-config.php (same folder)
+ * 2.) fill in your ImgBB API key (https://api.imgbb.com/, "Get API key")
+ * 3.) in config.js, turn on the chat's picture button: imageUploads: true
+ *
+ * Or skip this file: set the IMGBB_API_KEY repository secret on GitHub and
+ * the deploy writes imgbb-config.php for you.
+ *
+ * imgbb-config.php is git-ignored and only ever lives on the server. The env
+ * var IMGBB_API_KEY works too and takes priority.
+ */
+return [
+    'api_key' => 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+
+    // Optional. Only signed-in accounts of this room may send pictures: their
+    // sign-in is checked for the Firebase project config.js names. Set it here
+    // if config.js can't be read from this folder, or the project differs.
+    // 'firebase_project' => 'my-firebase-project',
+
+    // Optional. Delete pictures from ImgBB after this many seconds
+    // (60 to 15552000, i.e. 180 days). Default: kept.
+    // 'expiration' => 2592000,
+
+    // Optional. Largest picture accepted, in bytes. Default 8 MB (ImgBB's own
+    // limit is 32 MB; PHP's post_max_size must allow it too).
+    // 'max_bytes' => 8388608,
+
+    // Optional. Pictures allowed per account, and per visitor IP address:
+    // [requests, seconds]. Default [30, 3600]. false turns it off.
+    // 'rate_limit' => [30, 3600],
+
+    // Optional. Other sites allowed to use this proxy (see imgbbProxyURL in
+    // config.js). Requests from any other website are refused.
+    // 'allowed_origins' => ['https://example.com'],
+
+    // Optional. Private folder for the rate limit counters and Google's
+    // sign-in keys. Default: a folder in the system temp directory that only
+    // this account can read.
+    // 'cache_dir' => '/home/youruser/.firetable-cache',
+];
