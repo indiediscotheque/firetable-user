@@ -9,7 +9,7 @@
     "longFunctions": 4
   },
   "js/firetable.js": {
-    "lines": 1313,
+    "lines": 930,
     "longFunctions": 2
   },
   "js/flame.js": {
@@ -29,11 +29,11 @@
     "longFunctions": 2
   },
   "js/ttskin.js": {
-    "lines": 1194,
-    "longFunctions": 2
+    "lines": 1016,
+    "longFunctions": 1
   },
   "js/ui.js": {
-    "lines": 880,
+    "lines": 692,
     "longFunctions": 1
   }
 }
