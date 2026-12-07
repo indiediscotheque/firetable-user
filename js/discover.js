@@ -2786,8 +2786,7 @@ firetable.discover = (function () {
     renderRail();
     renderBrowse();
     writeAddress();
-    var b = document.getElementById("dBrowse");
-    if (b) b.scrollTop = 0;
+    firetable.discoverNav.arrived(document.getElementById("dBrowse"));
   }
 
   function renderAll() {
@@ -2946,7 +2945,6 @@ firetable.discover = (function () {
       e.preventDefault();
       return soundMap.pick(b.getAttribute("data-slug"));
     }
-    if ((b = t.closest("#dNav [data-view]"))) return setView(b.getAttribute("data-view"));
     if ((b = t.closest(".d-listen"))) return listenIn();
     if ((b = t.closest(".d-stepin"))) return setMode("live", { remember: true });
     if ((b = t.closest(".d-mypick"))) {
@@ -3509,7 +3507,7 @@ firetable.discover = (function () {
       '<form id="dSearch" role="search"><i class="material-symbols-outlined" aria-hidden="true">search</i>' +
       '<input type="search" id="dQ" placeholder="Artists, songs, genres, DJs" aria-label="Search the library" autocomplete="off" enterkeyhint="search" /></form>' +
       '<nav id="dNav" aria-label="Discover">' +
-      VIEWS.map(function (v) { return '<button type="button" class="d-nav" data-view="' + v.id + '">' + ms(v.icon) + "<span>" + esc(v.label) + "</span></button>"; }).join("") +
+      VIEWS.map(function (v) { return '<a class="d-nav" data-view="' + v.id + '" href="' + hrefTo(v.id === "home" ? "discover" : "discover/" + v.id) + '">' + ms(v.icon) + "<span>" + esc(v.label) + "</span></a>"; }).join("") +
       '<button type="button" class="d-nav d-chatnav">' + ms("forum") + "<span>Chat</span></button>" +
       '</nav></div><div id="dBrowse" class="scroll-view"></div><section id="dSide" aria-label="Playlists and chat"></section>';
     var grid = document.getElementById("mainGrid");

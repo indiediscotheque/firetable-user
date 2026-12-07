@@ -3,7 +3,7 @@
  *
  * This module contains:
  * - firetable.ui.hidePlayerControls / showPlayerControls
- * - firetable.ui.toast / formMessage (in-app feedback instead of alert())
+ * - firetable.ui.formMessage (in-app feedback instead of alert(); the toast is toast.js)
  * - Saved songs, the stage's Grab, and grab stats (#47)
  * - firetable.ui.setupMiscEvents(): Live's tabs, keys, Skip, dialogs, volume
  *   (Grab and the add-to-playlist picker are js/steal-picker.js.)
@@ -177,75 +177,7 @@ firetable.ui.showPlayerControls = function () {
 
 // ─── Feedback: toast + inline form messages ──────────────────────────────────
 
-/**
- * Show a short app-styled notice at the bottom of the screen.
- * Replaces browser alert() pop-ups. Uses a manual popover so it also shows
- * above open dialogs.
- * @param {string} msg
- * @param {"error"|"success"|"notice"} [type]
- * @param {Object} [opts]
- * @param {number} [opts.duration] - ms on screen (default 3.5 s, errors 5 s)
- * @param {{label:string, fn:Function}} [opts.action] - a button in the toast
- * @param {Function} [opts.onHide] - called once it has gone
- */
-firetable.ui.toast = function (msg, type, opts) {
-  var el = document.getElementById('ft-toast');
-  if (!el || !msg) return;
-  opts = opts || {};
-  clearTimeout(firetable.ui._toastTimer);
-  clearTimeout(firetable.ui._toastHideTimer);
-  // Which toast this is: a background tab runs the fade-in frame only once
-  // it's seen again, by which time this toast may have had its time or been
-  // replaced. It mustn't show up late then (or, without popovers, stay up).
-  var seq = firetable.ui._toastSeq = (firetable.ui._toastSeq || 0) + 1;
-  // A toast that replaces one still showing hands on its "gone" callback, so
-  // queued notices carry on once this one has gone too.
-  var prevHide = firetable.ui._toastOnHide;
-  firetable.ui._toastOnHide = (prevHide || opts.onHide) ? function () {
-    if (opts.onHide) opts.onHide();
-    if (prevHide) prevHide();
-  } : null;
-  el.textContent = msg;
-  el.classList.remove('is-error', 'is-success', 'is-notice', 'show', 'has-action');
-  if (type) el.classList.add('is-' + type);
-  // one action (opts.action) or several (opts.actions), each a button after the message
-  var acts = opts.actions || (opts.action ? [opts.action] : []);
-  acts.forEach(function (act) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ft-toast-action';
-    btn.textContent = act.label;
-    btn.addEventListener('click', function () {
-      act.fn();
-      if (seq !== firetable.ui._toastSeq) return; // the action put up a toast of its own
-      clearTimeout(firetable.ui._toastTimer);
-      firetable.ui._toastTimer = null;
-      el.classList.remove('show');
-      firetable.ui._toastHideTimer = setTimeout(hideToast, 220);
-    });
-    el.appendChild(btn);
-  });
-  if (acts.length) el.classList.add('has-action');
-  try {
-    if (el.showPopover && !el.matches(':popover-open')) el.showPopover();
-  } catch (e) { /* popover unsupported: plain fixed element */ }
-  requestAnimationFrame(function () {
-    if (seq === firetable.ui._toastSeq && firetable.ui._toastTimer) el.classList.add('show');
-  });
-  function hideToast() {
-    try {
-      if (el.hidePopover && el.matches(':popover-open')) el.hidePopover();
-    } catch (e) { /* ignore */ }
-    var done = firetable.ui._toastOnHide;
-    firetable.ui._toastOnHide = null;
-    if (done) done();
-  }
-  firetable.ui._toastTimer = setTimeout(function () {
-    firetable.ui._toastTimer = null;
-    el.classList.remove('show');
-    firetable.ui._toastHideTimer = setTimeout(hideToast, 220);
-  }, opts.duration || (type === 'error' ? 5000 : 3500));
-};
+// firetable.ui.toast is js/toast.js.
 
 /**
  * Show (or clear) the inline message inside a form.

@@ -150,6 +150,12 @@
     --fs-row: 0.8125rem;    /* 13px / 600 + 400: dense rows (crate, Recent, charts) */
     --fs-meta: 0.75rem;     /* 12px: metadata, timestamps, tags */
     --fs-label: 0.6875rem;  /* 11px / 600, +0.08em, uppercase: section and tab labels only */
+    --fs-hero: 2rem;        /* 32px / 700: the name atop a genre, DJ, artist, year or theme night page */
+    /* Inter's tracking for its size (its own optical spacing table): big type
+       drawn closer, so a title reads as one word shape, not spaced letters */
+    --track-hero: -0.022em;    /* --fs-hero and --fs-display */
+    --track-title: -0.017em;   /* --fs-h2 and the 19px titles of dialogs */
+    --leading-title: 1.15;     /* headings: lines close together */
 
     /* Shape: not every button is a pill */
     --radius-art: 0.25rem;     /* album art in rows */
@@ -469,6 +475,13 @@ body {
     flex-direction: column;
     margin: 0;
     font-size: 1rem;
+    /* light text on the dark room: grayscale smoothing, as the icons have,
+       so it doesn't look bold and fuzzy on a Mac; and phones turned on their
+       side keep the sizes set here */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     color: var(--color-text);
     background-color: var(--color-bg);
     background-image: linear-gradient(var(--color-bg), var(--color-bg-s2));
@@ -499,6 +512,13 @@ h2 {
     font-weight: 700;
     color: var(--color-text-light);
 }
+/* the site's own type (not the Turntable and email themes' fonts): titles drawn closer */
+body:not(.tt-skin, .ol-skin) :is(.modalHeader h2, #dSide h2) { letter-spacing: var(--track-title); }
+
+/* A heading that runs to two lines breaks into lines of even length (no
+   lone word left on the second); a paragraph avoids a last line of one word */
+h1, h2, h3, h4 { text-wrap: balance; }
+p { text-wrap: pretty; }
 
 a {
     color: var(--color-accent);
@@ -983,6 +1003,16 @@ button.track-warning {
 }
 @media (prefers-reduced-motion: reduce) {
     .butt:not(:disabled):active { transform: none; }
+}
+/* Pressed: every other button gives a little under the finger or the
+   click too, as .butt does, so a press is felt before its result shows. On
+   `scale`, which adds to a transform a button may already have. Not on the
+   stage (Live's look, ground rule 3) nor in the Turntable and email themes,
+   which press their own way. */
+@media (prefers-reduced-motion: no-preference) {
+    body:not(.tt-skin, .ol-skin) :is(button, a.d-tile, a.d-nav, [role="tab"]):not(:disabled, [aria-disabled="true"], .butt, #stage *):active {
+        scale: 0.96;
+    }
 }
 
 .butt:disabled,
@@ -4651,7 +4681,7 @@ body.d-queue-here .cr-djtag > span {
     border-radius: var(--radius-pill);
     background: var(--color-accent);
     color: var(--color-on-accent-mark);
-    font-size: 0.625rem;
+    font-size: var(--fs-label);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -5256,7 +5286,7 @@ body.d-queue-here .cr-djtag > span {
     display: flex;
     justify-content: center;
     align-items: center;
-    font-size: 0.66rem;
+    font-size: var(--fs-label);
     text-transform: uppercase;
     letter-spacing: 0.1em;
     color: var(--color-text-w50);
@@ -7141,22 +7171,61 @@ select.im-tag.im-pick {
 #ft-toast {
     position: fixed;
     inset: auto 1rem calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
     width: fit-content;
     margin: 0 auto;
     max-width: 28rem;
-    padding: 0.625rem 1rem;
-    font-size: var(--fs-title);
+    padding: var(--space-3) var(--space-4);
+    overflow: hidden;
+    font-size: var(--fs-body);
+    font-weight: 500;
     line-height: 1.4;
+    text-wrap: pretty;
     color: var(--color-text-light);
     background-color: var(--color-bg-t3);
     border: 0;
     border-left: 3px solid var(--color-accent);
     border-radius: var(--radius-md);
-    box-shadow: 0 0.5rem 1.5rem -0.5rem var(--shadow-color);
+    box-shadow: 0 0.75rem 2rem -0.5rem var(--shadow-color), 0 0 0 1px rgba(var(--ink-rgb), 0.06);
     opacity: 0;
-    transform: translateY(0.5rem);
-    transition: opacity 180ms ease, transform 180ms ease;
+    transform: translateY(0.5rem) scale(0.98);
+    transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
     pointer-events: none;
+}
+/* What kind of notice, at a glance: a mark before the words (the words are
+   all a screen reader needs, so the mark has no text of its own) */
+#ft-toast.is-success::before,
+#ft-toast.is-error::before {
+    flex: none;
+    font-family: 'Material Symbols Outlined';
+    font-size: 1.25rem;
+    font-weight: normal;
+    line-height: 1;
+    font-feature-settings: 'liga';
+    font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    -webkit-font-smoothing: antialiased;
+}
+#ft-toast.is-success::before { content: "check_circle"; content: "check_circle" / ""; color: var(--color-success); }
+#ft-toast.is-error::before { content: "error"; content: "error" / ""; color: var(--color-danger); }
+/* With a button: the time left to press it, a bar along the foot that stops
+   while the notice is pointed at or has the focus (js/toast.js) */
+#ft-toast.has-action::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+    transform-origin: left;
+    transform: scaleX(0);
+}
+#ft-toast.has-action.show::after { animation: ft-toast-time var(--toast-ms, 6s) linear forwards; }
+#ft-toast.is-paused::after { animation-play-state: paused; }
+@keyframes ft-toast-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+    #ft-toast { transform: none; transition-property: opacity; }
+    #ft-toast.has-action::after { display: none; }
 }
 
 #ft-toast:empty {
@@ -7165,7 +7234,7 @@ select.im-tag.im-pick {
 
 #ft-toast.show {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
 }
 
 #ft-toast.is-error {
@@ -7178,9 +7247,6 @@ select.im-tag.im-pick {
 
 /* A private notice from the bot (#231), sometimes with a button */
 #ft-toast.has-action {
-    display: flex;
-    align-items: center;
-    gap: var(--pad3);
     pointer-events: auto;
 }
 /* Gone, it mustn't lie over the page: the display above outlives the popover's own "closed", and it was an
@@ -7188,15 +7254,17 @@ select.im-tag.im-pick {
    email view) and kept its button in the tab order. */
 #ft-toast.has-action:not(.show) { pointer-events: none; }
 @supports selector(:popover-open) {
-    #ft-toast.has-action:not(:popover-open) { display: none; }
+    #ft-toast:not(:popover-open) { display: none; }
 }
 @supports not selector(:popover-open) {
-    #ft-toast.has-action:not(.\:popover-open) { display: none; }
+    #ft-toast:not(.\:popover-open) { display: none; }
 }
 
 .ft-toast-action {
     flex: none;
-    padding: 0.25rem 0.75rem;
+    height: auto;
+    min-height: var(--tap);
+    padding: var(--space-1) var(--space-3);
     font: inherit;
     font-weight: 600;
     color: var(--color-accent);
@@ -8042,7 +8110,7 @@ body.ft-discover #pe-here { display: none !important; }
     padding: 0 var(--pad1);
     border: 1px solid var(--color-border);
     border-radius: 3px;
-    font-size: 0.625rem;
+    font-size: var(--fs-label);
     letter-spacing: 0.06em;
     color: var(--color-text-muted);
 }
@@ -9007,7 +9075,7 @@ html body .is-saved :is(i, .material-symbols-outlined, .material-symbols-filled)
     border-radius: 99px;
     background: var(--color-accent);
     color: var(--color-on-accent-mark);
-    font-size: 0.65rem;
+    font-size: var(--fs-label);
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
