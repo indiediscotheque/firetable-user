@@ -72,6 +72,7 @@ firetable.ui = firetable.ui || {};
     check("showImagesToggle", firetable.showImages);
     firetable.showGifs = readSetting(STORAGE.showGifs, true);
     check("showGifsToggle", firetable.showGifs);
+    firetable.chatImages.syncGifToggle();
 
     firetable.showAvatars = readSetting(STORAGE.showAvatars, true);
     check("showAvatarsToggle", firetable.showAvatars);
