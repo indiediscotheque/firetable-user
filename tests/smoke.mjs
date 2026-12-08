@@ -1225,6 +1225,8 @@ try {
   sel.count = await page.evaluate(() => document.getElementById("cr-bulkCount").textContent + "|" + [...document.querySelectorAll("#mainqueue .pvbar.is-picked")].map((e) => e.getAttribute("data-key")).join());
   await page.click("#cr-bulkTop");
   sel.top = await waitDb("Bb,Dd,Aa,Cc,Ee");
+  // the ticks move to the songs' new keys once the database has answered the move (js/queue-select.js bulkMove)
+  await page.waitForFunction(() => { const k = Object.keys(firetable.queueSel || {}); return k.length === 2 && k.every((key) => firetable.queue && firetable.queue[key]); }, null, { timeout: 5000 }).catch(() => {});
   sel.kept = await page.evaluate(() => document.getElementById("cr-bulkCount").textContent);
   await fresh();
   sel.pickedTop = await page.evaluate(() => [...document.querySelectorAll("#mainqueue .pvbar")].slice(0, 2).every((r) => r.classList.contains("is-picked")));
@@ -3967,11 +3969,14 @@ try {
     const el = document.getElementById("pv-full");
     const skip = firetable.discover.onFailed;
     firetable.discover.onFailed = () => {};
+    // (waits for what's on screen, not a set time: a slow runner draws later)
+    const until = async (fn, ms = 5000) => { for (let t = 0; t < ms && !fn(); t += 50) await wait(50); return fn(); };
     location.hash = "#discover";
     await wait(300);
+    await until(() => /First Single/.test((document.querySelector("#dBrowse .ft-cards .pvbar") || {}).textContent || ""));
     const out = {};
     document.querySelector("#dBrowse .ft-cards .pvbar .d-play").click();
-    await wait(300);
+    await until(() => (document.getElementById("pv-ftitle") || {}).textContent === "First Single" && /^Next/i.test((document.getElementById("pv-fnext") || {}).textContent || ""));
     const opener = document.getElementById("fullscreenBtn");
     opener.click();
     await wait(700);
