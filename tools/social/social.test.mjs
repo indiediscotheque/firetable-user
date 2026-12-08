@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, existsSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { isoWeek, plain, genreTags, clip, graphemes, dayRange, zoned, artists, artistSlug, HttpError, redact } from "./util.mjs";
+import { isoWeek, plain, genreTags, clip, graphemes, dayRange, zoned, artists, artistSlug, HttpError, redact, http, netError } from "./util.mjs";
 import { caption, linkFor, blueskyFacets, youtubeTitle, hashtags } from "./captions.mjs";
 import { roomGenre, tagsFor, GENRES } from "./keywords.mjs";
 import { kit } from "./platforms/studio.mjs";
@@ -367,4 +367,25 @@ test("the poll: the two songs at the top, answers that fit, and Monday's verdict
   const ctx = { state: { results: { "versus:2026-W49": { poll, ids: {} } } }, env: {} };
   assert.equal(await pollFact(ctx, "2026-W49", final), "", "no votes read: the chart says nothing about it");
   assert.equal(await pollFact(ctx, "2026-W48", final), "", "no poll that week");
+});
+
+test("a read waits out a web host that drops the connection, and says why when it gives up", async () => {
+  const real = globalThis.fetch;
+  const down = () => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("connect ETIMEDOUT"), { code: "ETIMEDOUT" }) });
+  let calls = 0;
+  try {
+    globalThis.fetch = async () => { if (++calls < 3) throw down(); return new Response("window.config = {}", { headers: { "content-type": "text/javascript" } }); };
+    assert.equal(await http("https://example.com/config.js", { tries: 3, backoff: 1 }), "window.config = {}");
+    assert.equal(calls, 3);
+    calls = 0;
+    globalThis.fetch = async () => { calls++; throw down(); };
+    await assert.rejects(http("https://example.com/config.js", { tries: 4, backoff: 1 }), /config\.js: fetch failed \(ETIMEDOUT\) \(4 tries\)/);
+    assert.equal(calls, 4);
+    calls = 0;
+    await assert.rejects(http("https://example.com/post", { method: "POST", tries: 4, backoff: 1 }), /fetch failed/);
+    assert.equal(calls, 1, "a post isn't sent twice");
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.equal(netError(new Error("plain")), "plain");
 });

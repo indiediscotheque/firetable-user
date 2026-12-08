@@ -22,10 +22,12 @@ export const redact = (u) => String(u).replace(/(access_token|key|client_secret|
  * `retry: true` (uploads, drafts, tokens), are tried again after network
  * errors and 5xx; anything else (a request that posts) only after a 429, so a
  * server that stumbles after posting never gets the post twice.
+ * `backoff` is the wait before the second try in ms, growing by that much each
+ * try after (a read the whole run hangs on gives the server minutes, not seconds).
  * Returns parsed JSON (when the answer is JSON), else text; `raw: true` gives the Response.
  */
 export async function http(url, opts = {}) {
-  const { tries = 3, raw = false, okStatuses = [], retry = false, timeout = 120000, ...init } = opts;
+  const { tries = 3, backoff = 1500, raw = false, okStatuses = [], retry = false, timeout = 120000, ...init } = opts;
   init.headers = { "User-Agent": "IndieDiscothequeSocial/1.0", ...(init.headers || {}) };
   const method = String(init.method || "GET").toUpperCase();
   const safe = retry || method === "GET" || method === "HEAD";
@@ -34,8 +36,8 @@ export async function http(url, opts = {}) {
     try {
       res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeout) });
     } catch (err) {
-      if (!safe || attempt >= tries) throw new Error(redact(url) + ": " + err.message);
-      await sleep(1500 * attempt);
+      if (!safe || attempt >= tries) throw new Error(redact(url) + ": " + netError(err) + (attempt > 1 ? ` (${attempt} tries)` : ""));
+      await sleep(backoff * attempt);
       continue;
     }
     if ((res.status === 429 || (safe && res.status >= 500)) && attempt < tries) {
@@ -50,6 +52,13 @@ export async function http(url, opts = {}) {
     if (type.includes("json") || /^\s*[[{]/.test(text)) { try { return JSON.parse(text); } catch { /* not JSON after all */ } }
     return text;
   }
+}
+
+// undici's "fetch failed" hides the reason in err.cause (ECONNREFUSED, ETIMEDOUT, a TLS error…)
+export function netError(err) {
+  const cause = err && err.cause;
+  const why = cause && (cause.code || cause.message);
+  return why && !String(err.message).includes(why) ? `${err.message} (${why})` : String(err && err.message);
 }
 
 /** The bytes at a URL. */
