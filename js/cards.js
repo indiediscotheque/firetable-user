@@ -93,7 +93,7 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   /** The card's avatar picture at a size: a URL, or (Bouletmaton) a promise of one. */
   var avatarSrc = function (size) {
     if (cardStyle === "bouletmaton" && Bouletmaton.isCode(data.bm)) return Bouletmaton.picture(data.bm, parseInt(size, 10) || 256);
-    if (cardStyle === "bouletmaton") return firetable.utilities.avatarURL(data.djid, data.djname, size, DEFAULT_AVATAR_STYLE, true); // no Bouletmaton stamped: a robot
+    if (cardStyle === "bouletmaton") return firetable.utilities.avatarURL(data.djid, data.djname, size, ROBOT_AVATAR_STYLE, true); // no Bouletmaton stamped: a robot
     if (cardStyle) return firetable.utilities.avatarURL(data.djid, data.djname, size, cardStyle, true);
     return AVATAR_BASE_URL + data.djid + data.djname + ".png?size=" + size + "&set=" + set;
   };

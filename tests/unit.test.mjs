@@ -611,18 +611,19 @@ test("normalizeAvatarStyle and the seasonal default", async () => {
   assert.equal(r[5], null);
 });
 
-test("the room's six avatar styles, robots by default", async () => {
+test("the room's six avatar styles, Bouletmatons by default, robot busts for the rest", async () => {
   const r = await run(() => ({
-    styles: AVATAR_STYLES.map((s) => s.value), def: DEFAULT_AVATAR_STYLE,
+    styles: AVATAR_STYLES.map((s) => s.value), def: DEFAULT_AVATAR_STYLE, robot: ROBOT_AVATAR_STYLE,
     kept: AVATAR_STYLES.map((s) => firetable.utilities.normalizeAvatarStyle(s.value)),
     gone: ["robohash:set3", "set3", "dicebear:bottts", "dicebear:adventurer", "https://x/y.png"].map(firetable.utilities.normalizeAvatarStyle),
     kinds: AVATAR_STYLES.map((s) => firetable.utilities.avatarKind(s.value)),
     menu: [...document.querySelectorAll("#mo-avatarStyle option")].map((o) => o.value),
-    // with no choice, no config and no season, the room is robots
+    // a style the room no longer offers: the default, Bouletmaton, which is a robot without a code
     fallback: firetable.utilities.avatarURL("u1", "Name", "40x40", "dicebear:bottts", true)
   }));
   assert.deepEqual(r.styles, ["robohash:set1", "robohash:set2", "robohash:set4", "dicebear:notionists", "dicebear:pixel-art", "bouletmaton"]);
-  assert.equal(r.def, "robohash:set1");
+  assert.equal(r.def, "bouletmaton");
+  assert.equal(r.robot, "robohash:set1");
   assert.deepEqual(r.kept, r.styles);
   assert.deepEqual(r.gone, [null, null, null, null, null]);
   assert.deepEqual(r.kinds, ["robohash", "robohash", "robohash", "notionists", "pixel-art", "bouletmaton"]);
@@ -720,7 +721,7 @@ test("Bouletmaton: drawn in a sandboxed frame too (QueUp shows the stage in one)
   }
 });
 
-test("who looks like what: robot busts, members' switched-on Bouletmatons, the supermod's pick, October's monsters", async () => {
+test("who looks like what: members' switched-on Bouletmatons by default, the supermod's pick over them, October's monsters", async () => {
   const r = await run(async () => {
     const was = { room: firetable.roomAvatarStyle, forced: firetable.avatarForced, users: ftapi.users, uid: ftapi.uid };
     const bm = "2.3.5.10.8.20.5.30.40.6.12.3.4.7.10.5.2.33.20";
@@ -732,7 +733,7 @@ test("who looks like what: robot busts, members' switched-on Bouletmatons, the s
     };
     const at = (room, forced) => { firetable.roomAvatarStyle = room; firetable.avatarForced = forced; return ["on", "off", "none"].map(look).join(","); };
     const out = {
-      robots: at("robohash:set1", null), boulets: at("bouletmaton", null), cats: at("robohash:set4", null),
+      def: at(null, null), robots: at("robohash:set1", null), boulets: at("bouletmaton", null), cats: at("robohash:set4", null),
       pixel: at("dicebear:pixel-art", null), october: at("bouletmaton", "robohash:set2"), octoberPixel: at("dicebear:pixel-art", "robohash:set2"),
       base: (firetable.roomAvatarStyle = "bouletmaton", firetable.avatarForced = null, firetable.utilities.baseAvatarStyle()),
       kind: firetable.utilities.avatarKind()
@@ -741,10 +742,11 @@ test("who looks like what: robot busts, members' switched-on Bouletmatons, the s
     ftapi.users = was.users;
     return out;
   });
-  assert.equal(r.robots, "boulet,set1,set1", "robot busts by default; a switched-on Bouletmaton shows");
+  assert.equal(r.def, "boulet,set1,set1", "by default: members' own Bouletmatons, robot busts for the rest");
   assert.equal(r.boulets, "boulet,set1,set1", "the room on Bouletmaton: members' own, robot busts for the rest");
-  assert.equal(r.cats, "boulet,set4,set4", "another pick: a switched-on Bouletmaton stays");
-  assert.equal(r.pixel, "boulet,pixel-art,pixel-art");
+  assert.equal(r.robots, "set1,set1,set1", "a supermod's robot busts are everyone's, Bouletmatons too");
+  assert.equal(r.cats, "set4,set4,set4", "another pick: everyone's, Bouletmatons too");
+  assert.equal(r.pixel, "pixel-art,pixel-art,pixel-art");
   assert.equal(r.october, "set2,set2,set2", "October: everyone a monster, Bouletmatons too");
   assert.equal(r.octoberPixel, "set2,set2,set2", "October overrides the supermod's pick");
   assert.equal(r.base, "robohash:set1");
@@ -810,7 +812,7 @@ test("no uid, no avatar yet: the generic gray robot bust, framed as a robot bust
 test("Bouletmaton: a stand-in at once, swapped for the picture (marked .bm-face) wherever it was put", async () => {
   const r = await run(async () => {
     const was = { room: firetable.roomAvatarStyle, forced: firetable.avatarForced, users: ftapi.users };
-    firetable.roomAvatarStyle = "robohash:set1";
+    firetable.roomAvatarStyle = "bouletmaton";
     firetable.avatarForced = null;
     ftapi.users = Object.assign({}, was.users, { swapme: { username: "Name", status: true, boulet: "3.7.2.40.15.33.9.60.80.24.30.10.15.20.19.12.10.5.11", bouletOn: true } });
     const url = firetable.utilities.avatarURL("swapme", "Name", "40x40");

@@ -22,8 +22,9 @@ import { policy, config, serveSite, launchOptions, openPage, cachePictures, ROOT
 
 // The room's styles (a supermod's pick), then October, when everyone is a monster
 const STYLES = ["robohash:set1", "robohash:set2", "robohash:set4", "dicebear:notionists", "dicebear:pixel-art", "bouletmaton", "october"];
-// Half the members built a Bouletmaton and switched it on (it shows whatever the
-// style, except in October); the rest are the room's style. Bouletmatons with
+// Half the members built a Bouletmaton and switched it on (it shows while the
+// room's style is Bouletmaton; any other style, and October, cover it); the rest
+// are the room's style. Bouletmatons with
 // hats, long hair, the taller hand items and every choice at 1.
 const PEOPLE = [["dj1", "Deejay", "2.3.5.10.8.20.5.30.40.6.12.3.4.7.10.5.2.33.20"], ["OiJ7rcoNaNdvk3KlFGUJx1Fqjer2", "rohn"],
   ["u42", "night_owl", "4.12.9.62.26.54.17.93.96.25.42.17.20.32.31.18.24.32.25"], ["zZ9", "Bea"],
@@ -140,7 +141,7 @@ for (const style of STYLES) {
     }
     // empty: the circle as it is with no picture in it (transparent, on the page)
     const empty = [];
-    const wantFace = !!bm && style !== "october";
+    const wantFace = !!bm && style === "bouletmaton";
     for (const el of handles) {
       await el.evaluate((e, face) => {
         e.classList.remove("skel", "animate"); e.style.backgroundImage = "none"; e.style.animation = "none"; e.style.backgroundColor = "";
@@ -183,7 +184,7 @@ for (const style of STYLES) {
       const shot = await handles[i].screenshot();
       if (uid === PEOPLE[0][0] || uid === PEOPLE[1][0]) sheet.push({ style, uid, place: place.name, png: shot.toString("base64") });
       const m = await measure(page, shot, empty[i], place.kind);
-      const label = style + " · " + place.name + " · " + name + (bm && style !== "october" ? " (Bouletmaton)" : "");
+      const label = style + " · " + place.name + " · " + name + (wantFace ? " (Bouletmaton)" : "");
       const r2 = (v) => Math.round(v * 100) / 100;
       const facts = "(cover " + r2(m.cover) + ", centre " + r2(m.cx) + "," + r2(m.cy) + ", box " + r2(m.left) + "-" + r2(m.right) + " × " + r2(m.top) + "-" + r2(m.bottom) + ")";
       if (place.kind === "circle") {
@@ -228,7 +229,7 @@ for (const style of STYLES.filter((s) => s !== "october")) {
         if (!withPic) { e.classList.toggle("bm-face", !!bm); if (bm) e.style.backgroundColor = getComputedStyle(e).backgroundColor; }
         e.style.backgroundImage = withPic ? 'url("' + url + '")' : "none";
       });
-    }, [kind, style, uid, name, bm, withPic]);
+    }, [kind, style, uid, name, style === "bouletmaton" ? bm : null, withPic]);
     await prep(false);
     await embed.waitForTimeout(50);
     const e0 = [await (await embed.$("#__emb .st-avtr")).screenshot(), await (await embed.$("#__emb li")).screenshot()];

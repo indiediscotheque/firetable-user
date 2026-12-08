@@ -352,10 +352,11 @@
 
   // Avatars, as the room shows them (js/helpers.js avatarURL): in October
   // everyone is a monster (the season), Bouletmatons too, unless config.js
-  // sets avatarset. Otherwise a DJ who switched their Bouletmaton on shows it
-  // (the summary's bm), and everyone else the room's style: a supermod's
-  // choice (the summary's style), else config.js avatarset, else robot
-  // busts; Bouletmaton means robot busts for them. Only the room's six styles.
+  // sets avatarset. Otherwise the room's style: a supermod's choice (the
+  // summary's style), else config.js avatarset, else Bouletmaton. Any style
+  // but Bouletmaton is everyone's, Bouletmatons too; with Bouletmaton a DJ
+  // who switched theirs on shows it (the summary's bm) and everyone else is a
+  // robot bust. Only the room's six styles.
   function normStyle(v) {
     v = String(v == null ? "" : v).trim();
     if (/^set\d+$/.test(v)) v = "robohash:" + v;
@@ -372,10 +373,12 @@
     }
     return null;
   })();
-  /** What everyone without a Bouletmaton of their own looks like. */
+  /** The room's style: a supermod's choice, else config.js avatarset, else Bouletmaton. */
+  function roomStyle() { return S.style || configStyle || DEFAULT_AVATAR_STYLE; }
+  /** What everyone without a Bouletmaton showing looks like. */
   function baseStyle() {
-    var style = forced || S.style || configStyle || DEFAULT_AVATAR_STYLE;
-    return style === "bouletmaton" ? DEFAULT_AVATAR_STYLE : style;
+    var style = forced || roomStyle();
+    return style === "bouletmaton" ? ROBOT_AVATAR_STYLE : style;
   }
   /** Each style's framing in the circles (stage.css, html[data-avatars]), as on the site. */
   function frame() {
@@ -388,7 +391,8 @@
     var u = S.users[uid];
     if (!bm && u && u.bouletOn === true) bm = u.boulet; // the old way (before the summary): their profile
     var px = Math.min(600, Math.max(60, Math.ceil(ems * em() * (window.devicePixelRatio || 1) / 60) * 60));
-    if (!forced && Bouletmaton.isCode(bm)) return Bouletmaton.url(bm, px);
+    // members' own only while the room shows Bouletmatons: any other pick is everyone's, theirs too
+    if (!forced && roomStyle() === "bouletmaton" && Bouletmaton.isCode(bm)) return Bouletmaton.url(bm, px);
     var style = baseStyle();
     if (style.indexOf("dicebear:") === 0) return "https://api.dicebear.com/9.x/" + style.slice(9) + "/svg?seed=" + encodeURIComponent(uid + name);
     return ROBOTS + encodeURIComponent(uid + name) + ".png?size=" + px + "x" + px + "&set=" + encodeURIComponent(style.slice(9) || "set1");

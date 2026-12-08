@@ -6327,7 +6327,7 @@ try {
     "a supermod's choice dresses everyone at once: the stage and the people redrawn (" + JSON.stringify({ before: avDefault.stage.slice(-40), after: avCats.stage.slice(-40), people: avCats.people.slice(-40) }) + ")");
   check(avBack.style === avDefault.style && avBack.menu === "", "clearing it goes back to the room's default (" + avBack.style + ")");
 
-  console.log("-- Bouletmaton: members build their own and switch it on; robot busts for everyone else; monsters in October");
+  console.log("-- Bouletmaton (the default): members build their own and switch it on; robot busts for everyone else; a supermod's other pick covers them; monsters in October");
   const bmWas = await dPage.evaluate(() => ({ uid: ftapi.uid, mine: firetable.myBoulet, on: firetable.myBouletOn }));
   await dPage.evaluate(() => {
     ftapi.uid = "bmfan";
@@ -6335,7 +6335,26 @@ try {
     firetable.myBouletOn = false;
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   });
+  // with robot busts picked, no reminder: a Bouletmaton wouldn't show
+  await put("/roomSettings", { avatarStyle: "robohash:set1" });
+  await dPage.waitForFunction(() => firetable.roomAvatarStyle === "robohash:set1", null, { timeout: 5000 }).catch(() => {});
+  const noReminder = await dPage.evaluate(async () => {
+    firetable.ui.promptBoulet();
+    await new Promise((r) => setTimeout(r, 300));
+    return !/build your Bouletmaton/.test(document.getElementById("ft-toast").textContent);
+  });
+  // the room on Bouletmaton: a reminder to build one, whose button opens the builder
   await put("/roomSettings", { avatarStyle: "bouletmaton" });
+  await dPage.waitForFunction(() => /build your Bouletmaton/.test(document.getElementById("ft-toast").textContent), null, { timeout: 15000 }).catch(() => {});
+  const bmReminder = await dPage.evaluate(() => {
+    const t = document.getElementById("ft-toast");
+    const build = [...t.querySelectorAll("button")].find((b) => b.textContent === "Build it");
+    const out = { text: t.textContent, notice: t.classList.contains("is-notice"), button: !!build };
+    if (build) build.click();
+    return out;
+  });
+  check(noReminder && /Reminder: build your Bouletmaton/.test(bmReminder.text) && bmReminder.notice && bmReminder.button,
+    "with the room on Bouletmaton, a member without one gets a reminder to build it (none while a supermod has robot busts picked) (" + JSON.stringify({ noReminder, bmReminder }) + ")");
   await dPage.waitForFunction(() => document.getElementById("bm-builderBox").open, null, { timeout: 10000 }).catch(() => {});
   const bmOpen = await dPage.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -6361,8 +6380,8 @@ try {
       changed: values().join() !== start.join(), mini: document.getElementById("bm-miniCircle").style.backgroundImage
     };
   });
-  check(bmOpen.open && /Bouletmatons now/.test(bmOpen.intro) && bmOpen.drawn > 0.1 && bmOpen.atOne && bmOpen.noRandom,
-    "with the room on Bouletmaton, a member without one gets the builder, every choice at 1, nothing made up (" + JSON.stringify({ open: bmOpen.open, drawn: bmOpen.drawn, atOne: bmOpen.atOne, noRandom: bmOpen.noRandom }) + ")");
+  check(bmOpen.open && /avatars are Bouletmatons/.test(bmOpen.intro) && bmOpen.drawn > 0.1 && bmOpen.atOne && bmOpen.noRandom,
+    "the reminder's Build it opens the builder, every choice at 1, nothing made up (" + JSON.stringify({ open: bmOpen.open, drawn: bmOpen.drawn, atOne: bmOpen.atOne, noRandom: bmOpen.noRandom }) + ")");
   check(bmOpen.rows === "Head,Body,Hair,Mouth,Eyes,Eyebrows,Nose,Beard,Ears,Chin,Face details,Neckwear,Glasses,Earrings,In hand,Hat" &&
     bmOpen.skins === 4 && bmOpen.hairs === 12 && bmOpen.beards === 12 && bmOpen.steps === 32 && bmOpen.noBackground && bmOpen.changed && bmOpen.use && /blob:/.test(bmOpen.mini),
     "every part, skin tone, hair and beard colour can be changed, and there's no background option (" + JSON.stringify(bmOpen) + ")");
@@ -6378,14 +6397,14 @@ try {
       edit: document.getElementById("ac-bouletEdit").textContent, switchOn: document.getElementById("ac-bouletOn").checked,
       face: document.getElementById("ac-bouletFace").style.backgroundImage };
     document.getElementById("accountSettingsBox").close();
-    firetable.ui.promptBoulet(); // built: it doesn't open by itself again
+    firetable.ui.promptBoulet(); // built: no reminder again
     await wait(200);
-    out.again = document.getElementById("bm-builderBox").open;
+    out.again = /Reminder/.test(document.getElementById("ft-toast").textContent) || document.getElementById("bm-builderBox").open;
     return out;
   });
   const stored = await (await fetch(DB + "/users/bmfan.json?ns=" + NS)).json();
   check(bmSaved.closed && bmSaved.mine === bmSaved.code && stored && stored.boulet === bmSaved.code && stored.bouletOn === true && !bmSaved.again,
-    "saving keeps it, switched on (users/<uid>/boulet, bouletOn), and the builder doesn't open by itself again (" + JSON.stringify({ stored, code: bmSaved.code, again: bmSaved.again }) + ")");
+    "saving keeps it, switched on (users/<uid>/boulet, bouletOn), and there's no reminder again (" + JSON.stringify({ stored, code: bmSaved.code, again: bmSaved.again }) + ")");
   check(/Change your Bouletmaton/.test(bmSaved.edit) && bmSaved.switchOn && /blob:|#bm=/.test(bmSaved.face),
     "Profile has your Bouletmaton, to change it or switch it off (" + bmSaved.edit + ")");
   // the DJ on the stage builds one and switches it on; the people without one stay robot busts
@@ -6406,11 +6425,23 @@ try {
   const lookBoulet = await roomLook();
   check(lookBoulet.html === "robohash" && (!deckDJ || lookBoulet.stage === "boulet") && lookBoulet.people.every((x) => x === "set1" || x === "boulet") && lookBoulet.left === 0,
     "with the room on Bouletmaton, the DJ with one switched on shows it and everyone else is a robot bust (" + JSON.stringify(lookBoulet) + ")");
+  // a supermod's robot busts (or any other pick) are everyone's, Bouletmatons too
+  await put("/roomSettings", { avatarStyle: "robohash:set1" });
+  await dPage.waitForFunction(() => firetable.roomAvatarStyle === "robohash:set1", null, { timeout: 5000 }).catch(() => {});
+  const lookRobots = await roomLook();
+  check(lookRobots.html === "robohash" && (!deckDJ || lookRobots.stage === "set1") && lookRobots.people.every((x) => x === "set1"),
+    "with robot busts picked, everyone is a robot bust, Bouletmatons too (" + JSON.stringify(lookRobots) + ")");
   await put("/roomSettings", { avatarStyle: "dicebear:pixel-art" });
   await dPage.waitForFunction(() => firetable.roomAvatarStyle === "dicebear:pixel-art", null, { timeout: 5000 }).catch(() => {});
   const lookPixel = await roomLook();
-  check((!deckDJ || lookPixel.stage === "boulet") && lookPixel.html === "pixel-art",
-    "with another style picked, a switched-on Bouletmaton stays (" + JSON.stringify(lookPixel) + ")");
+  check(lookPixel.stage !== "boulet" && lookPixel.html === "pixel-art" && lookPixel.people.every((x) => x === "pixel-art"),
+    "with another style picked, it's everyone's, Bouletmatons too (" + JSON.stringify(lookPixel) + ")");
+  // back to the room's default: Bouletmatons again
+  await put("/roomSettings", null);
+  await dPage.waitForFunction(() => firetable.roomAvatarStyle === "bouletmaton", null, { timeout: 5000 }).catch(() => {});
+  const lookDefault = await roomLook();
+  check(lookDefault.html === "robohash" && (!deckDJ || lookDefault.stage === "boulet"),
+    "the room's default is Bouletmaton: the switched-on one shows again (" + JSON.stringify(lookDefault) + ")");
   // October: everyone a monster, Bouletmatons too; the pick comes back after
   await dPage.evaluate(() => { firetable.avatarForced = "robohash:set2"; document.documentElement.setAttribute("data-avatars", firetable.utilities.avatarKind()); });
   const lookOctober = await roomLook();
@@ -6985,6 +7016,12 @@ console.log("-- the live stage for other sites (embed/stage/)");
       line: [...document.querySelectorAll("#st-ondeck li")].map((li) => (/set=(set\d)/.exec(li.style.backgroundImage) || [, li.style.backgroundImage.slice(0, 12)])[1]).join() }));
     check(bmStage.kind === "robohash" && /blob:/.test(bmStage.deck) && bmStage.face && bmStage.line === "set1",
       "with the room on Bouletmaton (stage/style), the stage draws the DJ's switched-on Bouletmaton (bm) and robot busts for the rest (" + JSON.stringify(bmStage) + ")");
+    // a supermod's robot busts are everyone's on the stage too, Bouletmatons included
+    await put2("/stage/style", "robohash:set1");
+    await sp.waitForFunction(() => /set=set1/.test((document.querySelector("#st-deck .st-avtr") || { style: {} }).style.backgroundImage), null, { timeout: 10000 }).catch(() => {});
+    const robotStage = await sp.evaluate(() => ({ deck: (document.querySelector("#st-deck .st-avtr") || { style: {} }).style.backgroundImage.slice(-30),
+      face: !!document.querySelector("#st-deck .st-avtr.bm-face") }));
+    check(/set=set1/.test(robotStage.deck) && !robotStage.face, "with robot busts picked (stage/style), the stage's DJ is a robot bust, Bouletmaton or not (" + JSON.stringify(robotStage) + ")");
   } catch (e) {
     check(false, "stage test threw: " + e.message);
   } finally {

@@ -4,18 +4,20 @@
  * (#ac-bouletSection), and how the room finds everyone's
  * (js/bouletmaton.js draws them; helpers.js avatarURL decides who shows one).
  *
- * Nobody has a Bouletmaton until they build one. A member who saved one and
- * switched it on (users/<uid>/boulet, users/<uid>/bouletOn) shows it,
- * whatever the room's style, except in October, when everyone is a monster.
- * They switch it on or off any time in Profile. When a supermod sets the
- * room to Bouletmaton, members who haven't built one get the builder once a
- * visit, starting from every choice at 1.
+ * Nobody has a Bouletmaton until they build one. While the room's avatars
+ * are Bouletmatons (the default), a member who saved one and switched it on
+ * (users/<uid>/boulet, users/<uid>/bouletOn) shows it and everyone else is a
+ * robot bust. Any other style a supermod picks (robot busts, cats…) is
+ * everyone's, Bouletmatons too, and so are October's monsters. Members
+ * switch theirs on or off any time in Profile. While the room shows
+ * Bouletmatons, members who haven't built one get a reminder once a visit,
+ * whose button opens the builder at every choice at 1.
  */
 
 (function () {
   var known = {};    // uid -> active code or null, for people looked up or seen in the room
   var lastSeen = {}; // uid -> active code or null, as last seen in users/ (to notice a change)
-  var prompted = false; // the builder opened by itself this visit
+  var prompted = {}; // uid -> the reminder to build one was shown this visit
   var redrawTimer = 0;
   var UID_RE = /^[A-Za-z0-9_-]{1,128}$/; // a database key we can look up
 
@@ -26,6 +28,15 @@
   // ─── How the room finds everyone's ───────────────────────────────────────
 
   firetable.avatars = {
+    /**
+     * Whether members' own Bouletmatons show right now: the room's style is
+     * Bouletmaton (the default) and it isn't October. Any other style a
+     * supermod picks is everyone's avatar, Bouletmatons too.
+     * @returns {boolean}
+     */
+    shown: function () {
+      return !firetable.avatarForced && (firetable.roomAvatarStyle || DEFAULT_AVATAR_STYLE) === "bouletmaton";
+    },
     /** uid -> their switched-on Bouletmaton, null (none, or off), or undefined (not known yet). */
     bouletOf: function (uid) {
       if (!uid || !UID_RE.test(uid)) return null;
@@ -199,12 +210,20 @@
     ftapi.db().ref("users/" + ftapi.uid).update({ boulet: c, bouletOn: on }).then(function () {
       setMine(c, on);
       box.close();
-      firetable.ui.toast(on ? (firetable.avatarForced ? "Your Bouletmaton is saved. It's monster month: it shows from November" : "Your Bouletmaton is saved and on")
-        : "Your Bouletmaton is saved (switched off)", "success");
+      firetable.ui.toast(on ? "Your Bouletmaton is saved" + whenShown(" and on") : "Your Bouletmaton is saved (switched off)", "success");
     }, function (err) {
       say("bm-message", "Couldn't save your Bouletmaton. Try again in a moment.");
       ftapi.saveFailed("your Bouletmaton")(err);
     }).then(function () { saveBtn.disabled = false; });
+  }
+
+  /**
+   * The end of a "saved"/"on" toast: `now` while the room shows Bouletmatons,
+   * else when it will (November, or when a supermod picks Bouletmaton again).
+   */
+  function whenShown(now) {
+    if (firetable.avatarForced) return ". It's monster month: it shows from November";
+    return firetable.avatars.shown() ? now : ". It shows when the room's avatars are Bouletmatons again";
   }
 
   /** Yours changed here: remember it and draw the room again. */
@@ -218,7 +237,7 @@
 
   /**
    * Open the builder on your Bouletmaton (or every choice at 1).
-   * @param {boolean} [welcome] - it opened by itself: the room went to Bouletmatons
+   * @param {boolean} [welcome] - from the reminder: the room shows Bouletmatons and you have none
    */
   firetable.ui.openBouletBuilder = function (welcome) {
     var box = document.getElementById("bm-builderBox");
@@ -228,10 +247,10 @@
     B.cur = Bouletmaton.decode(B.start);
     say("bm-title", firetable.myBoulet ? "Your Bouletmaton" : "Build your Bouletmaton");
     say("bm-intro", welcome
-      ? "The room's avatars are Bouletmatons now: build yours and it shows as your avatar. Until you do, you're a robot. You can change it, or switch it off, any time in Profile."
+      ? "The room's avatars are Bouletmatons: build yours and it shows as your avatar. Until you do, you're a robot. You can change it, or switch it off, any time in Profile."
       : firetable.myBoulet
         ? "Change anything you like, then save."
-        : "Pick each part, then save. Switched on, it's your avatar everywhere in the room (except October, when everyone's a monster).");
+        : "Pick each part, then save. Switched on, it's your avatar everywhere in the room while the room's avatars are Bouletmatons.");
     document.getElementById("bm-use").checked = firetable.myBoulet ? firetable.myBouletOn : true;
     say("bm-cancel", welcome ? "Not now" : "Cancel");
     say("bm-save", firetable.myBoulet ? "Save changes" : "Save my Bouletmaton");
@@ -254,12 +273,20 @@
       on.disabled = !mine;
     }
     say("ac-bouletEdit", mine ? "Change your Bouletmaton" : "Build your Bouletmaton");
-    say("ac-bouletHint", !mine
-      ? "Build one and switch it on to use it as your avatar. Until then you're the room's avatar (a robot, most of the time)."
-      : firetable.avatarForced
-        ? "It's monster month: everyone is a monster in October, Bouletmatons too. Yours comes back in November if it's on."
-        : firetable.myBouletOn ? "On: it's your avatar everywhere in the room." : "Off: you're the room's avatar. Switch it on to use it.");
+    say("ac-bouletHint", bouletHint(mine));
   };
+
+  /** Profile's words under your Bouletmaton: whether it shows, and why not. */
+  function bouletHint(mine) {
+    if (!mine) return "Build one and it's your avatar whenever the room's avatars are Bouletmatons (the room's default). Until then you're a robot.";
+    if (firetable.avatarForced) return "It's monster month: everyone is a monster in October, Bouletmatons too. Yours comes back in November if it's on.";
+    if (!firetable.avatars.shown()) {
+      var room = firetable.utilities.baseAvatarStyle();
+      var label = AVATAR_STYLES.filter(function (x) { return x.value === room; }).map(function (x) { return x.label; })[0] || "one style";
+      return "A supermod set everyone's avatars to " + label + ", Bouletmatons too. Yours shows again when the room is back on Bouletmatons" + (firetable.myBouletOn ? "." : ", if it's on.");
+    }
+    return firetable.myBouletOn ? "On: it's your avatar everywhere in the room." : "Off: you're a robot. Switch it on to use it.";
+  }
 
   /** Switch yours on or off (Profile). */
   function toggle() {
@@ -268,7 +295,7 @@
     box.disabled = true;
     ftapi.db().ref("users/" + ftapi.uid + "/bouletOn").set(on).then(function () {
       setMine(firetable.myBoulet, on);
-      firetable.ui.toast(on ? "Your Bouletmaton is on" + (firetable.avatarForced ? " (from November: it's monster month)" : "") : "Your Bouletmaton is off", "success");
+      firetable.ui.toast(on ? "Your Bouletmaton is on" + whenShown("") : "Your Bouletmaton is off", "success");
     }, function (err) {
       box.checked = !on;
       ftapi.saveFailed("your Bouletmaton")(err);
@@ -276,18 +303,23 @@
   }
 
   /**
-   * The room's avatars are Bouletmatons and you haven't built one: open the
-   * builder (once a visit), when nothing else is open. Not in October.
+   * The room's avatars are Bouletmatons and you haven't built one: a reminder
+   * to build it (once a visit), whose button opens the builder. It waits for
+   * an open dialog or another notice to go first. Not in October, nor while a
+   * supermod has picked another style for everyone.
    */
   firetable.ui.promptBoulet = function () {
-    if (prompted || firetable.roomAvatarStyle !== "bouletmaton" || firetable.avatarForced || !ftapi.uid || firetable.myBoulet !== null) return;
-    if (document.querySelector("dialog[open]")) {
+    if (!ftapi.uid || prompted[ftapi.uid] || !firetable.avatars.shown() || firetable.myBoulet !== null) return;
+    if (document.querySelector("dialog[open], #ft-toast.show")) {
       clearTimeout(firetable.ui._bouletPromptTimer);
       firetable.ui._bouletPromptTimer = setTimeout(firetable.ui.promptBoulet, 3000);
       return;
     }
-    prompted = true;
-    firetable.ui.openBouletBuilder(true);
+    prompted[ftapi.uid] = true;
+    firetable.ui.toast("Reminder: build your Bouletmaton. The room's avatars are Bouletmatons, and until you build yours you're a robot.", "notice", {
+      duration: 20000,
+      actions: [{ label: "Build it", fn: function () { firetable.ui.openBouletBuilder(true); } }, { label: "Not now", fn: function () {} }]
+    });
   };
 
   /** Bindings, from ui.init. */
@@ -304,7 +336,7 @@
       firetable.ui.fillBouletFace();
       // only when yours shows: otherwise nothing on the page changes (and a
       // redraw re-renders the people and the stage just after signing in)
-      if (firetable.myBouletOn && firetable.myBoulet && !firetable.avatarForced) redrawSoon();
+      if (firetable.myBouletOn && firetable.myBoulet && firetable.avatars.shown()) redrawSoon();
       firetable.ui.promptBoulet();
     });
   };
