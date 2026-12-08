@@ -71,7 +71,8 @@ firetable.deck = (function () {
     if (songDj && firetable._djActiveTimer === undefined && !(all[activeIdx] && all[activeIdx].id === songDj)) {
       for (var d = 0; d < all.length; d++) if (all[d].id === songDj) return d;
     }
-    return activeIdx >= 0 && activeIdx < all.length ? activeIdx : 0;
+    // a seat number, or the first seat: playdex is null between turns (and null >= 0 is true)
+    return Number.isInteger(activeIdx) && activeIdx >= 0 && activeIdx < all.length ? activeIdx : 0;
   };
 
   /** Your own bus button (or someone's bus, shown), on the playing DJ's plaque. */

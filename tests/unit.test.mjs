@@ -2218,6 +2218,7 @@ test("the decks: the playing DJ in the spotlight (kept there when seats move), t
     out.anchored = D.activeSeat(all, 0, true);
     firetable.song = null;
     out.clamped = D.activeSeat(all, 7, false);
+    out.noSeat = [null, "1", 1.5, true].map((i) => D.activeSeat(all, i, false)).join();
     const box = document.createElement("div");
     box.innerHTML = D.ondeckHtml([all[1], all[2]], true);
     out.ondeck = [...box.querySelectorAll(".ondeck-slot")].map((s) => s.classList.contains("empty") ? "empty" + (s.disabled ? "(off)" : "") : s.getAttribute("data-djid")).join();
@@ -2232,6 +2233,7 @@ test("the decks: the playing DJ in the spotlight (kept there when seats move), t
   assert.equal(r.songDj, 2, "the DJ whose song is playing, wherever the seat number points");
   assert.equal(r.anchored, 1, "the DJ already shown stays in the spotlight when seats move");
   assert.equal(r.clamped, 0);
+  assert.equal(r.noSeat, "0,0,0,0", "playdex null between turns (or not a seat number): the first seat, never all[null]");
   assert.equal(r.ondeck, "u2,u3,empty(off)", "an empty seat you can't take while you're on the decks");
   assert.equal(r.spot, "One <b>|Step down|true|2", "your own seat: Step down and your bus, the name as text");
 });
