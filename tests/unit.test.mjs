@@ -926,6 +926,33 @@ test("a YouTube art track's cover fills the art behind the DJ, without the dark 
   assert.ok(sy >= 0 && sy + sh <= 720);
   assert.ok(Math.abs(sw / sh - dw / dh) < 0.01, "in the slot's shape, so nothing is stretched (" + r + ")");
 });
+test("a DJ's first card is a rookie card: gold frame, RC shield and banner, on either style (js/card-rookie.js, loaded the first time)", async () => {
+  const r = await run(async () => {
+    const avatarURL = firetable.utilities.avatarURL;
+    firetable.utilities.avatarURL = () => "img/arnold.png";
+    const draw = (id, data) => {
+      const c = document.createElement("canvas");
+      c.id = "cardMaker" + id; c.width = 225; c.height = 300;
+      document.body.appendChild(c);
+      firetable.actions.displayCard(Object.assign({ avs: "dicebear:notionists", djid: "dj1", djname: "Deejay", title: "T", artist: "A", image: "img/idlogo.png",
+        colors: { color: "#336699", txt: "#fff" }, cardnum: 1, num: "1", temp: 120, date: 0 }, data), id);
+      return c;
+    };
+    const cards = { rc: draw("rc", { rookie: true }), rcv2: draw("rcv2", { rookie: true, special: "v2" }), plain: draw("plain", {}) };
+    await new Promise((ok) => setTimeout(ok, 1500));
+    firetable.utilities.avatarURL = avatarURL;
+    const px = (c, x, y) => Array.from(c.getContext("2d").getImageData(x, y, 1, 1).data.slice(0, 3));
+    const out = {};
+    Object.keys(cards).forEach((k) => { out[k] = { edge: px(cards[k], 2, 150), shield: px(cards[k], k === "rcv2" ? 30 : 16, k === "rcv2" ? 48 : 42) }; cards[k].remove(); });
+    out.loaded = typeof firetable.cardRookie;
+    return out;
+  });
+  const gold = ([red, green, blue]) => red > 120 && green > 90 && blue < red - 40;
+  assert.equal(r.loaded, "function");
+  assert.ok(gold(r.rc.edge) && gold(r.rcv2.edge), "a gold edge on both styles (" + r.rc.edge + " / " + r.rcv2.edge + ")");
+  assert.ok(gold(r.rc.shield) && gold(r.rcv2.shield), "and the RC shield (" + r.rc.shield + " / " + r.rcv2.shield + ")");
+  assert.ok(!gold(r.plain.edge) && !gold(r.plain.shield), "an ordinary card has neither (" + r.plain.edge + ")");
+});
 const AVATAR_BASE_URL_FOR_TEST = "https://indiediscotheque.com/robots/";
 
 test("dates and times", async () => {

@@ -50,6 +50,7 @@ firetable.actions.showCard = function (cardid, chatid) {
  * @param {string} [data.avs] - The DJ's avatar when it was printed (AVATAR_STYLES; "bouletmaton": their own, data.bm)
  * @param {string} [data.bm] - The DJ's Bouletmaton when it was printed (with avs "bouletmaton")
  * @param {string|boolean} [data.special] - Card style key: false/empty (classic), "id8", "id9", or "v2"
+ * @param {boolean} [data.rookie] - The DJ's first card: drawn with the rookie marks (js/card-rookie.js)
  * @param {string} chatid - Suffix for the canvas element ID ("cardMaker" + chatid)
  * @param {{scale: number}} [opts] - Draw at this many times the 225×300 size
  */
@@ -59,6 +60,8 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   var original = scale === 1 ? JSON.parse(JSON.stringify(data)) : null; // before colours are adjusted below
 
   function finishCardRender() {
+    // a DJ's first card: the rookie marks (js/card-rookie.js, loaded the first time); without them it's still the card
+    if (data.rookie) ftLazy.own("rookie-js", "js/card-rookie.js").then(function () { firetable.cardRookie(canvas, scale, isV2Theme); }, function () {});
     // a card in the case (js/card-case.js, there once the case has opened)
     if (firetable.actions.markCardRendered) firetable.actions.markCardRendered(chatid);
   }
@@ -133,27 +136,7 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   var heroW = 193;
   var heroH = 150;
 
-  /**
-   * The part of the artwork to show in a slot of the given shape (width ÷
-   * height; square when left out), like CSS's object-fit: cover: the
-   * biggest centred piece of that shape, so the art is zoomed in or out to
-   * fill the slot and runs off its edges rather than being stretched. A
-   * YouTube thumbnail is a 16:9 frame (with black bars above and below on
-   * the 4:3 sizes), and on art tracks the cover sits square in its middle
-   * with dark bars either side, so the piece comes from that centre square:
-   * the cover fills the slot edge to edge, with no bars at its sides.
-   */
-  function albumCrop(image, ratio) {
-    var w = image.naturalWidth || image.width, h = image.naturalHeight || image.height;
-    var r = ratio || 1, frameY = 0, frameH = h, frameW = w, yt = /ytimg\.com/i.test(image.src);
-    if (yt && w / h < 16 / 9 - 0.05) {
-      frameH = w * 9 / 16; // the video frame inside the letterbox bars
-      frameY = (h - frameH) / 2;
-    }
-    if (yt) frameW = Math.min(w, frameH); // the cover, centred in the frame
-    var cropW = Math.min(frameW, frameH * r), cropH = cropW / r;
-    return { x: (w - cropW) / 2, y: frameY + (frameH - cropH) / 2, w: cropW, h: cropH };
-  }
+  var albumCrop = firetable.cardArt.albumCrop; // js/card-art.js
 
   /** Draw the artwork into a slot, cropped to its shape (never stretched). */
   function drawArt(c, image, x, y, w, h) {
@@ -205,7 +188,7 @@ firetable.actions.displayCard = function (data, chatid, opts) {
     ctx.fillStyle = accentText;
     ctx.font = "400 9px Helvetica, Arial, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Card No. " + data.cardnum + " | DJ Card | Max Operating Temp " + data.temp + "\u00b0", 112.5, 214);
+    ctx.fillText("Card No. " + data.cardnum + (data.rookie ? " | Rookie" : " | DJ Card") + " | Max Operating Temp " + data.temp + "\u00b0", 112.5, 214);
 
     // Num badge
     ctx.beginPath();
@@ -593,23 +576,8 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   drawBaseCard();
 
   // ── Image Drawing ─────────────────────────────────────────────────────
-  function buildAlbumImageCandidates(url) {
-    if (!url || typeof url !== "string") return [];
-    var candidates = [url];
-    var ytMatch = url.match(/ytimg\.com\/vi\/([^\/?#]+)/i);
-    if (ytMatch && ytMatch[1]) {
-      var base = "https://i.ytimg.com/vi/" + ytMatch[1] + "/";
-      candidates.push(base + "hqdefault.jpg");
-      candidates.push(base + "mqdefault.jpg");
-      candidates.push(base + "default.jpg");
-    }
-    return candidates.filter(function (src, idx, arr) {
-      return src && arr.indexOf(src) === idx;
-    });
-  }
-
   function drawAlbumImage(onDone) {
-    var candidates = buildAlbumImageCandidates(data.image);
+    var candidates = firetable.cardArt.artCandidates(data.image);
     if (!candidates.length) {
       onDone && onDone(null);
       return;
