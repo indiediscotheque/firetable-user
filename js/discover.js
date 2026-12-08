@@ -1383,7 +1383,7 @@ firetable.discover = (function () {
       var all = [];
       [cardData, featuredData].forEach(function (src) { Object.keys(src).forEach(function (u) { (src[u] || []).forEach(function (c) { all.push(c); }); }); });
       var c = all.find(function (x) { return x.key === key; });
-      if (c) firetable.actions.displayCard(JSON.parse(JSON.stringify(c)), "dj" + key);
+      if (c) firetable.actions.displayCard(JSON.parse(JSON.stringify(c)), "dj" + key, { key: key });
     });
   }
 
@@ -2908,7 +2908,7 @@ firetable.discover = (function () {
         (latest && latest.length ? '<div class="d-cards">' + latest.map(function (c) {
           return '<span class="d-card"><canvas width="225" height="300" id="cardMakerdj' + esc(c.key) + '"></canvas></span>';
         }).join("") + "</div>" : "") + joinLine + "</div>";
-      if (latest && firetable.actions.displayCard) latest.forEach(function (c) { firetable.actions.displayCard(JSON.parse(JSON.stringify(c)), "dj" + c.key); });
+      if (latest && firetable.actions.displayCard) latest.forEach(function (c) { firetable.actions.displayCard(JSON.parse(JSON.stringify(c)), "dj" + c.key, { key: c.key }); });
     }
   }
   var lastCards;

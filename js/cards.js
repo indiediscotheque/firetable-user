@@ -22,7 +22,7 @@ firetable.actions = firetable.actions || {};
  */
 firetable.actions.showCard = function (cardid, chatid) {
   ftapi.lookup.card(cardid, function (data) {
-    firetable.actions.displayCard(data, chatid);
+    firetable.actions.displayCard(data, chatid, { key: cardid });
   });
 };
 
@@ -50,9 +50,12 @@ firetable.actions.showCard = function (cardid, chatid) {
  * @param {string} [data.avs] - The DJ's avatar when it was printed (AVATAR_STYLES; "bouletmaton": their own, data.bm)
  * @param {string} [data.bm] - The DJ's Bouletmaton when it was printed (with avs "bouletmaton")
  * @param {string|boolean} [data.special] - Card style key: false/empty (classic), "id8", "id9", or "v2"
- * @param {boolean} [data.rookie] - The DJ's first card: drawn with the rookie marks (js/card-rookie.js)
+ * @param {boolean} [data.rookie] - The DJ's first card: drawn with the rookie marks (js/card-specials.js)
+ * @param {string} [data.auto] - Why it printed by itself: "fresh", "hot", "milestone" and "anniversary" wear a banner (js/card-specials.js)
+ * @param {boolean} [data.foil] - A foil card (1 in 50): a rainbow sheen (js/card-specials.js)
  * @param {string} chatid - Suffix for the canvas element ID ("cardMaker" + chatid)
- * @param {{scale: number}} [opts] - Draw at this many times the 225×300 size
+ * @param {{scale?: number, key?: string}} [opts] - Draw at this many times the 225×300 size; the card's
+ *   own key, when the canvas's suffix isn't it (chat, Discover, Card of the Week), for its larger view
  */
 firetable.actions.displayCard = function (data, chatid, opts) {
   firetable.debug && console.log("display card");
@@ -60,8 +63,9 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   var original = scale === 1 ? JSON.parse(JSON.stringify(data)) : null; // before colours are adjusted below
 
   function finishCardRender() {
-    // a DJ's first card: the rookie marks (js/card-rookie.js, loaded the first time); without them it's still the card
-    if (data.rookie) ftLazy.own("rookie-js", "js/card-rookie.js").then(function () { firetable.cardRookie(canvas, scale, isV2Theme); }, function () {});
+    // a special card's marks (js/card-specials.js, loaded the first time one's drawn): a rookie card, a banner
+    // for why it printed by itself, a foil sheen. Without them it's still the card
+    if (data.rookie || data.foil || /^(fresh|hot|milestone|anniversary)$/.test(data.auto)) ftLazy.own("specials-js", "js/card-specials.js").then(function () { firetable.cardSpecials(canvas, scale, isV2Theme, data); }, function () {});
     // a card in the case (js/card-case.js, there once the case has opened)
     if (firetable.actions.markCardRendered) firetable.actions.markCardRendered(chatid);
   }
@@ -88,8 +92,8 @@ firetable.actions.displayCard = function (data, chatid, opts) {
   var set = /^set\d+$/.test(String(data.set || "")) ? data.set : "set1";
   var canvas = document.getElementById('cardMaker' + chatid);
   if (!canvas || !canvas.getContext) return;
-  // Keep what it was drawn from, so "View larger" can redraw it sharply
-  if (original) canvas.cardData = original;
+  // Keep what it was drawn from, and whose it is, so "View larger" can redraw it sharply and offer a trade
+  if (original) { canvas.cardData = original; canvas.cardKey = (opts && opts.key) || chatid; }
   // Bigger avatars when drawing larger (2× is plenty, and the avatar server
   // rate-limits big images)
   var avatarPx = function (px) { var n = Math.round(px * Math.min(scale, 2)); return n + "x" + n; };

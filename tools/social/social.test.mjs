@@ -10,9 +10,11 @@ import { isoWeek, plain, genreTags, clip, graphemes, dayRange, zoned, artists, a
 import { caption, linkFor, blueskyFacets, youtubeTitle, hashtags } from "./captions.mjs";
 import { roomGenre, tagsFor, GENRES } from "./keywords.mjs";
 import { kit } from "./platforms/studio.mjs";
-import { songOf } from "./content.mjs";
+import { songOf, newPost, KINDS, AUTO } from "./content.mjs";
+import { rookiePost, ribbon, ROOKIE_DAYS } from "./rookie.mjs";
+import { plainCover } from "./render.mjs";
 import { targetsFor, configured, withinBudget, budgets, onFailure, release } from "./run.mjs";
-import { emptyState, saveState, loadState, markPosted, count, today } from "./state.mjs";
+import { emptyState, saveState, loadState, markPosted, wasPosted, count, today } from "./state.mjs";
 import { oneLine, usable } from "./render.mjs";
 import { vivid } from "./ground.mjs";
 import { points, scores, arms, choose, remember } from "./learn.mjs";
@@ -388,4 +390,54 @@ test("a read waits out a web host that drops the connection, and says why when i
     globalThis.fetch = real;
   }
   assert.equal(netError(new Error("plain")), "plain");
+});
+
+test("rookie: a DJ's rookie card they chose to share, posted once each, from the last 14 days, oldest first", async () => {
+  const DAY = 86400000, now = Date.UTC(2026, 11, 8, 18);
+  const shared = {
+    old: { card: "old", djid: "u0", name: "Gone", title: "Too Late", artist: "Someone", date: now - (ROOKIE_DAYS + 1) * DAY },
+    b: { card: "b", djid: "u2", name: "Bea", title: "Digital Love", artist: "Daft Punk", date: now - 2 * DAY, image: "https://example.com/b.jpg" },
+    a: { card: "a", djid: "u1", name: "Ana", title: "1901", artist: "Phoenix", date: now - 5 * DAY },
+    done: { card: "done", djid: "u3", name: "Cy", title: "Porcelain", artist: "Moby", date: now - DAY },
+    noname: { card: "noname", djid: "u4", title: "Kelly", artist: "Air", date: now - DAY }
+  };
+  const reads = [], prepared = [];
+  const state = emptyState();
+  markPosted(state, "rookie:done");
+  const ctx = { now, state, out: mkdtempSync(join(tmpdir(), "rookie-")), room: "Indie Discotheque", site: "https://www.indiediscotheque.com/", host: "indiediscotheque.com",
+    data: { read: async (path, query) => { reads.push(path + "?" + query); return shared; } } };
+  const cover = await plainCover(400);
+  const deps = { prepare: async (c, t) => { prepared.push(t); return { cover }; }, newPost };
+  const first = await rookiePost(ctx, deps);
+  assert.equal(first.id, "rookie:a", "the oldest waiting first");
+  assert.equal(first.kind, "rookie");
+  assert.equal(first.title, "Welcome to the decks, Ana!");
+  assert.match(first.hook, /^Welcome to the decks, Ana! Their first song in Indie Discotheque was "1901" by Phoenix/);
+  assert.equal(first.targets, "image");
+  assert.ok(wasPosted(state, "rookie:a"), "marked posted");
+  assert.deepEqual(prepared[0], { a: "Phoenix", t: "1901", image: undefined }, "the song's cover, as every song post gets it");
+  assert.match(reads[0], /^rookieShare\?orderBy="date"&startAt=\d+$/, "only the last 14 days are read (rookieShare is indexed on date)");
+  assert.equal(Number(reads[0].split("=").pop()), now - ROOKIE_DAYS * DAY);
+  const sharp = (await import("sharp")).default;
+  for (const [f, w, h] of [[first.media.image, 1080, 1350], [first.media.story, 1080, 1920]]) {
+    assert.ok(existsSync(join(ctx.out, f)), f + " drawn");
+    const m = await sharp(join(ctx.out, f)).metadata();
+    assert.deepEqual([m.width, m.height], [w, h], f);
+  }
+  for (const name of ["instagram", "threads", "bluesky", "mastodon", "telegram"]) assert.ok(caption(first, name).includes("Welcome to the decks, Ana!"), name);
+  assert.ok(graphemes(caption(first, "bluesky")) <= 300);
+  const second = await rookiePost(ctx, deps);
+  assert.equal(second.id, "rookie:b");
+  assert.equal(await rookiePost(ctx, deps), null, "too old, already posted or with no name: nothing more");
+  assert.ok(!wasPosted(state, "rookie:old") && !wasPosted(state, "rookie:noname"));
+  // with nothing shared
+  ctx.data.read = async () => null;
+  assert.equal(await rookiePost({ ...ctx, state: emptyState() }, deps), null);
+  // a scheduled run tries it, last
+  assert.equal(typeof KINDS.rookie, "function");
+  assert.equal(AUTO[AUTO.length - 1], "rookie");
+  // the card's gold ribbon, as drawn on the picture
+  const band = await ribbon(700, 90);
+  const px = await sharp(band.input).extract({ left: 60, top: 30, width: 1, height: 1 }).raw().toBuffer();
+  assert.ok(px[0] > 120 && px[1] > 90 && px[2] < px[0] - 40, "the ribbon is gold (" + [...px.slice(0, 3)] + ")");
 });

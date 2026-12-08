@@ -18,8 +18,13 @@
 //   wrapped    December 1   the year's top 10
 //   theme      when it happens   a new room theme, and a recap when one ends
 //   busy       when the room fills up (at most once a day): Stories
+//   rookie     when a DJ who opted in gets their first card: their rookie
+//              card, "Welcome to the decks" (rookie.mjs)
 //
-// Posts name songs and artists, never the room's DJs.
+// Posts name songs and artists, never the room's DJs, with one exception the
+// DJ opts into: rookie, which posts their name, their song and their rookie
+// card only when they've turned on sharing it (Settings: users/<uid>/shareRookie)
+// and their name isn't hidden on public pages (rookie.mjs).
 // Never deployed (tools/).
 
 import { createHash } from "crypto";
@@ -34,6 +39,7 @@ import { wasPosted, markPosted } from "./state.mjs";
 import { roomGenre, phrase, tagsFor, topicOf } from "./keywords.mjs";
 import { hookFor, promptFor } from "./hooks.mjs";
 import { pollFact, versusPost } from "./versus.mjs";
+import { rookiePost } from "./rookie.mjs";
 
 const DAY = 86400000;
 const short = (s) => createHash("sha1").update(String(s)).digest("hex").slice(0, 10);
@@ -120,7 +126,7 @@ async function songMedia(ctx, base, look) {
   return { files, accent: reel.accent };
 }
 
-function newPost(ctx, kind, id, o) {
+export function newPost(ctx, kind, id, o) {
   return {
     id, kind, at: ctx.now, emoji: o.emoji || "", title: o.title, hook: o.hook, facts: (o.facts || []).filter(Boolean), prompt: o.prompt || "",
     cta: o.cta || `Listen live, 24/7, on ${ctx.room}`, link: o.link, tags: o.tags || [], topic: o.topic || (o.tags || [])[0] || "",
@@ -470,10 +476,15 @@ export async function busy(ctx) {
 /** Thursday: the two songs at the top of the running chart, and a poll on which takes number one (versus.mjs). */
 export const versus = (ctx) => versusPost(ctx, { prepare, newPost });
 
-export const KINDS = { chart, newweek, rising, fires, wrapped, theme, versus, spotlight, onthisday, busy };
+// ---------------------------------------------------------------- rookie
+
+/** A new DJ's rookie card, when they've opted in (rookie.mjs). */
+export const rookie = (ctx) => rookiePost(ctx, { prepare, newPost });
+
+export const KINDS = { chart, newweek, rising, fires, wrapped, theme, versus, spotlight, onthisday, busy, rookie };
 // what a scheduled run tries, in this order: the weekly posts first, so they get the day's budget.
 // On This Day runs inside spotlight, on days without a new release to show.
-export const AUTO = ["chart", "newweek", "rising", "fires", "wrapped", "theme", "versus", "spotlight", "busy"];
+export const AUTO = ["chart", "newweek", "rising", "fires", "wrapped", "theme", "versus", "spotlight", "busy", "rookie"];
 
 export function setupDirs(ctx) {
   mkdirSync(ctx.out, { recursive: true });

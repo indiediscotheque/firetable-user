@@ -221,7 +221,7 @@ firetable.ui = firetable.ui || {};
     });
   }
 
-  /** Previews over the room (player.js), and your name on public pages (charts, new releases, the visitors' chat). */
+  /** Previews over the room (player.js), your name on public pages (charts, new releases, the visitors' chat), and your rookie card on social media. */
   function bindPrivacy() {
     check('previewOverToggle', firetable.overlayPreview.on());
     onChange('previewOverToggle', function () {
@@ -237,9 +237,21 @@ firetable.ui = firetable.ui || {};
         firetable.ui.toast("Couldn't save that setting. Try again in a moment.", "error");
       });
     });
+    // your rookie card on the room's social media (the hostbot shares it, tools/social posts it): off unless turned on
+    onChange('shareRookieToggle', function () {
+      var box = this, on = box.checked;
+      if (!ftapi.uid) return;
+      ftapi.db().ref("users/" + ftapi.uid + "/shareRookie").set(on).then(function () {
+        firetable.ui.toast(on ? "Your rookie card can be posted on social media" : "Your rookie card won't be posted", "success");
+      }, function () {
+        box.checked = !on;
+        firetable.ui.toast("Couldn't save that setting. Try again in a moment.", "error");
+      });
+    });
     ftapi.events.on("usersChanged", function () {
       var me = ftapi.uid && ftapi.users && ftapi.users[ftapi.uid];
       if (me) check("publicNameToggle", me.publicName !== false);
+      if (me) check("shareRookieToggle", me.shareRookie === true);
     });
   }
 

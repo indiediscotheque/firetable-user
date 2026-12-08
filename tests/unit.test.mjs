@@ -926,7 +926,7 @@ test("a YouTube art track's cover fills the art behind the DJ, without the dark 
   assert.ok(sy >= 0 && sy + sh <= 720);
   assert.ok(Math.abs(sw / sh - dw / dh) < 0.01, "in the slot's shape, so nothing is stretched (" + r + ")");
 });
-test("a DJ's first card is a rookie card: gold frame, RC shield and banner, on either style (js/card-rookie.js, loaded the first time)", async () => {
+test("special cards (js/card-specials.js, loaded the first time one's drawn): the rookie's gold frame, RC shield and banner, a banner in its own colours for each kind that prints by itself, and a foil sheen, on either style", async () => {
   const r = await run(async () => {
     const avatarURL = firetable.utilities.avatarURL;
     firetable.utilities.avatarURL = () => "img/arnold.png";
@@ -938,20 +938,266 @@ test("a DJ's first card is a rookie card: gold frame, RC shield and banner, on e
         colors: { color: "#336699", txt: "#fff" }, cardnum: 1, num: "1", temp: 120, date: 0 }, data), id);
       return c;
     };
-    const cards = { rc: draw("rc", { rookie: true }), rcv2: draw("rcv2", { rookie: true, special: "v2" }), plain: draw("plain", {}) };
+    const plainOnly = draw("plain0", {});
+    await new Promise((ok) => setTimeout(ok, 1200));
+    const loadedForPlain = typeof firetable.cardSpecials; // an ordinary card doesn't load it
+    const kinds = { rc: { rookie: true }, fresh: { auto: "fresh" }, hot: { auto: "hot", fires: 5 }, milestone: { auto: "milestone", milestone: 250 },
+      anniv: { auto: "anniversary", anniv: 2 }, surprise: { auto: "surprise" }, rcfresh: { rookie: true, auto: "fresh" }, foil: { foil: true }, plain: {} };
+    const cards = {};
+    for (const style of ["", "v2"]) for (const k of Object.keys(kinds)) cards[k + style] = draw(k + style, Object.assign(style ? { special: "v2" } : {}, kinds[k]));
     await new Promise((ok) => setTimeout(ok, 1500));
     firetable.utilities.avatarURL = avatarURL;
     const px = (c, x, y) => Array.from(c.getContext("2d").getImageData(x, y, 1, 1).data.slice(0, 3));
-    const out = {};
-    Object.keys(cards).forEach((k) => { out[k] = { edge: px(cards[k], 2, 150), shield: px(cards[k], k === "rcv2" ? 30 : 16, k === "rcv2" ? 48 : 42) }; cards[k].remove(); });
-    out.loaded = typeof firetable.cardRookie;
+    const out = { loadedForPlain, loaded: typeof firetable.cardSpecials };
+    Object.keys(cards).forEach((k) => {
+      const v2 = /v2$/.test(k);
+      // the banner's left end (clear of its words), the rookie's frame and shield, and a dark spot the foil tints
+      out[k] = { banner: px(cards[k], 30, v2 ? 143 : 193), edge: px(cards[k], 2, 150), shield: px(cards[k], v2 ? 30 : 16, v2 ? 48 : 42), dark: px(cards[k], 112, v2 ? 288 : 260), art: px(cards[k], 112, 100) };
+      cards[k].remove();
+    });
+    plainOnly.remove();
+    const S = firetable.cardSpecials;
+    out.words = [{ auto: "fresh" }, { auto: "hot", fires: 5 }, { auto: "hot" }, { auto: "milestone", milestone: 100 }, { auto: "milestone", milestone: 1000 }, { auto: "anniversary", anniv: 1 },
+      { auto: "anniversary", anniv: 3 }, { auto: "surprise" }, {}, { rookie: true, auto: "hot", fires: 9 }].map((d) => { const b = S.bannerOf(d); return b ? b.kind + ": " + b.text : null; });
+    out.ordinals = [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 100, 101, 111, 250, 1000, 2000].map(S.ordinal).join(" ");
     return out;
   });
   const gold = ([red, green, blue]) => red > 120 && green > 90 && blue < red - 40;
+  const differs = (a, b, by = 40) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > by;
+  assert.equal(r.loadedForPlain, "undefined", "an ordinary card doesn't load js/card-specials.js");
   assert.equal(r.loaded, "function");
-  assert.ok(gold(r.rc.edge) && gold(r.rcv2.edge), "a gold edge on both styles (" + r.rc.edge + " / " + r.rcv2.edge + ")");
-  assert.ok(gold(r.rc.shield) && gold(r.rcv2.shield), "and the RC shield (" + r.rc.shield + " / " + r.rcv2.shield + ")");
-  assert.ok(!gold(r.plain.edge) && !gold(r.plain.shield), "an ordinary card has neither (" + r.plain.edge + ")");
+  for (const s of ["", "v2"]) {
+    const at = (k) => r[k + s];
+    assert.ok(gold(at("rc").edge) && gold(at("rc").shield) && gold(at("rc").banner), s + " a gold edge, RC shield and banner (" + at("rc").edge + " / " + at("rc").shield + " / " + at("rc").banner + ")");
+    assert.ok(!gold(at("plain").edge) && !gold(at("plain").shield), s + " an ordinary card has neither (" + at("plain").edge + ")");
+    const [fr, fg, fb] = at("fresh").banner, [hr, hg, hb] = at("hot").banner, [mr, mg, mb] = at("milestone").banner, [ar, ag, ab] = at("anniv").banner;
+    assert.ok(fg > fr + 40 && fb > fr, s + " FIRST PLAY is mint (" + at("fresh").banner + ")");
+    assert.ok(hr > 180 && hr > hg + 40 && hg > hb, s + " HOT STREAK is flame (" + at("hot").banner + ")");
+    assert.ok(Math.min(mr, mg, mb) > 120 && Math.max(mr, mg, mb) - Math.min(mr, mg, mb) < 50, s + " a milestone is platinum (" + at("milestone").banner + ")");
+    assert.ok(ar > 140 && ab > ag + 30 && ar > ab, s + " an anniversary is rose (" + at("anniv").banner + ")");
+    assert.ok(!differs(at("surprise").banner, at("plain").banner, 6), s + " a surprise card has no banner");
+    assert.ok(gold(at("rcfresh").banner) && gold(at("rcfresh").edge), s + " a rookie card's banner takes the place of any other (" + at("rcfresh").banner + ")");
+    assert.ok(!gold(at("fresh").edge), s + " only the rookie has the gold frame");
+    assert.ok(differs(at("foil").dark, at("plain").dark) || differs(at("foil").art, at("plain").art), s + " the foil changes the whole card (" + at("foil").dark + " vs " + at("plain").dark + ")");
+    assert.ok(!differs(at("hot").art, at("plain").art, 6), s + " and nothing else does");
+  }
+  assert.deepEqual(r.words, ["fresh: ★  FIRST PLAY  ★", "hot: HOT STREAK · 5🔥", "hot: HOT STREAK 🔥", "milestone: ★  100th SONG  ★", "milestone: ★  1,000th SONG  ★",
+    "anniversary: ★  1 YEAR  ★", "anniversary: ★  3 YEARS  ★", null, null, "rookie: ★  ROOKIE CARD  ★"]);
+  assert.equal(r.ordinals, "1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 23rd 100th 101st 111th 250th 1,000th 2,000th");
+});
+
+/**
+ * A stand-in database for the card case's extras: reads from `data` (a path,
+ * or a query on a child), and records writes. `fail.read` (a RegExp of paths)
+ * refuses those reads; `fail.write` refuses every write until it's cleared.
+ * Its source is put in the page (it runs there).
+ */
+const FAKE_DB = `(function (data, fail) {
+  const calls = [];
+  const get = (p) => p.split("/").filter(Boolean).reduce((o, k) => (o == null ? null : o[k]), data);
+  const snap = (v) => ({ val: () => (v === undefined || v === null ? null : JSON.parse(JSON.stringify(v))) });
+  const write = (kind, p, v) => { calls.push([kind, p, v]); return fail.write ? Promise.reject(new Error("PERMISSION_DENIED")) : Promise.resolve(); };
+  const ref = (p = "") => ({
+    once: () => (fail.read && fail.read.test(p) ? Promise.reject(new Error("PERMISSION_DENIED")) : Promise.resolve(snap(get(p)))),
+    orderByChild: (c) => ({ equalTo: (v) => ({ once: () => {
+      if (fail.read && fail.read.test(p + "?" + c)) return Promise.reject(new Error("PERMISSION_DENIED"));
+      const all = get(p) || {}, o = {};
+      for (const k of Object.keys(all)) if (all[k] && all[k][c] === v) o[k] = all[k];
+      return Promise.resolve(snap(Object.keys(o).length ? o : null));
+    } }) }),
+    update: (u) => write("update", p || "/", u), set: (v) => write("set", p, v), push: (v) => write("push", p, v)
+  });
+  return { db: () => ({ ref }), calls };
+})`;
+
+test("a card's larger view: Want (cardWants and your wish list in one update), Offer a trade (a cardTrades offer), how many want yours, and a save that fails says so with Try again", async () => {
+  const r = await run(async (FAKE) => {
+    const saved = { db: ftapi.db, uid: ftapi.uid, users: ftapi.users, avatarURL: firetable.utilities.avatarURL };
+    const data = {
+      cards: { theirs: { owner: "ben", djname: "Ana", artist: "Phoenix", title: "1901", cardnum: 9 }, mine1: { owner: "me", djname: "Ana", artist: "Air", title: "Kelly", cardnum: 3 },
+        mine2: { owner: "me", djname: "Bo", artist: "Daft Punk", title: "Digital Love", cardnum: 7 }, loose: { owner: false } },
+      cardWants: { theirs: { zed: true }, mine1: { ben: true, zed: true } },
+      users: { ben: { username: "ben" } }
+    };
+    const fail = {};
+    const fake = (0, eval)(FAKE)(data, fail);
+    const wait = async (fn) => { for (let i = 0; i < 60 && !fn(); i++) await new Promise((ok) => setTimeout(ok, 50)); return fn(); };
+    const out = {};
+    try {
+      ftapi.db = fake.db; ftapi.uid = "me"; ftapi.users = {};
+      firetable.utilities.avatarURL = () => "img/arnold.png";
+      await ftLazy.own("cardmore-js", "js/card-more.js");
+      const M = firetable.cardMore;
+      const modal = document.getElementById("cardViewLargerModal");
+      // someone else's card
+      M.larger("theirs");
+      const want = await wait(() => document.getElementById("cardWantBtn"));
+      out.css = !!document.getElementById("cardmore-css");
+      out.theirs = [document.getElementById("cardWantCount").textContent, want.getAttribute("aria-pressed"), !!document.getElementById("cardOfferBtn")];
+      want.click();
+      await wait(() => document.getElementById("cardWantBtn").getAttribute("aria-pressed") === "true");
+      out.wanted = [document.getElementById("cardWantCount").textContent, document.getElementById("cardMarketStatus").textContent];
+      document.getElementById("cardWantBtn").click();
+      await wait(() => document.getElementById("cardWantBtn").getAttribute("aria-pressed") === "false");
+      document.getElementById("cardOfferBtn").click();
+      const sel = await wait(() => document.getElementById("cardOfferGive"));
+      out.choices = [...sel.options].map((o) => o.value + ": " + o.textContent);
+      sel.value = "mine1";
+      document.getElementById("cardOfferSend").click();
+      await wait(() => /Offer sent/.test(document.getElementById("cardMarketStatus").textContent));
+      out.sent = document.getElementById("cardMarketStatus").textContent;
+      out.pickHidden = document.getElementById("cardOfferPick").hidden;
+      // a want that fails: said, with Try again, which saves it once it can
+      fail.write = true;
+      document.getElementById("cardWantBtn").click();
+      await wait(() => document.querySelector("#cardMarketStatus .cardMoreRetry"));
+      out.failed = document.getElementById("cardMarketStatus").textContent;
+      fail.write = false;
+      document.querySelector("#cardMarketStatus .cardMoreRetry").click();
+      await wait(() => document.getElementById("cardWantBtn").getAttribute("aria-pressed") === "true");
+      out.retried = document.getElementById("cardWantBtn").getAttribute("aria-pressed");
+      // your own card: how many want it, nothing to want or offer
+      M.larger("mine1");
+      await wait(() => /members want/.test((document.getElementById("cardWantCount") || {}).textContent || ""));
+      out.mine = [document.getElementById("cardWantCount").textContent, !!document.getElementById("cardWantBtn"), !!document.getElementById("cardOfferBtn")];
+      // an unclaimed card, and a card nobody can read (offline): nothing, then what failed with Try again
+      M.larger("loose");
+      await wait(() => document.getElementById("cardMarket").hidden);
+      out.loose = document.getElementById("cardMarket").hidden;
+      fail.read = /^cardWants\/theirs/;
+      M.larger("theirs");
+      await wait(() => document.querySelector("#cardMarket .cardMoreRetry"));
+      out.readFailed = document.getElementById("cardMarket").textContent;
+      fail.read = null;
+      document.querySelector("#cardMarket .cardMoreRetry").click();
+      await wait(() => document.getElementById("cardWantBtn"));
+      out.readRetried = !!document.getElementById("cardWantBtn");
+      // a visitor: none of it
+      ftapi.uid = null;
+      M.larger("theirs");
+      out.visitor = document.getElementById("cardMarket").hidden;
+      out.calls = fake.calls.map((c) => [c[0], c[1], c[0] === "push" ? Object.assign({}, c[2], { at: typeof c[2].at }) : c[2]]);
+      if (modal.open) modal.close();
+    } finally {
+      ftapi.db = saved.db; ftapi.uid = saved.uid; ftapi.users = saved.users; firetable.utilities.avatarURL = saved.avatarURL;
+    }
+    return out;
+  }, FAKE_DB);
+  assert.ok(r.css, "css/card-more.css comes with it");
+  assert.deepEqual(r.theirs, ["1 member wants this card.", "false", true]);
+  assert.deepEqual(r.wanted, ["2 members want this card.", "On your wish list. Its owner sees one more member wants it."]);
+  assert.deepEqual(r.choices, ["mine2: Bo's card of Daft Punk – Digital Love (No. 7)", "mine1: Ana's card of Air – Kelly (No. 3)"], "your cards, newest number first");
+  assert.equal(r.sent, "Offer sent. ben can accept it in their card case's Trades.");
+  assert.ok(r.pickHidden);
+  assert.match(r.failed, /^Couldn't save that you want this card\. Check your connection, then Try again$/);
+  assert.equal(r.retried, "true");
+  assert.deepEqual(r.mine, ["2 members want this card.", false, false]);
+  assert.ok(r.loose, "an unclaimed card is grabbed in chat, not traded");
+  assert.match(r.readFailed, /^Couldn't load who wants this card\. .*Try again$/);
+  assert.ok(r.readRetried);
+  assert.ok(r.visitor);
+  assert.deepEqual(r.calls, [
+    ["update", "/", { "cardWants/theirs/me": true, "wishlist/me/theirs": true }],
+    ["update", "/", { "cardWants/theirs/me": null, "wishlist/me/theirs": null }],
+    ["push", "cardTrades", { from: "me", to: "ben", give: "mine1", want: "theirs", at: "object", state: "open" }],
+    ["update", "/", { "cardWants/theirs/me": true, "wishlist/me/theirs": true }],
+    ["update", "/", { "cardWants/theirs/me": true, "wishlist/me/theirs": true }]
+  ], "one multi-path update for each want; the offer as the rules want it, at the server's time");
+});
+
+test("the card case's extras: the Card of the Week, Trades (Accept, Decline, Cancel, the finished), your wish list with Remove, and your sets (\"Ana · 2 of 3\", Complete set); a read that fails says so with Try again", async () => {
+  const r = await run(async (FAKE) => {
+    const saved = { db: ftapi.db, uid: ftapi.uid, users: ftapi.users, avatarURL: firetable.utilities.avatarURL };
+    const card = (owner, djid, djname, artist, title) => ({ owner, djid, djname, artist, title, cardnum: 1, num: "1", temp: 120, date: 0, colors: { color: "#336699", txt: "#fff" } });
+    const mine = { m1: card("me", "ana", "Ana", "Air", "Kelly"), m2: card("me", "ana", "Ana", "Air", "Sexy Boy"), m3: card("me", "bo", "Bo", "Daft Punk", "Digital Love") };
+    const data = {
+      cards: Object.assign({ t1: card("ben", "ana", "Ana", "Phoenix", "1901"), t2: card("zed", "bo", "Bo", "Justice", "D.A.N.C.E."), w1: card("ben", "cy", "Cy", "Moby", "Porcelain") }, mine),
+      cardOfWeek: { card: "t1", owner: "ben", ownerName: "ben", wants: 4, week: "2026-W50" },
+      cardSets: { ana: { name: "Ana", printed: 3 }, bo: { name: "Bo", printed: 1 } },
+      wishlist: { me: { w1: true } },
+      cardTrades: {
+        in1: { from: "ben", to: "me", give: "t1", want: "m1", at: 3, state: "open" },
+        in2: { from: "zed", to: "me", give: "t2", want: "m2", at: 2, state: "open" },
+        out1: { from: "me", to: "zed", give: "m3", want: "t2", at: 1, state: "open" },
+        old1: { from: "ben", to: "me", give: "t1", want: "m2", at: 0, state: "done" },
+        old2: { from: "me", to: "ben", give: "m3", want: "w1", at: -1, state: "failed", why: "ben doesn't have that card any more" },
+        other: { from: "ben", to: "zed", give: "t1", want: "t2", at: 5, state: "open" }
+      },
+      users: { ben: { username: "ben" }, zed: { username: "zed" } }
+    };
+    const fail = { read: /^cardSets/ };
+    const fake = (0, eval)(FAKE)(data, fail);
+    const wait = async (fn) => { for (let i = 0; i < 80 && !fn(); i++) await new Promise((ok) => setTimeout(ok, 50)); return fn(); };
+    const main = document.createElement("div");
+    main.id = "cardsMain";
+    document.body.appendChild(main);
+    const text = (sel) => [...main.querySelectorAll(sel)].map((el) => el.textContent.replace(/\s+/g, " ").trim());
+    const out = {};
+    try {
+      ftapi.db = fake.db; ftapi.uid = "me"; ftapi.users = {};
+      firetable.utilities.avatarURL = () => "img/arnold.png";
+      await ftLazy.own("cardmore-js", "js/card-more.js");
+      firetable.cardMore.caseTop(mine);
+      await wait(() => main.querySelector("#cardTradesBody .cardTradeAccept") && main.querySelector("#cardWishBody .cardWishRemove") && !main.querySelector("#cardWeek").hidden &&
+        main.querySelector("#cardSetsBody .cardMoreRetry"));
+      out.order = [...main.children].map((el) => el.id);
+      out.week = [text(".cardWeekHead")[0], text(".cardWeekWhose")[0], text(".cardWeekWants")[0].split(".")[0], !!document.getElementById("cardMakerWeek")];
+      out.trades = { open: document.getElementById("cardTradesBox").open, count: text("#cardTradesBox .cardMoreCount")[0], heads: text(".cardTradeHead"), rows: text(".cardTrade .cardTradeWords"),
+        done: text(".cardTradeDone"), buttons: text(".cardTradeActions button") };
+      out.wish = [text(".cardWishWords"), text("#cardWishBox .cardMoreCount")[0]];
+      out.setsFailed = text("#cardSetsBody")[0];
+      fail.read = null;
+      main.querySelector("#cardSetsBody .cardMoreRetry").click();
+      await wait(() => main.querySelector(".cardSetRow"));
+      out.sets = [text(".cardSetRow"), text("#cardSetsBox .cardMoreCount")[0], main.querySelectorAll(".cardSetRow progress").length];
+      // answers: Accept one, Decline one, Cancel yours; each is the trade's state and nothing else
+      main.querySelector('.cardTradeAccept[data-trade="in1"]').click();
+      await wait(() => fake.calls.length >= 1);
+      await wait(() => main.querySelector('.cardTradeDecline[data-trade="in2"]'));
+      main.querySelector('.cardTradeDecline[data-trade="in2"]').click();
+      await wait(() => fake.calls.length >= 2);
+      await wait(() => main.querySelector('.cardTradeCancel[data-trade="out1"]'));
+      main.querySelector('.cardTradeCancel[data-trade="out1"]').click();
+      await wait(() => fake.calls.length >= 3);
+      // a refused answer: said, with Try again
+      data.cardTrades.in3 = { from: "zed", to: "me", give: "t2", want: "m3", at: 4, state: "open" };
+      await firetable.cardTrades.load();
+      fail.write = true;
+      main.querySelector('.cardTradeAccept[data-trade="in3"]').click();
+      await wait(() => main.querySelector('.cardTrade[data-trade="in3"] .cardMoreRetry'));
+      out.answerFailed = text('.cardTrade[data-trade="in3"] .cardTradeActions')[0];
+      fail.write = false;
+      // the wish list's Remove: both sides of the want, in one update
+      main.querySelector('.cardWishRemove[data-card="w1"]').click();
+      await wait(() => fake.calls.some((c) => c[0] === "update"));
+      // trades that can't be read: what failed, with Try again
+      fail.read = /^cardTrades/;
+      await firetable.cardTrades.load();
+      out.tradesFailed = text("#cardTradesBody")[0];
+      out.calls = fake.calls.slice(0, 3).concat(fake.calls.filter((c) => c[0] === "update"));
+    } finally {
+      main.remove();
+      ftapi.db = saved.db; ftapi.uid = saved.uid; ftapi.users = saved.users; firetable.utilities.avatarURL = saved.avatarURL;
+    }
+    return out;
+  }, FAKE_DB);
+  assert.deepEqual(r.order, ["cardWeek", "cardMore"], "at the top of the case");
+  assert.deepEqual(r.week, ["Card of the Week", "ben's card of Ana: Phoenix – 1901", "4 members want it", true]);
+  assert.equal(r.trades.open, true, "offers waiting on you open Trades by themselves");
+  assert.equal(r.trades.count, "(2 for you)");
+  assert.deepEqual(r.trades.heads, ["Offers for your cards", "Your offers", "Finished"]);
+  assert.deepEqual(r.trades.rows, ["ben offers Ana's card of Phoenix – 1901 for yours: Ana's card of Air – Kelly.", "zed offers Bo's card of Justice – D.A.N.C.E. for yours: Ana's card of Air – Sexy Boy.",
+    "You offered zed Bo's card of Daft Punk – Digital Love for theirs: Bo's card of Justice – D.A.N.C.E.."]);
+  assert.deepEqual(r.trades.done, ["Swapped. ben offers Ana's card of Phoenix – 1901 for yours: Ana's card of Air – Sexy Boy.",
+    "Didn't go through: ben doesn't have that card any more. You offered ben Bo's card of Daft Punk – Digital Love for theirs: Cy's card of Moby – Porcelain."]);
+  assert.deepEqual(r.trades.buttons, ["Accept", "Decline", "Accept", "Decline", "Cancel"]);
+  assert.deepEqual(r.wish, [["Cy's card of Moby – Porcelain"], "(1)"]);
+  assert.match(r.setsFailed, /^Couldn't load your sets\. .*Try again$/);
+  assert.deepEqual(r.sets, [["Bo · 1 of 1 Complete set", "Ana · 2 of 3"], "(1 complete)", 2]);
+  assert.match(r.answerFailed, /^Couldn't save your answer\. .*Try again$/);
+  assert.match(r.tradesFailed, /^Couldn't load your trades\. .*Try again$/);
+  assert.deepEqual(r.calls, [["set", "cardTrades/in1/state", "accepted"], ["set", "cardTrades/in2/state", "declined"], ["set", "cardTrades/out1/state", "cancelled"],
+    ["update", "/", { "cardWants/w1/me": null, "wishlist/me/w1": null }]]);
 });
 const AVATAR_BASE_URL_FOR_TEST = "https://indiediscotheque.com/robots/";
 

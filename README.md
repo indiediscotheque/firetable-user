@@ -238,8 +238,9 @@ Every push to `master` publishes the site to DreamHost (pages last, so a visitor
 | `wrapped` | December 1st | the year's top 10 and the room's year in numbers |
 | `theme` | when it happens | a new room theme, and a recap when one ends |
 | `busy` | 8 or more people online, at most once a day | "N listening right now", as Stories |
+| `rookie` | a DJ who opted in gets their first card | their rookie card: the song's cover with the card's gold ribbon, and "Welcome to the decks, <name>!", as Stories and the quick feeds |
 
-Posts name songs and artists, never the room's DJs.
+Posts name songs and artists, never the room's DJs, with one exception the DJ opts into: `rookie` (`tools/social/rookie.mjs`). Settings has "Post my name, my song and my rookie card on Indie Discotheque's social media" (`users/<uid>/shareRookie`, off unless turned on); the bot copies a rookie card to `rookieShare` only for a DJ who turned it on and whose name isn't hidden on public pages, and each is posted once, within 14 days.
 
 **It learns from its own posts** (`metrics.mjs`, `learn.mjs`, `hooks.mjs`; December 4, 2026). Nothing here copies a trend: what makes a post travel is the room's own numbers, said first, and the pipeline finds out which way of saying them works.
 - **Each post is written one of a few ways.** Its first line opens on the genre and the artist ("New indie rock from …"), on one of the room's numbers ("6 plays in its first 3 days here: …"), or on "For fans of …" (the artists the room's DJs play beside it); the chart opens on the top ten, its number one, or how many songs are new. Its last line asks for a save, a send or an answer. Every way still names the artist, the song and the genre, and a way is only on offer when it's true for the song: nobody has played it, no plays hook.

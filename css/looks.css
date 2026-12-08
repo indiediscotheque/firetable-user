@@ -6629,6 +6629,7 @@ dialog::backdrop {
     perspective: 1200px;
 }
 #cardViewLargerModal .cardNav { flex-shrink: 0; }
+#cardViewLargerModal .cardNav[hidden] { display: none; } /* a card from outside the case (chat, a DJ page, Card of the Week) has no others to step to */
 #cardViewLargerModal .cardTilt {
     position: relative;
     flex: 1;

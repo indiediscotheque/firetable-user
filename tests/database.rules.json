@@ -1,1 +1,1 @@
-{ "rules": { ".read": true, ".write": true, "users": { ".indexOn": ["status", "username"] } } }
+{ "rules": { ".read": true, ".write": true, "users": { ".indexOn": ["status", "username"] }, "cards": { ".indexOn": ["owner"] }, "cardTrades": { ".indexOn": ["from", "to"] } } }

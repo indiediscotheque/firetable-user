@@ -12,7 +12,9 @@
  * title, artist, cardnum, temp, num, search), for the filters and sorting.
  *
  * Loaded the first time the case or a card's larger view opens (js/lazy.js:
- * firetable.actions.cardCase and viewLargerCard stand in until then).
+ * firetable.actions.cardCase and viewLargerCard stand in until then). What
+ * they have besides the cards (the Card of the Week, Trades, your wish list
+ * and sets; wanting a card and offering a trade) is js/card-more.js.
  *
  * Depends on: state.js (firetable), helpers.js, cards.js
  *   (firetable.actions.displayCard draws each card), ui.js (toast,
@@ -256,6 +258,16 @@ function caseCardSpot(key, card) {
 }
 
 /**
+ * What the case and the larger view have besides the cards (js/card-more.js, loaded the first time):
+ * the Card of the Week, Trades, your wish list and sets; wanting a card and offering a trade for it.
+ */
+function caseMore(name, arg) {
+  ftLazy.own('cardmore-js', 'js/card-more.js').then(function () { firetable.cardMore[name](arg); }, function () {
+    firetable.ui.toast('Couldn\'t load trades and wants. Check your connection and try again.', 'error');
+  });
+}
+
+/**
  * Open the card case modal and render all cards the user owns.
  */
 firetable.actions.cardCase = function () {
@@ -267,6 +279,7 @@ firetable.actions.cardCase = function () {
   if (wrap) wrap.classList.add('content-loading');
   ftapi.lookup.cardCollection(function (data) {
     if (wrap) wrap.classList.remove('content-loading');
+    caseMore('caseTop', data || {});
     if (!data) {
       main.innerHTML = '<p class="cardsEmpty"><span class="emoji">📭</span><br />You don\'t have any cards yet.</p>';
       twemoji.parse(main);
@@ -405,6 +418,7 @@ firetable.actions.viewLargerCard = function (cardid) {
     dest.height = src.height;
     dest.getContext('2d').drawImage(src, 0, 0);
   }
+  if (ftapi.uid) caseMore('larger', src.cardKey);
   if (!modal.open) modal.showModal();
 };
 

@@ -1,0 +1,271 @@
+/* What the card case and a card's larger view have besides the cards
+   (js/card-more.js adds this the first time either needs it): the Card of the
+   Week, Trades, your wish list and sets, folded at the top of the case; and
+   in the larger view, Want, Offer a trade and how many members want a card. */
+
+/* a small card: a button around its canvas, that opens it larger.
+   height: auto undoes looks.css's 2rem for every button */
+.cardMoreCardBtn {
+    display: block;
+    flex: 0 0 auto;
+    width: 6rem;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: none;
+    cursor: zoom-in;
+
+    & canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 225 / 300;
+    }
+}
+
+/* ── the top of the case ── */
+#cardsMain > .cardWeek,
+#cardsMain > .cardMore {
+    grid-column: 1 / -1;
+}
+
+.cardWeek {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pad3);
+    padding: var(--pad3);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-t1);
+
+    & .cardWeekHead {
+        flex-basis: 100%;
+        margin: 0;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--color-accent);
+    }
+    & .cardMoreCardBtn { width: 7.5rem; }
+    & .cardWeekWords { display: flex; flex: 1 1 12rem; flex-direction: column; gap: var(--pad1); min-width: 0; }
+    & .cardWeekWhose { font-weight: 600; color: var(--color-text-light); }
+    & .cardWeekWants { font-size: 0.8rem; color: var(--color-text-muted); }
+}
+.cardWeek[hidden] { display: none; }
+
+.cardMore {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pad2);
+}
+
+.cardMoreBox {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-t1);
+
+    & summary {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: var(--pad2) var(--pad3);
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--color-text-light);
+    }
+    & .cardMoreCount { font-weight: 400; color: var(--color-accent); }
+    & .cardMoreBody { padding: 0 var(--pad3) var(--pad3); }
+}
+
+.cardMoreWait,
+.cardMoreEmpty {
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}
+
+.cardMoreFail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--color-text-light);
+}
+
+/* ── Trades ── */
+.cardTradeHead {
+    margin: var(--pad2) 0 var(--pad1);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+}
+
+.cardTradeList,
+.cardTradeRecent,
+.cardWishList,
+.cardSetList {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cardTradeList {
+    display: grid;
+    gap: var(--pad2);
+}
+
+.cardTrade {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pad2) var(--pad3);
+    padding: var(--pad2);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-bg-s2);
+}
+
+.cardTradeCards {
+    display: flex;
+    align-items: center;
+    gap: var(--pad2);
+}
+
+.cardTradeSide {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    font-size: 0.7rem;
+    color: var(--color-text-muted);
+}
+
+.cardTradeArrow {
+    font-size: 1.4rem;
+    color: var(--color-accent);
+}
+
+.cardTradeWords {
+    flex: 1 1 12rem;
+    font-size: 0.85rem;
+    color: var(--color-text-light);
+}
+
+.cardTradeActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.cardTradeState {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+}
+
+.cardTradeRecent {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+
+    & b { color: var(--color-text-light); font-weight: 600; }
+}
+
+/* ── your wish list ── */
+.cardWishList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    gap: var(--pad2);
+}
+
+.cardWish {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+
+    & .cardMoreCardBtn { width: 100%; }
+}
+
+/* ── your sets ── */
+.cardSetList {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.cardSetRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    font-size: 0.85rem;
+    color: var(--color-text-light);
+
+    & .cardSetName { flex: 1 1 10rem; min-width: 0; }
+    & .cardSetBar { flex: 0 1 9rem; height: 0.5rem; accent-color: var(--color-accent); }
+}
+
+.cardSetBadge {
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #1a1408;
+    background: linear-gradient(120deg, #c9a227, #f7e08a 50%, #c9a227);
+}
+
+/* ── the larger view: Want, Offer a trade, who wants it ── */
+#cardViewLargerModal .cardMarket {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--pad2);
+    margin-top: var(--pad2);
+}
+#cardViewLargerModal .cardMarket[hidden] { display: none; }
+
+.cardWantCount {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+}
+.cardWantCount:empty { display: none; }
+
+.cardMarketActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.cardWantBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+
+    &[aria-pressed="true"] { color: var(--color-accent); border-color: var(--color-accent); }
+    & i { font-size: 1.1rem; }
+}
+
+.cardOfferPick {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    width: min(100%, 24rem);
+    font-size: 0.85rem;
+
+    & select { width: 100%; height: 2rem; }
+}
+.cardOfferPick[hidden] { display: none; }
+
+.cardMarketStatus {
+    font-size: 0.8rem;
+    color: var(--color-text-light);
+}

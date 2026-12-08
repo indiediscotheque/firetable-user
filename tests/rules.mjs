@@ -41,7 +41,10 @@ await put("/", {
   nameClaim: { fan: FAN, modsy: MOD, dj1: "dj1", bot: "bot" },
   table: [{ name: "dj1", id: "dj1", plays: 1 }], playdex: 0, playlimit: 2,
   songToPlay: { type: 1, cid: "dQw4w9WgXcQ", title: "Rules Song", artist: "Rules Artist", started: now, duration: 300, djid: "dj1", djname: "dj1" },
-  cards: { card1: { owner: FAN, cardnum: 1 } },
+  cards: { card1: { owner: FAN, cardnum: 1, djid: "dj1", djname: "dj1", artist: "Old Artist", title: "Old Title" },
+    card2: { owner: MOD, cardnum: 2, djid: "dj1", djname: "dj1", artist: "Mod Artist", title: "Mod Title" }, card3: { owner: MOD, cardnum: 3, djid: "dj1", djname: "dj1" } },
+  // what the bot writes for the card case's extras (js/card-more.js): read by anyone
+  cardOfWeek: { card: "card2", owner: MOD, ownerName: "modsy", wants: 1, at: now, week: "2026-W50" }, cardSets: { dj1: { name: "dj1", printed: 3 } },
   chatData: { other1: { id: "dj1", name: "dj1", txt: "hello room", time: now, feedID: "fother1" } },
   chatFeed: { fother1: { chatID: "other1" } },
   songHistory: { h1: { type: 1, cid: "dQw4w9WgXcQ", artist: "Old Artist", title: "Old Title", dj: "dj1", djid: "dj1", when: now - 60000 } },
@@ -81,6 +84,30 @@ async function step(s, name, fn, arg) {
   const now = s.denied.slice(before);
   check(!threw && !now.length, name + (threw ? " (threw: " + threw + ")" : "") + (now.length ? " — refused: " + [...new Set(now)].join("; ") : ""));
 }
+
+/**
+ * A write or read the rules must refuse. `fn` returns a promise from the site's own code: "refused" when
+ * it fails with permission_denied. Its refusal is expected, so it isn't counted against the other steps.
+ */
+async function refused(s, name, fn, arg) {
+  const before = s.denied.length;
+  let result;
+  try { result = await s.page.evaluate(fn, arg); } catch (e) { result = "threw: " + e.message.split("\n")[0]; }
+  await sleep(500);
+  s.denied.length = before;
+  check(result === "refused", "refused, as it should be: " + name + (result === "refused" ? "" : " (" + result + ")"));
+}
+/**
+ * In the page: the card case's extras and the larger view's wants and trades (js/card-more.js,
+ * js/card-offer.js, js/card-trades.js), and ftOutcome: a promise's outcome, as `refused` reads it.
+ */
+const loadCards = async () => {
+  window.ftOutcome = (p) => Promise.resolve(p).then(() => "allowed", (e) => (/permission/i.test((e && (e.code || e.message)) || "") ? "refused" : "failed: " + (e && e.message)));
+  await ftLazy.own("cardmore-js", "js/card-more.js");
+  await Promise.all([ftLazy.own("cardoffer-js", "js/card-offer.js"), ftLazy.own("cardtrades-js", "js/card-trades.js")]);
+};
+/** In the page: your open offer's id (the first). */
+const openOffer = (side) => ftapi.db().ref("cardTrades").orderByChild(side).equalTo(ftapi.uid).once("value").then((s) => { const t = s.val() || {}; return Object.keys(t).find((k) => t[k].state === "open"); });
 
 try {
   console.log("-- a member (rules: " + RULES + ")");
@@ -316,6 +343,42 @@ try {
     check(/users\/dj1\/mod|update at \/ failed/.test(refused.join()) && /Couldn't save the new mod/.test(told),
       "a refused save shows a message (" + told + ")");
   }
+  // cards (December 8, 2026): wanting someone's card, offering a trade, the case's extras, sharing your rookie card
+  await fan.page.evaluate(loadCards);
+  await fan.page.evaluate("window.ftOpenOffer = " + openOffer.toString());
+  await step(fan, "cards: want someone else's card, then not, then again (cardWants and the wish list in one update, js/card-offer.js)", async () => {
+    await firetable.cardOffer.want("card2", true);
+    await firetable.cardOffer.want("card2", false);
+    await firetable.cardOffer.want("card2", true);
+  });
+  await step(fan, "cards: offer a trade three times, cancel one (cardTrades, js/card-offer.js and js/card-trades.js)", async (mod) => {
+    for (const want of ["card2", "card3", "card2"]) await firetable.cardOffer.offer("card1", want, mod);
+    const mine = (await ftapi.db().ref("cardTrades").orderByChild("from").equalTo(ftapi.uid).once("value")).val() || {};
+    const second = Object.keys(mine).find((k) => mine[k].want === "card3");
+    if (Object.keys(mine).length !== 3 || !second) throw new Error("your offers: " + JSON.stringify(mine));
+    await firetable.cardTrades.answer(second, "cancelled");
+  }, MOD);
+  await step(fan, "cards: the case's extras (the Card of the Week, trades both ways, the wish list, sets) and a card's larger view, all read", async () => {
+    const wait = async (fn) => { for (let i = 0; i < 80 && !fn(); i++) await new Promise((r) => setTimeout(r, 100)); return fn(); };
+    firetable.cardMore.caseTop({ card1: { owner: ftapi.uid, djid: "dj1", djname: "dj1" } });
+    const done = await wait(() => document.querySelector("#cardTradesBody .cardTrade") && document.querySelector("#cardWishBody .cardWish") && document.querySelector("#cardSetsBody .cardSetRow") &&
+      document.getElementById("cardMakerWeek"));
+    const failed = [...document.querySelectorAll("#cardsMain .cardMoreFail")].map((el) => el.textContent);
+    if (!done || failed.length) throw new Error("the extras: " + (failed.join("; ") || "didn't load"));
+    firetable.cardMore.larger("card2");
+    if (!(await wait(() => document.getElementById("cardWantBtn")))) throw new Error("no Want: " + document.getElementById("cardMarket").textContent);
+  });
+  await step(fan, "settings: share your rookie card on social media (users/<uid>/shareRookie)", () => {
+    const box = document.getElementById("shareRookieToggle");
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await refused(fan, "want your own card", () => ftOutcome(firetable.cardOffer.want("card1", true)));
+  await refused(fan, "offer a card that isn't yours", (mod) => ftOutcome(firetable.cardOffer.offer("card3", "card2", mod)), MOD);
+  await refused(fan, "accept your own offer", async () => ftOutcome(firetable.cardTrades.answer(await ftOpenOffer("from"), "accepted")));
+  await refused(fan, "change what your open offer asks for", async () => ftOutcome(ftapi.db().ref("cardTrades/" + (await ftOpenOffer("from")) + "/want").set("card3")));
+  await refused(fan, "read someone else's trades", (mod) => ftOutcome(ftapi.db().ref("cardTrades").orderByChild("to").equalTo(mod).once("value")), MOD);
+  await refused(fan, "pick the Card of the Week", () => ftOutcome(ftapi.db().ref("cardOfWeek").set({ card: "card1" })));
   await step(fan, "log out (closed, offline, status)", () => ftapi.actions.logOut());
   check(!fan.errors.length, "no page errors for the member" + (fan.errors.length ? ": " + fan.errors.join("; ") : ""));
 
@@ -354,6 +417,24 @@ try {
   });
   await step(mod, "fix a play's artist and title (history, global tags and the tag log)", () =>
     new Promise((r, j) => ftapi.actions.editTag(1, "dQw4w9WgXcQ", "New Artist - New Title", "h1", "songHistory", (e) => (e ? j(e) : r()))));
+  await mod.page.evaluate(loadCards);
+  await mod.page.evaluate("window.ftOpenOffer = " + openOffer.toString());
+  await refused(mod, "cancel an offer someone else made for your card (only they may)", async () => ftOutcome(firetable.cardTrades.answer(await ftOpenOffer("to"), "cancelled")));
+  await step(mod, "cards: an offer for your card: accept one, decline the other (js/card-trades.js), and how many want yours", async () => {
+    const offers = (await ftapi.db().ref("cardTrades").orderByChild("to").equalTo(ftapi.uid).once("value")).val() || {};
+    const open = Object.keys(offers).filter((k) => offers[k].state === "open").sort((a, b) => offers[a].at - offers[b].at || (a < b ? -1 : 1));
+    if (open.length !== 2) throw new Error("the open offers: " + JSON.stringify(offers));
+    await firetable.cardTrades.answer(open[0], "accepted");
+    await firetable.cardTrades.answer(open[1], "declined");
+    firetable.cardMore.larger("card2");
+    for (let i = 0; i < 50 && !/member wants/.test((document.getElementById("cardWantCount") || {}).textContent || ""); i++) await new Promise((r) => setTimeout(r, 100));
+    const said = (document.getElementById("cardWantCount") || {}).textContent;
+    if (said !== "1 member wants this card.") throw new Error("your card's wanters: " + said);
+  });
+  await refused(mod, "change a finished trade's state back to open", async () => {
+    const t = (await ftapi.db().ref("cardTrades").orderByChild("to").equalTo(ftapi.uid).once("value")).val() || {};
+    return ftOutcome(ftapi.db().ref("cardTrades/" + Object.keys(t).find((k) => t[k].state === "accepted") + "/state").set("open"));
+  });
   check(!mod.errors.length, "no page errors for the mod" + (mod.errors.length ? ": " + mod.errors.join("; ") : ""));
 
   console.log("-- a muted member, then slow mode (js/chat-gate.js)");
@@ -451,6 +532,8 @@ try {
       typeof (db.lastChat || {})[FAN] === "number" && mine.some((m) => m.txt === "after the mute") && !mine.some((m) => m.txt === "while muted" || m.txt === "too soon"),
     reports: Object.values(db.clientErrors || {}).some((e) => /apply/.test(e.m) && /^js\/helpers\.js/.test(e.f) && e.u === false) &&
       Object.values(db.clientVitals || {}).some((v) => v.view === "live" && typeof v.ttfb === "number"),
+    cards: (db.cardWants || {}).card2 && db.cardWants.card2[FAN] === true && ((db.wishlist || {})[FAN] || {}).card2 === true && me.shareRookie === true &&
+      ["accepted", "cancelled", "declined"].every((st) => Object.values(db.cardTrades || {}).some((t) => t.from === FAN && t.to === MOD && t.give === "card1" && t.state === st && typeof t.at === "number")),
     tags: db.songHistory.h1.artist === "New Artist" && db.globalTracks["1dQw4w9WgXcQ"].title === "New Title" && Object.values(db.tagLog || {}).some((t) => t.by === MOD && t.fa === "Old Artist" && t.ft === "Old Title")
   };
   check(Object.values(landed).every(Boolean), "every step's write is in the database (" + JSON.stringify(landed) + ")");
