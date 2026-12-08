@@ -46,6 +46,7 @@
   C.start = function (chatID) {
     var box = R.byId("newchat"), el = bar();
     if (!box || box.disabled || !el) return;
+    if (firetable.chatEdit.pending()) firetable.chatEdit.compose.cancel(); // an edit is dropped first (js/chat-edit.js)
     C.pending = chatID;
     el.querySelector("b").textContent = "…";
     el.querySelector(".replyBarSnip").textContent = "";

@@ -8,6 +8,7 @@
  *   hostbot's firebase-rules.json checks it exists) shows that message above
  *   it: who, and the start of what they said. Pressing it takes you to the
  *   message in the chat and lights it (js/mention-jump.js).
+ * - Quotes follow an edit of the message they answer (js/chat-edit.js).
  * - A reply to your message lights up and sounds as an @mention does. The
  *   bot also files it in your @ inbox and pushes it ("<name> replied", the
  *   hostbot's lib/mentions.js).
@@ -112,6 +113,19 @@ firetable.chatReply = (function () {
   R.send = function (txt) {
     if (R.compose && R.compose.pending) return R.compose.send(txt);
     return ftapi.actions.sendChat(txt);
+  };
+
+  /** A message was edited (js/chat-edit.js): remembered as it is now, and quotes of it follow. */
+  R.edited = function (chatData) {
+    var m = seen.get(chatData.chatID);
+    if (m) m.txt = chatData.txt;
+    var what = R.snippet({ txt: chatData.txt });
+    document.querySelectorAll(".chatQuote[data-reply]").forEach(function (q) {
+      if (q.getAttribute("data-reply") !== chatData.chatID) return;
+      q.querySelector("span").textContent = what;
+      q.setAttribute("aria-label", "In reply to " + q.querySelector("b").textContent + ": " + what + ". Show that message");
+      if (typeof twemoji !== "undefined") twemoji.parse(q);
+    });
   };
 
   /** Go to the message a reply answers, if the chat still has it. */

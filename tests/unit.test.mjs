@@ -2694,6 +2694,123 @@ test("chatReply: ↩ opens the reply bar over the chat box (loaded on first use)
   assert.equal(r.closed, true);
 });
 
+// ─── Editing your messages (js/chat-edit.js, js/chat-edit-compose.js) ───────
+
+test("chatEdit: ✎ only on your own ordinary messages; an edit redraws the line, keeps its buttons and moves its quotes", async () => {
+  const r = await run(async () => {
+    const E = firetable.chatEdit, wasUid = ftapi.uid, shell = firetable.appShell, inPage = !shell || shell.isConnected;
+    if (!inPage) document.getElementById("mainGrid").append(shell); // a visitor's page: the room's panels in
+    ftapi.uid = "editme";
+    const emit = (chatID, extra) => ftapi.events.emit("newChat", Object.assign({ chatID, feedID: "-F" + chatID.slice(2), time: Date.now() }, extra));
+    emit("-Nedit1", { id: "editme", name: "Ed", txt: "helo wrold" });
+    emit("-Nedit2", { id: "editbob", name: "Bob", txt: "yours?", replyTo: "-Nedit1" });
+    emit("-Nedit3", { id: "editme", name: "Ed", txt: "!addme", botCmd: false });
+    emit("-Nedit4", { id: "editme", name: "Ed", txt: ":fire:" });
+    emit("-Nedit5", { id: "editme", name: "Ed", txt: "fixed already", edited: Date.now() });
+    await new Promise((res) => setTimeout(res, 50));
+    const has = (id) => !!document.querySelector("#chattxt" + id + " > .editAdd");
+    const line = document.getElementById("chattxt-Nedit1");
+    const out = {
+      buttons: ["-Nedit1", "-Nedit2", "-Nedit3", "-Nedit5"].map(has).join(),
+      feed: line.getAttribute("data-feed"),
+      mark5: (document.querySelector("#chattxt-Nedit5 > .chatEdited") || {}).textContent,
+      mark1: !!line.querySelector(".chatEdited"),
+      latest: E.latest()
+    };
+    await E.redraw({ chatID: "-Nedit1", txt: "hello **world** <b id=\"pwne\">x</b>", edited: Date.now() });
+    const kids = [...line.children].map((c) => c.className.split(" ")[0]);
+    out.after = line.querySelector("strong") && line.querySelector("strong").textContent;
+    out.injected = !!document.getElementById("pwne");
+    out.order = kids.slice(-4).join();
+    out.quote = document.getElementById("chattxt-Nedit2").previousElementSibling.querySelector("span").textContent;
+    out.info = (await firetable.chatReply.info("-Nedit1")).txt;
+    ftapi.events.emit("chatRemoved", { chatID: "-Nedit1", feedID: "-Fedit1", hidden: true });
+    await E.redraw({ chatID: "-Nedit1", txt: "back from the dead", edited: Date.now() });
+    out.removed = line.textContent;
+    ftapi.uid = wasUid;
+    if (!inPage) shell.remove();
+    return out;
+  });
+  assert.equal(r.buttons, "true,false,false,true", "yours only; not a command");
+  assert.equal(r.feed, "-Fedit1");
+  assert.equal(r.mark5, "(edited)");
+  assert.equal(r.mark1, false);
+  assert.equal(r.latest, "-Nedit5");
+  assert.equal(r.after, "world");
+  assert.equal(r.injected, false);
+  assert.equal(r.order, "chatEdited,reactAdd,replyAdd,editAdd", "the words, (edited), then the buttons as before");
+  assert.equal(r.quote, "hello world x", "a reply's quote follows the edit");
+  assert.equal(r.info, "hello **world** <b id=\"pwne\">x</b>");
+  assert.equal(r.removed, "[message removed]", "a removed message stays removed");
+});
+
+test("chatEdit: ✎ puts the words in the box with a bar; Enter saves one write; Escape brings the draft back", async () => {
+  const r = await run(async () => {
+    const E = firetable.chatEdit, wasUid = ftapi.uid, wasDb = ftapi.db, shell = firetable.appShell, inPage = !shell || shell.isConnected;
+    if (!inPage) document.getElementById("mainGrid").append(shell);
+    const box = document.getElementById("newchat"), wasDisabled = box.disabled;
+    const wait = async (fn) => { for (let i = 0; i < 60 && !fn(); i++) await new Promise((res) => setTimeout(res, 50)); return fn(); };
+    const key = (k) => box.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+    const writes = [];
+    ftapi.uid = "editme";
+    box.disabled = false;
+    ftapi.events.emit("newChat", { chatID: "-Nedit8", feedID: "-Fedit8", id: "editme", name: "Ed", txt: "teh words", time: Date.now() });
+    box.value = "half a thought";
+    (await wait(() => document.querySelector("#chattxt-Nedit8 > .editAdd"))).click();
+    ftapi.db = () => ({ ref: () => ({ update: (u) => { writes.push(u); return Promise.resolve(); } }) }); // (after it's drawn: its reactions read the database)
+    const bar = await wait(() => { const b = document.getElementById("editBar"); return b && !b.hidden && b; });
+    const out = { box: box.value, pending: E.compose.pending, lit: document.getElementById("chattxt-Nedit8").classList.contains("is-editing") };
+    key("Escape");
+    out.escaped = bar.hidden && !E.pending() && box.value === "half a thought";
+    box.value = "";
+    key("ArrowUp"); // ↑ in an empty box: your latest
+    await wait(() => E.pending());
+    out.up = box.value;
+    box.value = "the words";
+    key("Enter");
+    await wait(() => !E.pending());
+    out.write = writes[0];
+    out.afterSave = box.value + "|" + bar.hidden;
+    E.start("-Nedit8");
+    await wait(() => E.pending());
+    box.value = "!skip";
+    key("Enter");
+    out.command = E.pending() && box.value === "!skip" && writes.length === 1;
+    E.compose.cancel();
+    ftapi.db = wasDb;
+    box.disabled = wasDisabled;
+    ftapi.uid = wasUid;
+    if (!inPage) shell.remove();
+    return out;
+  });
+  assert.equal(r.box, "teh words");
+  assert.equal(r.pending, "-Nedit8");
+  assert.equal(r.lit, true);
+  assert.equal(r.escaped, true, "Escape drops the edit and the draft comes back");
+  assert.equal(r.up, "teh words");
+  assert.deepEqual(Object.keys(r.write).sort(), ["chatData/-Nedit8/edited", "chatData/-Nedit8/txt", "chatFeed/-Fedit8/edited"]);
+  assert.equal(r.write["chatData/-Nedit8/txt"], "the words");
+  assert.equal(r.afterSave, "|true");
+  assert.equal(r.command, true, "an edit into a command isn't saved, and the text stays");
+});
+
+test("chatGate.reason: an edit is held back by a mute and by links for mods only, never by slow mode", async () => {
+  const r = await run(() => {
+    const G = firetable.chatGate, now = 1e12;
+    const s = (o) => Object.assign({ staff: false, resident: false, now, muteUntil: null, joined: now - 1e9, settings: {}, lastSent: now }, o);
+    return [
+      G.reason(s({ settings: { slowSeconds: 60 } }), "fixed", "edit"),
+      G.reason(s({ muteUntil: now + 60000 }), "fixed", "edit") !== "",
+      G.reason(s({ settings: { linksModsOnly: true } }), "see example.com", "edit"),
+      G.reason(s({ staff: true, settings: { linksModsOnly: true } }), "see example.com", "edit")
+    ];
+  });
+  assert.equal(r[0], "");
+  assert.equal(r[1], true);
+  assert.equal(r[2], "Only mods can post links here right now.");
+  assert.equal(r[3], "");
+});
+
 test("ttAvatars: seasonal tabs only in their months, Supermod only for supermods, and a default that stays someone's own", async () => {
   const r = await run(async () => {
     await ftLazy.own("tt-avatars-js", "js/ttavatars.js");

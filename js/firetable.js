@@ -499,7 +499,7 @@ ftapi.init = function(firebaseConfig) {
             var feedData = childSnapshot.val();
             if (!feedData || !ftapi.utilities.isSafeKey(feedData.chatID) || !ftapi.utilities.isSafeKey(childSnapshot.key)) return;
             feedData.feedID = childSnapshot.key;
-            if (feedData.hidden) ftapi.events.emit("chatRemoved", feedData);
+            ftapi.events.emit(feedData.hidden ? "chatRemoved" : "chatChanged", feedData); // hidden by a mod, or edited (js/chat-edit.js)
           });
         }
 

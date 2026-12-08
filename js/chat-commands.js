@@ -73,6 +73,7 @@ firetable.chatCommands = {
    * @returns {boolean|undefined} false: not sent (held back), keep the text
    */
   send: function (txt) {
+    if (firetable.chatEdit.pending()) return firetable.chatEdit.send(txt); // saving an edit (js/chat-edit.js)
     var why = txt.charAt(0) === "/" ? "" : firetable.chatGate.blocked(txt);
     if (why) {
       firetable.ui.toast(why, "notice");
