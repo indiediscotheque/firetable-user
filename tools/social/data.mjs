@@ -9,7 +9,9 @@ import { http } from "./util.mjs";
 export async function connect(siteUrl) {
   const site = String(siteUrl || "").replace(/\/?$/, "/");
   if (!/^https?:\/\//.test(site)) throw new Error("Give the site's address: --site https://example.com/ (or SITE_URL)");
-  const config = await http(site + "config.js", { headers: { Accept: "text/javascript" } });
+  // the whole run needs this one file: give the web host a few minutes to come back
+  // (6 tries, 15 s more between each: about 4 minutes) before calling the run failed
+  const config = await http(site + "config.js", { headers: { Accept: "text/javascript" }, tries: 6, backoff: 15000, timeout: 30000 });
   const pick = (re) => (String(config).match(re) || [])[1];
   const db = String(process.env.FIREBASE_DATABASE_URL || pick(/databaseURL:\s*["']([^"']+)["']/) || "").replace(/\/$/, "");
   const room = pick(/roomName:\s*["']([^"']+)["']/) || "the room";
