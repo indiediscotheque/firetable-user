@@ -36,7 +36,11 @@ firetable.ui.menuArrows = function (menu, selector) {
 
 firetable.recent = (function () {
   var R = { template: null, filterQ: "", hasOlder: true, loading: false, observer: null };
-  var byId = function (id) { return document.getElementById(id); };
+  // An element of the page, or of the room's panels while they're set aside for the
+  // sign-in screen (users.js): plays still arrive for signed-out visitors (Discover's Recent)
+  var byId = function (id) {
+    return document.getElementById(id) || (firetable.appShell && firetable.appShell.querySelector("#" + id)) || null;
+  };
   var set = function (el, attrs) { Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); }); };
 
   /** A play's preview, add-to-playlist, tag and flag buttons. */
