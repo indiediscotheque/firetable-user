@@ -5546,6 +5546,37 @@ try {
     Object.keys(v0).every((k) => /^(lcp|fcp|ttfb|inp|cls|view|mob|b|v|u|at)$/.test(k)),
     "how fast the visit felt is reported once the page is hidden or closed (" + JSON.stringify(tel.vit) + ")");
 
+  // what isn't a bug of ours stays out of the reports: the browser's ResizeObserver note; a database
+  // key in a message is folded (one error, not one per message); a script that didn't load is said
+  // once, and the errors it causes after it aren't sent
+  const tel2Page = await context.newPage();
+  await openPage(tel2Page, SITE + "#live");
+  await tel2Page.waitForFunction(() => window.firetable && firetable.utilities && firetable.utilities.oncePerFrame, null, { timeout: 30000 }).catch(() => {});
+  await tel2Page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.dispatchEvent(new ErrorEvent("error", { message: "ResizeObserver loop completed with undelivered notifications." }));
+    const denied = new Error("permission_denied at /chatData/-P819smZtGoE0gcSjoHG/reactions: Client doesn't have permission to access the desired data.");
+    denied.stack = "Error: " + denied.message + "\n    at https://www.gstatic.com/firebasejs/13.0.0/firebase-database-compat.js:1:2";
+    Promise.reject(denied);
+    await wait(200);
+    const s = document.createElement("script");
+    s.src = "js/telemetry-missing.js";
+    await new Promise((r) => { s.onerror = r; document.head.append(s); });
+    firetable.utilities.oncePerFrame(null)(); // a knock-on: not sent
+    await wait(300);
+  });
+  await tel2Page.close();
+  let tel2 = [];
+  for (let i = 0; i < 20; i++) {
+    tel2 = Object.values((await (await fetch(DB + "/clientErrors.json?ns=" + NS)).json()) || {});
+    if (tel2.some((e) => /didn't load/.test(e.m))) break;
+    await sleep(300);
+  }
+  check(!tel2.some((e) => /ResizeObserver/.test(e.m)) &&
+    tel2.some((e) => e.m === "Unhandled: Error: permission_denied at /chatData/<key>/reactions: Client doesn't have permission to access the desired data.") &&
+    tel2.filter((e) => /didn't load/.test(e.m) && /^js\/telemetry-missing\.js/.test(e.f)).length === 1 && tel2.filter((e) => /apply/.test(e.m)).length === 1,
+  "no ResizeObserver note, database keys folded out of messages, a script that didn't load said once and its knock-on left out (" + JSON.stringify(tel2.map((e) => e.m + " @ " + e.f)) + ")");
+
   // touch screens: a row's icons and the play button on its small cover have the invisible tap area
   const tContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const tPage = await tContext.newPage();

@@ -7,7 +7,9 @@
  *   - clientErrors: an error in this site's own scripts (message, file with
  *     its ?v= version, line, column, a short stack, the page, the browser).
  *     At most 5 a visit, each once; other sites' scripts (players, browser
- *     add-ons) aren't ours to fix and are left out.
+ *     add-ons) aren't ours to fix and are left out. One of the site's own
+ *     scripts that didn't load is said once ("A script didn't load"), and the
+ *     errors that follow from it aren't sent.
  *   - clientVitals: once a visit, the first time the page is hidden or
  *     closed, how fast it felt: largest paint, response to input (the
  *     slowest), layout shift, first paint and server response (the Web
@@ -76,11 +78,15 @@
     if (!url) return "";
     return url.indexOf(own) === 0 ? url.slice(own.length) : null;
   }
+  var unloaded = false; // one of the site's scripts didn't load: what follows is its knock-on
   function report(message, file, line, col, stack) {
-    if (sent >= 5) return;
-    var m = String(message || "").slice(0, 300);
+    if (sent >= 5 || unloaded) return;
+    // a database key in the message (chatData/-Nx…/reactions) would make each its own error
+    var m = String(message || "").replace(/\/-[A-Za-z0-9_-]{19}(?![A-Za-z0-9_-])/g, "/<key>").slice(0, 300);
     // "Script error.": another site's script, and the browser won't say what
     if (!m || /^(Uncaught )?Script error\.?$/i.test(m)) return;
+    // the browser putting off a resize to the next frame: harmless, and nothing to fix
+    if (/ResizeObserver loop/i.test(m)) return;
     var f = ownFile(file);
     if (f === null) return;
     // no file (a promise turned down): only when its stack passes through this site
@@ -99,6 +105,15 @@
     if (e.target && e.target !== window) return; // a picture or file that didn't load
     report(e.message, e.filename, e.lineno, e.colno, e.error && e.error.stack);
   });
+  // one of the site's scripts that didn't load (the connection dropped, the
+  // host was busy): said once, and the errors it causes in the scripts after
+  // it (everything they'd have defined is missing) aren't sent
+  window.addEventListener("error", function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== "SCRIPT" || !ownFile(el.src)) return;
+    report("A script didn't load", el.src, 0, 0, "");
+    unloaded = true;
+  }, true);
   window.addEventListener("unhandledrejection", function (e) {
     var r = e.reason;
     // a fetch or player the site stopped on purpose

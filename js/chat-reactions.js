@@ -92,10 +92,16 @@ firetable.ui.renderReactions = function (chatID, reactions) {
 firetable.actions.watchReactions = function (chatID) {
   if (!ftapi.utilities.isSafeKey(chatID) || firetable.reactionListeners[chatID]) return;
   var ref = ftapi.db().ref("chatData/" + chatID + "/reactions");
-  var fn = ref.on("value", function (snap) {
-    firetable.ui.renderReactions(chatID, snap.val());
-  }, function () { /* not readable (blocked) or rules not deployed */ });
-  firetable.reactionListeners[chatID] = { ref: ref, fn: fn };
+  var l = { ref: ref, val: null };
+  l.fn = ref.on("value", function (snap) {
+    l.val = snap.val();
+    firetable.ui.renderReactions(chatID, l.val);
+  }, function () {
+    // not readable any more (the message was deleted, or its sender blocked
+    // or blocked by you): the database has dropped the listener
+    if (firetable.reactionListeners[chatID] === l) delete firetable.reactionListeners[chatID];
+  });
+  firetable.reactionListeners[chatID] = l;
 };
 
 /** Stop listening for messages that left the chat. */
@@ -206,7 +212,9 @@ firetable.actions.unwatchReactions = function (chatID) {
       reactNames = sig;
       Object.keys(firetable.reactionListeners).forEach(function (id) {
         var bar = R.bar(id);
-        if (bar && bar.classList.contains("has-reactions")) firetable.reactionListeners[id].ref.once("value", function (s) { firetable.ui.renderReactions(id, s.val()); });
+        // from what the listener last had: no read (one the database turns
+        // down, for a message deleted since, would go unhandled)
+        if (bar && bar.classList.contains("has-reactions")) firetable.ui.renderReactions(id, firetable.reactionListeners[id].val);
       });
     }));
   };
