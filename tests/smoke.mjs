@@ -2810,7 +2810,7 @@ try {
     ftapi.actions.editTag = editTag;
     return { cased, swapped, calls: calls.join(), open: document.getElementById("tagEditorPopover").matches(":popover-open") };
   });
-  check(saved.cased === "Exile (Live) - MESH", "Title Case puts the tags in AP title case (" + saved.cased + ")");
+  check(saved.cased === "Exile (Live) - Mesh", "Title Case puts the tags in AP title case, one-word shouting included (" + saved.cased + ")");
   check(saved.swapped === "Mesh - Exile (Live)", "Swap turns \"Title - Artist\" around (" + saved.swapped + ")");
   check(saved.calls === "1|smcid0|Mesh - Exile (Live)|smh0|songHistory" && !saved.open, "Save writes the tag for that play (" + JSON.stringify(saved) + ")");
   const typed = await page.evaluate(async () => {
