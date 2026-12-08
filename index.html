@@ -90,7 +90,12 @@
 	<meta name="import-drop-js" content="js/import-drop.js?v=01.12.08" />
 	<!-- the card case and a card's larger view, the first time either opens (js/lazy.js) -->
 	<meta name="cardcase-js" content="js/card-case.js?v=01.12.08" />
-	<meta name="rookie-js" content="js/card-rookie.js?v=01.12.08" />
+	<meta name="specials-js" content="js/card-specials.js?v=01.12.08" />
+	<!-- what the case and a card's larger view have besides the cards: the Card of the Week, trades, wants, sets (js/card-case.js) -->
+	<meta name="cardmore-js" content="js/card-more.js?v=01.12.08" />
+	<meta name="cardmore-css" content="css/card-more.css?v=01.12.08" />
+	<meta name="cardtrades-js" content="js/card-trades.js?v=01.12.08" />
+	<meta name="cardoffer-js" content="js/card-offer.js?v=01.12.08" />
 	<!-- a person's card, the first time a face is pressed (js/lazy.js) -->
 	<meta name="usertip-js" content="js/user-tip.js?v=01.12.08" />
 	<!-- a swap suggestion's card and Swap all, the first time either is used (js/track-swaps.js) -->
@@ -1336,6 +1341,11 @@
 							<label for="publicNameToggle">Show my name on public pages</label>
 						</div>
 						<p class="settingHint" id="publicNameHint">Room charts, new releases and the chat visitors can read show who played and said what. Turn this off to show you as nobody there. Members in the room still see your name.</p>
+						<div class="settingline">
+							<input type="checkbox" id="shareRookieToggle" name="shareRookieToggle" aria-describedby="shareRookieHint">
+							<label for="shareRookieToggle">Post my name, my song and my rookie card on Indie Discotheque's social media</label>
+						</div>
+						<p class="settingHint" id="shareRookieHint">Your first card here is your rookie card. With this on, Indie Discotheque's accounts welcome you to the decks with it. Off unless you turn it on; nothing is posted while your name is hidden on public pages, and turning it off before it's posted stops it.</p>
 					</section>
 					<section class="ac-section" aria-labelledby="se-lastfmLabel">
 						<h3 class="ac-label" id="se-lastfmLabel">Last.fm</h3>

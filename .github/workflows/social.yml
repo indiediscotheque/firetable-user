@@ -52,7 +52,7 @@ on:
       kind:
         description: "What to post (auto: whatever is due)"
         type: choice
-        options: [auto, spotlight, onthisday, chart, newweek, rising, versus, fires, wrapped, theme, busy]
+        options: [auto, spotlight, onthisday, chart, newweek, rising, versus, fires, wrapped, theme, busy, rookie]
         default: auto
       force:
         description: "Post even if it isn't due"

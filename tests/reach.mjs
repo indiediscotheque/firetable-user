@@ -115,6 +115,7 @@ const FEATURES = [
   { row: "CH-13", name: "Shortcuts and commands", who: IN, via: [...account, "#nav-acctHelp"], target: "#helpBox .helpKeys" },
   { row: "SE-*", name: "Settings", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#densityPicker" },
   { row: "TB-10", name: "Light mode (Settings: Look)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#lookPicker" },
+  { row: "SE-20", name: "Post my rookie card on social media (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#shareRookieToggle" },
   { row: "MO-05", name: "Mod tools: everyone's avatar style (supermods)", who: ["mod"], via: [...account, '#nav-accountMenu [data-acct="mod-tab"]'], target: "#mo-avatarStyle" },
   { row: "MO-01", name: "Mod tools: suspend a user (supermods)", who: ["mod"], via: [...account, '#nav-accountMenu [data-acct="mod-tab"]'], target: "#supercopSearch" },
 
@@ -209,6 +210,20 @@ const FEATURES = [
   { row: "RE-04", name: "Fresh: Home's shelf, and All of Fresh", who: ALL, mode: "discover", via: ['#dBrowse .d-head a[href$="#discover/fresh"]'], hash: "#discover/fresh", target: "#dBrowse .ft-cards .pvbar" },
   { row: "RE-04", name: "Fresh from a visitor's welcome (phone)", who: ["visitor"], widths: PHONE, via: ["#minidiscover"], hash: "#discover/fresh", target: "#dBrowse .ft-cards .pvbar" },
   { row: "RE-05", name: "Cards", who: IN, via: ["#mm-cards"], target: "#cardsMain" },
+  // the case's extras (js/card-more.js, December 8, 2026): the Card of the Week on top (seed.mjs: the mod's card),
+  // then Trades, the wish list and sets, folded. An offer waiting on you opens Trades by itself (the member's)
+  { row: "RE-06", name: "Cards: the Card of the Week", who: IN, via: ["#mm-cards"], target: "#cardWeek .cardMoreCardBtn" },
+  { row: "RE-06", name: "Cards: Trades, an offer for your card: Accept", who: ["member"], via: ["#mm-cards"], target: "#cardTradesBox .cardTradeAccept" },
+  { row: "RE-06", name: "Cards: Trades, an offer for your card: Decline", who: ["member"], via: ["#mm-cards"], target: "#cardTradesBox .cardTradeDecline" },
+  { row: "RE-06", name: "Cards: Trades, your offer: Cancel", who: ["mod"], via: ["#mm-cards", "#cardTradesBox summary"], target: "#cardTradesBox .cardTradeCancel" },
+  { row: "RE-06", name: "Cards: Trades", who: ["dj"], via: ["#mm-cards", "#cardTradesBox summary"], target: "#cardTradesBody" },
+  { row: "RE-06", name: "Cards: your wish list, Remove", who: ["member"], via: ["#mm-cards", "#cardWishBox summary"], target: "#cardWishBox .cardWishRemove" },
+  { row: "RE-06", name: "Cards: your sets (dj1 · 3 of 12)", who: IN, via: ["#mm-cards", "#cardSetsBox summary"], target: "#cardSetsBox .cardSetRow" },
+  // a card's larger view (js/card-offer.js): someone else's card, Want and Offer a trade; your own, how many want it
+  { row: "RE-07", name: "A card larger: Want", who: ["member", "dj"], via: ["#mm-cards", "#cardWeek .cardMoreCardBtn"], target: "#cardWantBtn" },
+  { row: "RE-07", name: "A card larger: Offer a trade, pick your card", who: ["member", "dj"], via: ["#mm-cards", "#cardWeek .cardMoreCardBtn", "#cardOfferBtn"], target: "#cardOfferGive" },
+  { row: "RE-07", name: "A card larger: Offer a trade, Send offer", who: ["member", "dj"], via: ["#mm-cards", "#cardWeek .cardMoreCardBtn", "#cardOfferBtn"], target: "#cardOfferSend" },
+  { row: "RE-07", name: "A card larger: your own, how many members want it", who: ["mod"], via: ["#mm-cards", "#cardWeek .cardMoreCardBtn"], target: "#cardWantCount" },
   // visitors in Live: tabs showing what joining opens, and the room's recent plays
   { row: "DI-16", name: "Live for visitors: Join, and what joining opens", who: ["visitor"], target: "#dLocked [data-locked]" },
   { row: "DI-16", name: "Live for visitors: Recent", who: ["visitor"], via: ['#dLocked [data-locked="recent"]'], target: ".d-lockedlist" },

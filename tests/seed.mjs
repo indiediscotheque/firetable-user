@@ -127,6 +127,20 @@ export function livedIn(now, people) {
   Object.values(people).forEach((p, i) => [0, 1, 2].forEach((n) => {
     cards["card" + i + n] = { owner: p.uid, cardnum: i * 3 + n + 1, djname: "dj1", djid: "dj1", title: tracks[n].split(" - ")[1], artist: tracks[n].split(" - ")[0], image: art(VIDS[n]), date: now - n * DAY, set: "set1" };
   }));
+  // the card case's extras (js/card-more.js): the Card of the Week (the last person's card, so the others can
+  // want it and offer a trade for it), how many of dj1's cards were printed, the first person's wish list,
+  // and an offer from the last person to the first
+  const who = Object.values(people);
+  const first = who[0], last = who[who.length - 1];
+  const week = { card: "card" + (who.length - 1) + "1", owner: last.uid, ownerName: last.name, wants: 2, at: now - DAY, week: "2026-W50" };
+  const cardExtras = {
+    cardOfWeek: week, cardSets: { dj1: { name: "dj1", printed: 12 } },
+    cardWants: { [week.card]: { dj2: true, [first.uid]: true } }, wishlist: { [first.uid]: { [week.card]: true } },
+    cardTrades: {
+      tr1: { from: last.uid, to: first.uid, give: "card" + (who.length - 1) + "0", want: "card00", at: now - 3600000, state: "open" },
+      tr0: { from: first.uid, to: last.uid, give: "card02", want: "card" + (who.length - 1) + "2", at: now - 3 * DAY, state: "declined" }
+    }
+  };
 
   // smoke.mjs's Discover songs have made-up ids: give them real ones here so their covers load
   function withArt(data) {
@@ -154,7 +168,7 @@ export function livedIn(now, people) {
 
 
   const data = Object.assign({}, base, {
-    users, nameClaim, cards, chatData, chatFeed, songHistory: history, newMusic: fresh,
+    users, nameClaim, cards, ...cardExtras, chatData, chatFeed, songHistory: history, newMusic: fresh,
     queues: Object.fromEntries(Object.values(people).map((p) => [p.uid, queue()])),
     playlists: Object.fromEntries(Object.values(people).map((p) => [p.uid, playlists])),
     tagUpdate: { cid: song.cid, adamData: { track_name: song.title, artist: song.artist, playcount: 67 } },
