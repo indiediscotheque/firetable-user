@@ -265,7 +265,7 @@ test("YouTube names: the artist from the title or the channel, and the real one 
   ]);
 });
 
-test("apTitleCase puts tags in AP title case, keeping names' own capitals and Rohn Standard Notation", async () => {
+test("apTitleCase puts tags in AP title case, keeping names' own capitals, acronyms and Rohn Standard Notation; shouting is cased fresh, one word or many", async () => {
   const cases = {
     "the cure - friday i'm in love": "The Cure - Friday I'm in Love",
     "THE CURE - FRIDAY I'M IN LOVE": "The Cure - Friday I'm in Love",
@@ -278,6 +278,21 @@ test("apTitleCase puts tags in AP title case, keeping names' own capitals and Ro
     "artist - title: a subtitle of things": "Artist - Title: A Subtitle of Things",
     "AC/DC - back in black": "AC/DC - Back in Black",
     "MGMT - kids": "MGMT - Kids",
+    "MESH - EXILE": "Mesh - Exile",
+    "exile (live) - MESH": "Exile (Live) - Mesh",
+    "Radiohead - CREEP": "Radiohead - Creep",
+    "ABBA - waterloo": "Abba - Waterloo",
+    "MGMT - TIME TO PRETEND": "MGMT - Time to Pretend",
+    "DJ SHADOW - MIDNIGHT IN A PERFECT WORLD": "DJ Shadow - Midnight in a Perfect World",
+    "LCD SOUNDSYSTEM - ALL MY FRIENDS": "LCD Soundsystem - All My Friends",
+    "AC/DC - THUNDERSTRUCK": "AC/DC - Thunderstruck",
+    "R.E.M. - IMITATION OF LIFE": "R.E.M. - Imitation of Life",
+    "UB40 - RED RED WINE": "UB40 - Red Red Wine",
+    "U2 - ONE": "U2 - One",
+    "2PAC - CHANGES": "2pac - Changes",
+    "B-52S - ROAM": "B-52s - Roam",
+    "Daft Punk - ONE MORE TIME (LIVE)": "Daft Punk - One More Time (Live)",
+    "Song - TITLE FEAT. SOMEONE": "Song - Title feat. Someone",
     "Paul McCartney - an iPhone song (DJ Shadow remix)": "Paul McCartney - An iPhone Song (DJ Shadow Remix)",
     "will.i.am - scream & shout": "will.i.am - Scream & Shout",
     "elvis - rock 'n' roll": "Elvis - Rock 'n' Roll",
