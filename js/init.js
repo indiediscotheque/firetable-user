@@ -42,7 +42,7 @@ firetable.init = function () {
 
   // Avatars (helpers.js avatarURL): the room's style is a supermod's choice
   // (roomSettings/avatarStyle, Mod tools, applied in settings.js), else config.js
-  // avatarset, else Robohash robot busts. The season (monsters in October)
+  // avatarset, else Bouletmaton (members' own, robot busts for the rest). The season (monsters in October)
   // overrides it for everyone, Bouletmatons too, unless config.js sets
   // avatarset; the supermod's choice comes back when the season ends.
   firetable.roomAvatarDefault = firetable.utilities.normalizeAvatarStyle(ftconfigs.avatarset) || DEFAULT_AVATAR_STYLE;

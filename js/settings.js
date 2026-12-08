@@ -289,7 +289,10 @@ firetable.ui = firetable.ui || {};
 
   /** A supermod's style for the room saved: say what everyone looks like now. */
   function roomAvatarsSaid(val, label) {
-    return (val ? (val === 'bouletmaton' ? 'Bouletmatons on: everyone who built one shows it, everyone else is a robot' : 'Everyone is ' + label + ' now') : 'Avatars are back to the room\'s default') +
+    var style = val || firetable.roomAvatarDefault || DEFAULT_AVATAR_STYLE;
+    var what = style === 'bouletmaton' ? 'Bouletmatons on: everyone who built one shows it, everyone else is a robot'
+      : 'Everyone is ' + (val ? label : AVATAR_STYLES.filter(function (x) { return x.value === style; })[0].label) + ' now; Bouletmatons are hidden';
+    return (val ? what : 'Avatars are back to the room\'s default. ' + what) +
       (firetable.avatarForced ? ' (after this month: it\'s monster month)' : '');
   }
 

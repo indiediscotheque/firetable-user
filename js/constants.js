@@ -84,10 +84,11 @@ var STORAGE = {
 var AVATAR_BASE_URL = "https://indiediscotheque.com/robots/";
 /**
  * The room's avatar styles, the only ones there are (a supermod picks one
- * for everyone in Mod tools). The first is the default; seasons.js makes
- * everyone a monster in October. Members' own Bouletmatons, switched on,
- * show whatever the style (helpers.js avatarURL); "bouletmaton" means robot
- * busts for everyone else. The bot's lib/avatars.js lists the same six.
+ * for everyone in Mod tools); seasons.js makes everyone a monster in
+ * October. "bouletmaton" (the default) shows members' own Bouletmatons and
+ * robot busts for everyone without one; any other pick is everyone's
+ * avatar, Bouletmatons too (helpers.js avatarURL). The bot's lib/avatars.js
+ * lists the same six.
  */
 var AVATAR_STYLES = [
   { value: "robohash:set1", label: "Robohash robots", kind: "robohash" },
@@ -97,7 +98,10 @@ var AVATAR_STYLES = [
   { value: "dicebear:pixel-art", label: "DiceBear Pixel Art", kind: "pixel-art" },
   { value: "bouletmaton", label: "Bouletmaton (members' own; robots for the rest)", kind: "bouletmaton" }
 ];
-var DEFAULT_AVATAR_STYLE = AVATAR_STYLES[0].value;
+/** The room's avatars when no supermod picked and config.js sets no avatarset: members' own Bouletmatons. */
+var DEFAULT_AVATAR_STYLE = "bouletmaton";
+/** Who has no Bouletmaton of their own while the room shows them: Robohash robot busts. */
+var ROBOT_AVATAR_STYLE = AVATAR_STYLES[0].value;
 /**
  * The generic gray robot bust: whoever has no avatar yet. Faces are made
  * from uid + name, so a DJ known only by a name (the play history's older

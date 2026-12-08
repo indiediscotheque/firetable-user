@@ -1097,8 +1097,8 @@
 		</div>
 	</dialog>
 
-	<!-- The Bouletmaton builder (js/avatar-builder.js): from Profile, and by
-	     itself when the room's avatars are Bouletmatons and you haven't saved yours -->
+	<!-- The Bouletmaton builder (js/avatar-builder.js): from Profile, and from the
+	     reminder when the room's avatars are Bouletmatons and you haven't saved yours -->
 	<dialog id="bm-builderBox" aria-labelledby="bm-title" aria-describedby="bm-intro">
 		<div class="modalBox">
 			<div class="modalHeader">
@@ -1188,7 +1188,7 @@
 						<div class="ac-boulet">
 							<span class="ac-bouletFace" id="ac-bouletFace" role="img" aria-label="Your Bouletmaton"></span>
 							<div class="ac-bouletText">
-								<p class="settingHint" id="ac-bouletHint">Build one and switch it on to use it as your avatar.</p>
+								<p class="settingHint" id="ac-bouletHint">Build one and it's your avatar whenever the room's avatars are Bouletmatons.</p>
 								<button type="button" class="butt darkbutt" id="ac-bouletEdit">Build your Bouletmaton</button>
 								<label class="ac-bouletSwitch"><input type="checkbox" id="ac-bouletOn" role="switch" disabled> Use my Bouletmaton as my avatar</label>
 							</div>
@@ -1358,7 +1358,7 @@
 						<select id="mo-avatarStyle" aria-describedby="mo-avatarHint">
 							<option value="">The room's default</option>
 						</select>
-						<p class="settingHint" id="mo-avatarHint">One style for everyone in the room: the stage, the people, chat, Discover and new trading cards. It changes for everyone at once. Members who built a Bouletmaton and switched it on keep it whatever you pick; with Bouletmaton, everyone else is a robot bust (and members without one are asked to build one). In October everyone is a monster bust, Bouletmatons too; your pick comes back in November. The room's default is Robohash robot busts, or config.js's avatarset.</p>
+						<p class="settingHint" id="mo-avatarHint">One style for everyone in the room: the stage, the people, chat, Discover and new trading cards. It changes for everyone at once. Bouletmaton shows each member's own (those who switched theirs on) and robot busts for everyone without one, who get a reminder to build theirs. Any other pick, Robohash robot busts included, is everyone's avatar, Bouletmatons too. In October everyone is a monster bust; your pick comes back in November. The room's default is Bouletmaton, or config.js's avatarset.</p>
 					</section>
 				</div>
 			</div>

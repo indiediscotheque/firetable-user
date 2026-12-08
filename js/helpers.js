@@ -43,11 +43,11 @@ firetable.utilities = {
    * Build an avatar URL for a user. Who looks like what:
    *   1. October (the season, AVATAR_SEASONS): everyone is a monster bust,
    *      Bouletmatons too (firetable.avatarForced).
-   *   2. Otherwise a member who built a Bouletmaton and switched it on shows
-   *      it (users/<uid>/boulet, bouletOn), whatever the room's style.
-   *   3. Everyone else shows the room's style (a supermod's choice, else
-   *      config.js avatarset, else Robohash robot busts); when that's
-   *      Bouletmaton, they're robot busts.
+   *   2. The room's style (a supermod's choice, else config.js avatarset,
+   *      else Bouletmaton) when it isn't Bouletmaton: everyone, Bouletmatons
+   *      too, so a supermod picking robot busts makes everyone a robot bust.
+   *   3. Bouletmaton: a member who built one and switched it on shows it
+   *      (users/<uid>/boulet, bouletOn); everyone else is a robot bust.
    * A Bouletmaton is drawn here (js/bouletmaton.js); someone not in the room
    * is looked up first. Either way the URL comes back at once (a stand-in
    * until it's ready, swapped by itself).
@@ -81,11 +81,12 @@ firetable.utilities = {
     var hasBoulet = typeof Bouletmaton !== "undefined";
     if (style) {
       style = firetable.utilities.normalizeAvatarStyle(style) || DEFAULT_AVATAR_STYLE;
-      if (style === "bouletmaton") return hasBoulet && Bouletmaton.isCode(boulet) ? Bouletmaton.url(boulet, px) : plain(DEFAULT_AVATAR_STYLE);
+      if (style === "bouletmaton") return hasBoulet && Bouletmaton.isCode(boulet) ? Bouletmaton.url(boulet, px) : plain(ROBOT_AVATAR_STYLE);
       return plain(style);
     }
     var base = firetable.utilities.baseAvatarStyle();
-    if (firetable.avatarForced || !hasBoulet || !firetable.avatars) return plain(base);
+    // Bouletmatons only while the room shows them (js/avatar-builder.js shown)
+    if (!hasBoulet || !firetable.avatars || !firetable.avatars.shown()) return plain(base);
     var mine = firetable.avatars.bouletOf(uid);
     if (mine) return Bouletmaton.url(mine, px);
     if (mine === null) return plain(base);
@@ -97,13 +98,13 @@ firetable.utilities = {
   },
 
   /**
-   * What everyone without a Bouletmaton of their own looks like right now:
+   * What everyone without a Bouletmaton showing looks like right now:
    * October's monsters, else the room's style (Bouletmaton → robot busts).
    * @returns {string} one of AVATAR_STYLES, never "bouletmaton"
    */
   baseAvatarStyle: function () {
     var room = firetable.avatarForced || firetable.roomAvatarStyle || DEFAULT_AVATAR_STYLE;
-    return room === "bouletmaton" ? DEFAULT_AVATAR_STYLE : room;
+    return room === "bouletmaton" ? ROBOT_AVATAR_STYLE : room;
   },
 
   /**
