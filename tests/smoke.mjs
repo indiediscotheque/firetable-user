@@ -29,9 +29,12 @@ const browser = await chromium.launch(launchOptions());
 // pages are 1280 wide (Playwright's own size, and others), where a device that has signed in starts with
 // it folded (js/head.js); checks of the open column need it open, and the default is rail.test.mjs's
 const newContext = browser.newContext.bind(browser);
+// a page event's listener that throws is caught and logged (firetable.js's EventEmitter): count those too
+const listenerErrors = [];
 browser.newContext = async (opts) => {
   const c = await newContext(opts);
   await stubAvatars(c);
+  c.on("console", (m) => { if (m.type() === "error" && /listener failed/.test(m.text())) listenerErrors.push(m.text().slice(0, 300)); });
   await c.addInitScript(() => { try { if (localStorage.getItem("firetableRail") === null) localStorage.setItem("firetableRail", "0"); } catch (e) { /* blocked */ } });
   return c;
 };
@@ -53,6 +56,15 @@ try {
   await page.waitForFunction(() => /Smoke Song/.test(document.getElementById("track").textContent), null, { timeout: 30000 });
   check(true, "the playing song shows (from the database)");
   check(await page.$eval("#themePillText", (el) => /smoke tests/.test(el.textContent)).catch(() => false), "the theme shows");
+  // signed out, the room's panels are set aside (users.js); a play arriving still lands in Recent's list there
+  await page.evaluate(() => ftapi.watchFeed("history"));
+  await put("/songHistory/-zzsignedout1", { type: 1, cid: "signedout01", artist: "Visitor", title: "Arrives Signed Out", dj: "dj1", djid: "dj1", when: Date.now() - 1000 });
+  const outPlay = await page.waitForFunction(() => {
+    const list = document.getElementById("thehistory") || (firetable.appShell && firetable.appShell.querySelector("#thehistory"));
+    return !document.getElementById("appShell") && !!list && /Arrives Signed Out/.test(list.textContent);
+  }, null, { timeout: 10000 }).then(() => true, () => false);
+  check(outPlay, "signed out, a new play is drawn into Recent while its panel is set aside");
+  await fetch(DB + "/songHistory/-zzsignedout1.json?ns=" + NS, { method: "DELETE", headers: { Authorization: "Bearer owner" } });
   check(!loaded("w.soundcloud.com/player/?") && await page.$eval("#sc-widget", (f) => !f.getAttribute("src") && !firetable.scwidget),
     "with a YouTube song playing, SoundCloud's player isn't loaded at all");
   // the stage fades to the song's colour (--color-accent is animated): wait for it to arrive
@@ -7395,6 +7407,7 @@ check(fontFiles.some((f) => /^Inter-VariableFont.*\.main\.woff2$/.test(f)) && !f
 console.log("-- errors");
 check(violations.length === 0, "nothing blocked by the Content-Security-Policy" + (violations.length ? ": " + [...new Set(violations)].join("; ") : ""));
 check(pageErrors.length === 0, "no page errors" + (pageErrors.length ? ": " + pageErrors.join("; ") : ""));
+check(listenerErrors.length === 0, "no event listener failed" + (listenerErrors.length ? ": " + listenerErrors.join("; ") : ""));
 
 await browser.close();
 server.close();
