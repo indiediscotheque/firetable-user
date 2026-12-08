@@ -104,6 +104,20 @@ try {
     if (document.activeElement.id !== "newchat") throw new Error("the chat box didn't take the focus");
     await R.send("a reply from the rules test");
   });
+  await step(fan, "chat: edit your message (text, edited and the feed's mark in one write; everyone's chat redraws it, js/chat-edit.js)", async () => {
+    const E = firetable.chatEdit, box = document.getElementById("newchat");
+    const wait = async (fn) => { for (let i = 0; i < 50 && !fn(); i++) await new Promise((r) => setTimeout(r, 100)); return fn(); };
+    await ftapi.actions.sendChat("to be edited by the rules test");
+    const id = await wait(() => { const l = E.latest() && document.getElementById("chattxt" + E.latest()); return l && l.textContent.startsWith("to be edited") && E.latest(); });
+    if (!id) throw new Error("no ✎ on your own message");
+    E.start(id);
+    if (!(await wait(() => E.pending()))) throw new Error("the edit didn't start");
+    if (box.value !== "to be edited by the rules test") throw new Error("the box has " + JSON.stringify(box.value));
+    box.value = "edited by the rules test";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    const line = await wait(() => { const l = document.getElementById("chattxt" + id); return l && l.querySelector(".chatEdited") && l; });
+    if (!line || !line.textContent.startsWith("edited by the rules test")) throw new Error("the edit wasn't drawn: " + (line && line.textContent));
+  });
   await step(fan, "chat: a bot command", () => ftapi.actions.sendBotCommand("!rulescheck"));
   await step(fan, "chat: typing, then stop", async () => { firetable.actions.setTyping(true); await new Promise((r) => setTimeout(r, 300)); firetable.actions.setTyping(false); });
   await step(fan, "chat: still typing (just the time refreshed), then stop", async () => {
@@ -421,6 +435,7 @@ try {
     chat: mine.some((m) => m.txt === "hello from the rules test" && m.feedID && db.chatFeed[m.feedID].chatID),
     botCmd: mine.some((m) => m.botCmd === true),
     reply: mine.some((m) => m.txt === "a reply from the rules test" && m.replyTo === "other1"),
+    edit: mine.some((m) => m.txt === "edited by the rules test" && typeof m.edited === "number" && db.chatFeed[m.feedID].edited === m.edited),
     mention: !(db.mentions && db.mentions[FAN] && db.mentions[FAN].m1),
     lists: !db.playlists || !db.playlists[FAN] || !Object.keys(db.playlists[FAN]).length,
     shared: !!((db.sharedLists || {})[FAN] || {})["0"] && !((db.sharedLists || {})[FAN] || {})[sharedList],

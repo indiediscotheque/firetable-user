@@ -5,6 +5,7 @@
  * - Rendering incoming chat messages (newChat event), grouped by sender
  * - Inline images (when the setting is on), links, emoji shortnames
  * - The mod's delete button on messages, and removed messages
+ * - Editing your own messages: js/chat-edit.js
  * - The chat box: Enter sends (js/chat-commands.js: messages and slash
  *   commands), @ starts a mention (js/at-picker.js), :emoji suggestions
  * - "is typing" under the chat, private notices from the bot as toasts
@@ -67,7 +68,7 @@ firetable.actions.setTyping = function (on) {
   if (!ftapi.uid) return;
   var ref = ftapi.db().ref('typing/' + ftapi.uid);
   clearTimeout(t.idle);
-  if (!on || !firetable.shareTyping) {
+  if (!on || !firetable.shareTyping || firetable.chatEdit.pending()) { // (an edit isn't typing)
     if (t.active) {
       t.active = false;
       ref.remove().catch(function () { /* rules not deployed yet */ });
@@ -467,6 +468,7 @@ firetable.chatView = (function () {
       firetable.actions.watchReactions(chatData.chatID);
     }
     firetable.chatReply.decorate(chatData, text); // its ↩, and what it answers (js/chat-reply.js)
+    firetable.chatEdit.decorate(chatData, text); // ✎ on yours, "(edited)" (js/chat-edit.js)
   };
 
   /**

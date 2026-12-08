@@ -8452,6 +8452,73 @@ body.density-comfortable :is(#thehistory, .ft-rows) .histlink { font-size: 1rem;
     cursor: pointer;
 }
 .replyBarX:hover { color: var(--color-text-light); }
+
+/* ─── Editing your messages (js/chat-edit.js) ──────────────────────────────── */
+/* a message's ✎ (yours only), beside its ↩ and ☺+ */
+.editAdd {
+    position: absolute;
+    top: -0.2rem;
+    right: 3.2rem;
+    padding: 0.15rem;
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--color-text-w70);
+    background: var(--color-bg-t2);
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+.chatText:hover > .editAdd,
+.editAdd:focus-visible { opacity: 1; }
+@media (hover: none) {
+    .editAdd { pointer-events: none; }
+    .chatText.show-react > .editAdd { opacity: 1; pointer-events: auto; }
+}
+/* after the words of an edited message */
+.chatEdited {
+    margin-left: 0.3rem;
+    font-size: 0.7rem;
+    color: var(--color-text-w60);
+    white-space: nowrap;
+}
+/* the line being edited */
+.chatText.is-editing {
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    box-shadow: -0.35rem 0 0 color-mix(in srgb, var(--color-accent) 12%, transparent), 0.35rem 0 0 color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+/* over the chat box while you're editing (as #replyBar) */
+#editBar {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 var(--pad3) 0.3rem;
+    padding: 0.25rem 0.25rem 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    color: var(--color-text-light);
+    background: var(--color-bg-t2);
+    border-left: 2px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+}
+#editBar[hidden] { display: none; }
+#editBar > i { font-size: 1rem; color: var(--color-accent); }
+.editBarText { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.editBarKeys { margin-left: 0.3rem; color: var(--color-text-w60); }
+@media (hover: none) { .editBarKeys { display: none; } }
+.editBarX {
+    flex: none;
+    padding: 0.15rem;
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--color-text-w70);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.editBarX:hover { color: var(--color-text-light); }
 .chatReactions.has-reactions { display: flex; }
 .reactChip {
     display: inline-flex;

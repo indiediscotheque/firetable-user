@@ -71,7 +71,8 @@ firetable.chatGate = (function () {
    * Why this can't go now ("" when it can). Pure, for the tests.
    * @param {{staff: boolean, resident: boolean, now: number, muteUntil: ?number, joined: ?number, settings: Object, lastSent: number}} s
    * @param {string} txt
-   * @param {string} [kind] - "bot" (a bot command: only hopping on is held back here), "react" (a reaction: only a mute)
+   * @param {string} [kind] - "bot" (a bot command: only hopping on is held back here), "react" (a reaction: only a mute),
+   *   "edit" (an edit of your message, js/chat-edit-compose.js: a mute, and links while they're for mods only)
    * @returns {string}
    */
   G.reason = function (s, txt, kind) {
@@ -85,6 +86,7 @@ firetable.chatGate = (function () {
     }
     if (s.muteUntil && s.muteUntil > s.now) return "You're muted until " + G.when(s.muteUntil) + ".";
     if (kind === "react") return "";
+    if (kind === "edit") return set.linksModsOnly && G.hasLink(txt) ? "Only mods can post links here right now." : "";
     var left = newWait(s);
     if (left) return "New accounts can chat in " + G.wait(left) + ".";
     var slow = Number(set.slowSeconds) || 0;
