@@ -2207,6 +2207,21 @@ html[data-avatars="pixel-art"] {
     transition: none;
 }
 
+/* With the screen down the video is the picture: the cover slides out of its
+   way and the words take its place, at every width (a phone's stage did keep
+   the cover over the video until December 2026). While YouTube stalls the
+   screen stays up, so the cover does too. */
+body.screen:not(.yt-stalled) #albumArt {
+    opacity: 0;
+    transform: translateX(-1rem);
+    margin-left: calc(-1 * var(--np-art-size) - var(--pad1));
+    pointer-events: none;
+}
+
+body.screen:not(.yt-stalled) #nowplaying {
+    gap: 0;
+}
+
 #npText {
     display: flex;
     flex-direction: column;
@@ -2245,10 +2260,6 @@ html[data-avatars="pixel-art"] {
     font-size: 0.75rem;
     font-weight: 300;
     color: rgba(255, 255, 255, 0.8);
-}
-
-#plays {
-    display: none;
 }
 
 #playCount,
@@ -7729,18 +7740,6 @@ html#about body {
     #sidepanel-tabs { display: flex; }
     #mmchat, #mmusrs { display: none; }
 
-    /* Screen mode: hide album art and collapse nowplaying gap */
-    body.screen:not(.yt-stalled) #albumArt {
-        opacity: 0;
-        transform: translateX(-1rem);
-        margin-left: calc(-1 * var(--np-art-size) - var(--pad1));
-        pointer-events: none;
-    }
-
-    body.screen:not(.yt-stalled) #nowplaying {
-        gap: 0;
-    }
-
     /* Grid templates */
     #mainGrid,
     #mainGrid.mmqueue,
@@ -7958,10 +7957,6 @@ html#about body {
         display: block;
         -webkit-line-clamp: unset;
         -webkit-box-orient: unset;
-    }
-    
-    #plays {
-        display: block;
     }
 
     #deck {
