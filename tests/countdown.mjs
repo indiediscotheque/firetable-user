@@ -61,12 +61,15 @@ try {
   await page.evaluate(() => { location.hash = "#discover"; });
   await page.waitForSelector("#dBrowse #cd-promo", { timeout: 20000 }).catch(() => {});
   check(await visible("#cd-promo"), "a card atop Discover's Home");
-  check(/counted down live from .+ on New Year's Eve/.test(await text("#cd-promoText")), "it says when");
+  check(/^New Year's Eve · \w+day$/.test(await text("#cd-promoKicker")) && /counted down live/.test(await text("#cd-promoText")), "it says what, and on which day: " + await text("#cd-promoKicker"));
+  const facts = await page.$$eval("#cd-promoFacts li", (l) => l.map((e) => e.textContent));
+  check(facts.length === 3 && /^100songs$/.test(facts[0]) && /^\d+:\d\d\s?[AP]Mstarts/.test(facts[1]) && facts[2] === "Midnightnumber one", "its facts: how many, when it starts, number one at midnight: " + JSON.stringify(facts));
+  check(await text("#cd-promoDay") !== "" && await page.$eval("#cd-promo", (c) => { const box = c.getBoundingClientRect(); return [...c.querySelectorAll(".cd-promoBody *, .cd-promoCal")].every((e) => { const r = e.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }); }), "its calendar page, and nothing spills out");
   await shot("2-discover-december", "#dBrowse");
   await page.click("#cd-promoHide");
   check(!(await page.$("#cd-promo")), "Hide takes the card away");
 
-  console.log("-- the last week: the note on the stage, a calendar page and the show's name");
+  console.log("-- December's last 14 days: the note on the stage, a calendar page and the show's name");
   await put("/countdown/info", info({ start: now + 5 * DAY, midnight: now + 5 * DAY + 7 * HOUR }));
   await page.evaluate(() => { location.hash = "#live"; });
   await page.waitForSelector("#cd-pillWrap:not([hidden])", { timeout: 20000 }).catch(() => {});
@@ -108,6 +111,20 @@ try {
   check(/2007/.test(await text("#npRelease")) && /Modular Recordings/.test(await text("#npRelease")), "the release line: " + await text("#npRelease"));
   check(await page.$eval("#npRelease", (e) => e.getAttribute("aria-label")) === "From Australia. In Ghost Colours · Modular Recordings MODCD050 · 2007", "the whole of it for screen readers");
   check(await page.$eval("#npRelease", (e) => e.scrollWidth <= e.clientWidth + 1), "it fits its line");
+  const hist = await page.evaluate(() => {
+    document.getElementById("firstPlay").textContent = "First Mar 2, 2012";
+    document.getElementById("lastPlay").textContent = "last Nov 30";
+    const y = (id) => Math.round(document.getElementById(id).getBoundingClientRect().top);
+    return { count: y("playStats"), first: y("firstPlay"), last: y("lastPlay") };
+  });
+  check(hist.count < hist.first && hist.first === hist.last, "the play count on its own line, first and last played sharing the next: " + JSON.stringify(hist));
+  const songId = await page.evaluate((cid) => ftapi.db().ref("globalTracks/1" + cid + "/song").once("value").then((s) => s.val() || "u1" + cid), youtubeSong(now).cid);
+  await put("/releaseInfo/" + songId, { y: 2007, alb: "In Ghost Colours", l: "Modular Recordings", cat: "MODCD050", cc: "AU", fix: { cat: "MODCD050X" } });
+  await page.evaluate(() => firetable.discover.openFull());
+  await page.waitForSelector("#pv-frelease:not([hidden])", { timeout: 15000 }).catch(() => {});
+  check(/In Ghost Colours/.test(await text("#pv-frelease")) && /MODCD050X/.test(await page.$eval("#pv-frelease", (e) => e.getAttribute("aria-label")).catch(() => "")), "the full-screen player has it too, with a mod's fix: " + await text("#pv-frelease"));
+  await shot("2b-full-release", "#pv-full");
+  await page.evaluate(() => firetable.discover.closeFull());
 
   console.log("-- the show: each song's card");
   await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 37 }));

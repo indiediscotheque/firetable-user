@@ -2257,9 +2257,16 @@ body.screen:not(.yt-stalled) #nowplaying {
 
 #source,
 #plays {
-    font-size: 0.75rem;
-    font-weight: 300;
-    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+/* the small lines under the song keep a dark halo, as its title and artist
+   do: the stage behind them is the song's own colours, often bright */
+#plays,
+.np-release {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 0.5rem rgba(0, 0, 0, 0.55);
 }
 
 /* The song's original release (js/np-release.js), right under its
@@ -2271,20 +2278,20 @@ body.screen:not(.yt-stalled) #nowplaying {
    that's never what's cut (js/np-release.js); its title has all of it. */
 .np-release {
     margin: calc(-1 * var(--pad2) + 0.125rem) 0 var(--pad2);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
     line-height: 1.35;
-    color: rgba(255, 255, 255, 0.92);
+    color: #fff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    text-shadow: 0 1px 0.3rem rgba(0, 0, 0, 0.6);
 }
 
 .np-rel-flag { margin-right: 0.35em; }
 .np-rel-flag img.emoji { width: 1.1em; height: 1.1em; margin: 0; vertical-align: -0.15em; }
 .np-rel-album { font-style: italic; }
-.np-rel-sep { color: rgba(255, 255, 255, 0.5); }
-.np-rel-cat { font-family: var(--font-numbers); font-size: 0.92em; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.62); }
+.np-rel-sep { color: rgba(255, 255, 255, 0.7); }
+.np-rel-cat { font-family: var(--font-numbers); font-size: 0.92em; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.82); }
 .np-rel-year { font-variant-numeric: tabular-nums; }
 
 
@@ -2294,13 +2301,15 @@ body.screen:not(.yt-stalled) #nowplaying {
     margin-right: var(--pad2);
 }
 
-/* the room's history shares lines where there's room ("412 plays  first Mar 2,
-   2012 by girlkris"), so the song's release line above it costs no height */
+/* the room's history: the play count on a line of its own, then first and
+   last played sharing the next (wrapping where there isn't room) */
 #plays {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
 }
+
+#playStats { flex-basis: 100%; }
 
 #playCount:empty,
 #firstPlay:empty,

@@ -3,7 +3,7 @@
  * js/countdown-watch.js only when there's a countdown around).
  *
  *   - The promo: a card atop Discover's Home from when the bot puts the plan
- *     together in December, and in the show's last week a note on the stage,
+ *     together in December, and in December's last 14 days a note on the stage,
  *     top right where the show's card will be: a little calendar page with
  *     its date (Dec 31) and the show's name, then on the day when it starts,
  *     then "starts in" by the second for the last half hour. Both link to the
@@ -29,7 +29,7 @@
 firetable.countdownStage = (function () {
   "use strict";
   var HOUR = 3600000;
-  var STAGE_DAYS = 7; // the stage's note waits for the show's last week (Discover's card has all December)
+  var STAGE_DAYS = 14; // the stage's note: December's last 14 days (Discover's card has all of December)
   var S = { info: null, song: null, el: null, timer: null, said: "", party: null, started: false, hiddenNow: "", watched: null };
   var byId = function (id) { return document.getElementById(id); };
   var calm = function () { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; };
@@ -98,12 +98,12 @@ firetable.countdownStage = (function () {
     }
   }
 
-  /** The show's date where its midnight is: {m: "Dec", d: "31", long: "Wednesday, December 31"} */
+  /** The show's date where its midnight is: {m: "Dec", d: "31", long: "Wednesday, December 31", weekday: "Wednesday"} */
   function calDate(ms, tz) {
     var f = function (o) {
       try { return new Intl.DateTimeFormat([], Object.assign({ timeZone: tz || undefined }, o)).format(new Date(ms)); } catch (e) { return new Intl.DateTimeFormat([], o).format(new Date(ms)); }
     };
-    return { m: f({ month: "short" }), d: f({ day: "numeric" }), long: f({ weekday: "long", month: "long", day: "numeric" }) };
+    return { m: f({ month: "short" }), d: f({ day: "numeric" }), long: f({ weekday: "long", month: "long", day: "numeric" }), weekday: f({ weekday: "long" }) };
   }
 
   /** How a song moved since last year, as the card shows it ("" when there's nothing to say). */
@@ -129,7 +129,7 @@ firetable.countdownStage = (function () {
 
   /**
    * Which stage of the promo it is: "early" (December: Discover's card),
-   * "week" (the last 7 days: the stage's note too), "day" (36 hours out),
+   * "soon" (from the 18th: the stage's note too), "day" (36 hours out),
    * "live", "after" (a week), or "". Each is its own, so hiding one doesn't
    * hide the next.
    */
@@ -138,7 +138,7 @@ firetable.countdownStage = (function () {
     if (i.status === "done") return !i.rehearsal && now < i.midnight + 7 * 24 * HOUR ? "after" : "";
     if (i.status === "live" || now >= i.start) return now < i.midnight + HOUR ? "live" : "";
     var left = i.start - now;
-    return left <= 36 * HOUR ? "day" : i.rehearsal ? "" : left <= STAGE_DAYS * 24 * HOUR ? "week" : "early";
+    return left <= 36 * HOUR ? "day" : i.rehearsal ? "" : now >= i.midnight - STAGE_DAYS * 24 * HOUR ? "soon" : "early";
   }
 
   /** Hidden by this visitor, until the next stage of the promo. */
@@ -159,7 +159,7 @@ firetable.countdownStage = (function () {
    */
   function pillText(i, now, phase) {
     var day = calDate(i.start, i.tz);
-    if (phase === "week") {
+    if (phase === "soon") {
       return { m: day.m, d: day.d, t: i.name, sub: "New Year's Eve · number one at midnight", full: "New Year's Eve, " + day.long + ": " + i.name + ", number one at midnight" };
     }
     if (phase === "day") {
@@ -238,19 +238,61 @@ firetable.countdownStage = (function () {
     card.className = "cd-promo";
     card.setAttribute("aria-labelledby", "cd-promoTitle");
     card.insertAdjacentHTML("beforeend",
-      '<p class="cd-promoKicker" id="cd-promoKicker"></p><h2 class="cd-promoTitle" id="cd-promoTitle"></h2><p class="cd-promoText" id="cd-promoText"></p>' +
-      '<p class="cd-promoActions"><a class="butt" id="cd-promoGo"></a> <button type="button" class="linkButton" id="cd-promoHide">Hide</button></p>');
+      '<span class="cd-cal cd-promoCal" aria-hidden="true"><span class="cd-calTop" id="cd-promoMonth"></span><span class="cd-calDay" id="cd-promoDay"></span></span>' +
+      '<div class="cd-promoBody"><p class="cd-promoKicker" id="cd-promoKicker"></p><h2 class="cd-promoTitle" id="cd-promoTitle"></h2><p class="cd-promoText" id="cd-promoText"></p>' +
+      '<ul class="cd-promoFacts" id="cd-promoFacts"></ul>' +
+      '<p class="cd-promoActions"><a class="butt cd-promoGo" id="cd-promoGo"></a><button type="button" class="cd-promoHide" id="cd-promoHide">Hide</button></p></div>' +
+      '<span class="cd-promoMark" id="cd-promoMark" aria-hidden="true"></span>');
     card.querySelector("#cd-promoHide").addEventListener("click", function () { hide(); render(); });
     return card;
   }
 
-  /** The card's words for each stage of the promo. */
+  /** "6:20 PM" and "CST", apart, where the show's midnight is */
+  function clockParts(ms, tz) {
+    var parts;
+    try {
+      parts = new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit", timeZone: tz || undefined, timeZoneName: "short" }).formatToParts(new Date(ms));
+    } catch (e) {
+      parts = new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" }).formatToParts(new Date(ms));
+    }
+    var zone = parts.filter(function (p) { return p.type === "timeZoneName"; }).map(function (p) { return p.value; }).join("");
+    var time = parts.filter(function (p) { return p.type !== "timeZoneName"; }).map(function (p) { return p.value; }).join("").trim();
+    return { time: time, zone: zone };
+  }
+
+  /**
+   * The card's words for each stage of the promo: kicker, title, a line, its
+   * facts (big value over a small label), the button, and its calendar page.
+   */
   function promoWords(i, phase) {
     var since = i.since ? " since " + i.since : "";
-    if (phase === "early" || phase === "week") return { k: "New Year's Eve", t: i.name, x: "The " + i.size + " songs this room's DJs have loved most" + since + ", counted down live from " + wallClock(i.start, i.tz) + " on New Year's Eve, with number one at midnight. Every DJ who ever played a song is one vote for it.", go: "How the list is made", href: "countdown/" };
-    if (phase === "day") return { k: "Tonight", t: i.name, x: "Live in the room and on the radio from " + wallClock(i.start, i.tz) + ", counted down to number one at midnight.", go: "How the list is made", href: "countdown/" };
-    if (phase === "live") return { k: "Live now", t: i.name, x: (i.revealed || 0) + " of " + i.size + " played so far. Number one at midnight.", go: "Listen live", href: "#live", here: true };
-    return { k: "New Year's Eve " + i.year, t: i.name, x: "Number one, and all " + i.size + ", with why each one is there.", go: "See the " + i.year + " list", href: "countdown/?year=" + encodeURIComponent(i.year) };
+    var day = calDate(i.start, i.tz), at = clockParts(i.start, i.tz);
+    var go = { go: "How the list is made", href: "countdown/" };
+    var timing = [[String(i.size), "songs"], [at.time, "starts" + (at.zone ? " · " + at.zone : "")], ["Midnight", "number one"]];
+    var page = { m: day.m, d: day.d, mark: String(i.size) };
+    if (phase === "early" || phase === "soon") {
+      return Object.assign({ k: "New Year's Eve · " + day.weekday, t: i.name, x: "The " + i.size + " songs this room's DJs have loved most" + since + ", counted down live in the room and on the radio. Every DJ who ever played a song is one vote for it.", facts: timing }, go, page);
+    }
+    if (phase === "day") return Object.assign({ k: "Tonight", t: i.name, x: "Live in the room and on the radio, counted down to number one at midnight.", facts: timing }, go, page);
+    if (phase === "live") {
+      var played = Math.min(i.revealed || 0, i.size);
+      return Object.assign({ k: "Live now", t: i.name, x: "Counting down to number one at midnight, live in the room and on the radio.",
+        facts: [[String(played), "played"], [String(i.size - played), "to go"], ["Midnight", "number one"]], go: "Listen live", href: "#live", here: true }, page, { m: "Live" });
+    }
+    return { k: "New Year's Eve " + i.year, t: i.name, x: "Number one, and all " + i.size + ", with why each one is there.", facts: [], go: "See the " + i.year + " list",
+      href: "countdown/?year=" + encodeURIComponent(i.year), m: String(i.year), d: String(i.size), mark: "#1" };
+  }
+
+  /** The card's facts, drawn again only when they change. */
+  function renderFacts(facts) {
+    var list = byId("cd-promoFacts"), key = JSON.stringify(facts);
+    if (!list || list.dataset.key === key) return;
+    list.dataset.key = key;
+    list.hidden = !facts.length;
+    var esc = firetable.utilities.htmlEscape;
+    list.innerHTML = facts.map(function (f) {
+      return '<li><span class="cd-factV">' + esc(f[0]) + '</span><span class="cd-factL">' + esc(f[1]) + "</span></li>";
+    }).join("");
   }
 
   /** Atop Discover's Home (its pages are drawn again and again: put back each time). */
@@ -268,6 +310,11 @@ firetable.countdownStage = (function () {
     setText("cd-promoKicker", w.k);
     setText("cd-promoTitle", w.t);
     setText("cd-promoText", w.x);
+    setText("cd-promoMonth", w.m);
+    setText("cd-promoDay", w.d);
+    setText("cd-promoMark", w.mark);
+    card.classList.toggle("is-live", phase === "live");
+    renderFacts(w.facts);
     var go = setText("cd-promoGo", w.go);
     go.href = w.href;
     if (w.here) { go.removeAttribute("target"); go.removeAttribute("rel"); } else { go.target = "_blank"; go.rel = "noopener"; }
