@@ -587,7 +587,8 @@ firetable.media = {
         w.setVolume(firetable.utilities.getEffectiveVolume(!firetable.preview));
         // Previews start where asked; the room's song joins the room where it is now
         if (firetable.preview) {
-          if (firetable.scSeek) w.seekTo(firetable.scSeek);
+          // once: a pause and play later carries on where it was, not back here
+          if (firetable.scSeek) { w.seekTo(firetable.scSeek); firetable.scSeek = 0; }
           else if (firetable.media.quarterFor === firetable.preview) {
             firetable.media.quarterFor = null;
             w.getDuration(function (ms) { if (ms > 0) w.seekTo(ms * PREVIEW_FROM); });
