@@ -2028,6 +2028,46 @@ test("discoverPlay: a song plays its published copy (YouTube Music track, or a w
   assert.deepEqual(r.keys, ["2123", null, null]);
 });
 
+test("discoverPlay.load: a SoundCloud song is told to play once loaded, and nudged while it sits paused (auto_play is ignored without a tap)", async () => {
+  const r = await run(async () => {
+    const dp = firetable.discoverPlay;
+    const saved = { media: firetable.media.scLoad, w: firetable.scwidget, loaded: firetable.scLoaded, yt: firetable.ytLoaded, hearing: firetable.discover.hearing, preview: firetable.preview };
+    const log = [];
+    let paused = true, hearing = true;
+    firetable.scwidget = { play: () => log.push("play"), pause: () => log.push("pause"), setVolume: () => {}, isPaused: (cb) => cb(paused) };
+    firetable.scLoaded = true;
+    firetable.ytLoaded = false;
+    firetable.preview = "discover";
+    firetable.discover.hearing = () => (hearing ? {} : null);
+    firetable.media.scLoad = (cid, opts) => { log.push("load " + cid + " " + opts.auto_play); setTimeout(opts.callback, 0); };
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    try {
+      // SoundCloud songs that are their own copy (known, so no read)
+      dp.load({ type: 2, cid: "" }, 0); // no key: plays as is
+      await wait(50);
+      const first = log.splice(0);
+      await wait(1700); // still paused: nudged
+      const nudged = log.splice(0);
+      paused = false;
+      await wait(1700); // playing: left alone
+      const playing = log.splice(0);
+      // paused in Discover meanwhile: no more nudges
+      paused = true; hearing = false;
+      await wait(1700);
+      const heldBack = log.splice(0);
+      return { first, nudged, playing, heldBack };
+    } finally {
+      firetable.media.scLoad = saved.media; firetable.scwidget = saved.w; firetable.scLoaded = saved.loaded;
+      firetable.ytLoaded = saved.yt; firetable.discover.hearing = saved.hearing; firetable.preview = saved.preview;
+      firetable.previewType = null; firetable.scSeek = false;
+    }
+  });
+  assert.deepEqual(r.first, ["load  true", "play"]);
+  assert.deepEqual(r.nudged, ["play"]);
+  assert.deepEqual(r.playing, []);
+  assert.deepEqual(r.heldBack, []);
+});
+
 test("discoverPlay.scan: asks once for each song on the page and gives a broken video the copy's art", async () => {
   const r = await run(async () => {
     const dp = firetable.discoverPlay;

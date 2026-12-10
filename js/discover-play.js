@@ -17,8 +17,9 @@
  * ahead, a small read each, remembered for the visit: a tap plays at once,
  * inside the tap, and a broken video's grey thumbnail becomes the copy's art.
  *
- * Depends on: state.js (firetable, player), constants.js (MEDIA_YOUTUBE),
- *   firetable.js (ftapi), player.js (firetable.media), ui.js (firetable.saved)
+ * Depends on: state.js (firetable, player), constants.js (MEDIA_YOUTUBE, MEDIA_SOUNDCLOUD),
+ *   firetable.js (ftapi), player.js (firetable.media), ui.js (firetable.saved),
+ *   discover.js (firetable.discover.hearing, when it plays)
  */
 firetable.discoverPlay = (function () {
   var WAIT_MS = 2500;     // a song not asked ahead waits this long for its answer at most
@@ -77,9 +78,52 @@ firetable.discoverPlay = (function () {
     return k && known[k] ? apply(t, known[k]) : t;
   }
 
+  var NUDGE_MS = 1500;     // a SoundCloud song still paused this long after it loaded is started again
+  var NUDGES = 4;         // at most this many times
+  var turn = 0;           // counts songs started: an older song's nudges stop
+
+  /** Discover still wants this SoundCloud song to sound: it's the pick, not paused, not left for Live. */
+  function wanted(id, still) {
+    var d = firetable.discover;
+    return id === turn && firetable.previewType === MEDIA_SOUNDCLOUD && firetable.scLoaded &&
+      (!still || still()) && !!(d && d.hearing && d.hearing());
+  }
+
+  /** Start it again while it sits paused, a few times. */
+  function nudge(id, still, n) {
+    setTimeout(function () {
+      if (!wanted(id, still)) return;
+      firetable.scwidget.isPaused(function (paused) {
+        if (!paused || !wanted(id, still)) return;
+        firetable.scwidget.play();
+        if (n + 1 < NUDGES) nudge(id, still, n + 1);
+      });
+    }, NUDGE_MS);
+  }
+
+  /**
+   * A SoundCloud song into the widget. The widget's auto_play is ignored when
+   * a track is loaded without a tap (the list moving on to the next song, a
+   * copy that came after its answer): it played only after pause and play.
+   * So once it's loaded it's told to play, and nudged while it stays paused.
+   */
+  function startSoundCloud(cid, startAt, id, still) {
+    firetable.scSeek = (startAt || 0) * 1000;
+    firetable.media.scLoad(cid, {
+      auto_play: true,
+      callback: function () {
+        if (!wanted(id, still)) return;
+        firetable.scwidget.setVolume(firetable.utilities.getEffectiveVolume());
+        firetable.scwidget.play();
+        nudge(id, still, 0);
+      }
+    });
+  }
+
   /** Into the room's players: a YouTube video or a SoundCloud track. */
-  function start(u, startAt) {
+  function start(u, startAt, still) {
     var type = Number(u.type || 1);
+    var id = ++turn;
     firetable.previewType = type;
     if (type === MEDIA_YOUTUBE) {
       if (firetable.scLoaded) firetable.scwidget.pause();
@@ -89,8 +133,7 @@ firetable.discoverPlay = (function () {
       }
     } else {
       if (firetable.ytLoaded) player.stopVideo();
-      firetable.scSeek = (startAt || 0) * 1000;
-      firetable.media.scLoad(u.cid, { auto_play: true });
+      startSoundCloud(u.cid, startAt, id, still);
     }
   }
 
@@ -101,13 +144,13 @@ firetable.discoverPlay = (function () {
    */
   function load(t, startAt, still) {
     var k = keyOf(t);
-    if (!k || Object.prototype.hasOwnProperty.call(known, k)) return start(as(t), startAt);
+    if (!k || Object.prototype.hasOwnProperty.call(known, k)) return start(as(t), startAt, still);
     // what was playing stops while the answer comes
     firetable.previewType = Number(t.type || 1);
     if (firetable.ytLoaded) player.pauseVideo();
     if (firetable.scLoaded) firetable.scwidget.pause();
     ask(t).then(function (target) {
-      if (!still || still()) start(apply(t, target), startAt);
+      if (!still || still()) start(apply(t, target), startAt, still);
     });
   }
 
