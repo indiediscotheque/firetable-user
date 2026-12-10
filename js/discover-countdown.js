@@ -45,7 +45,7 @@ firetable.discoverCountdown = (function () {
   /** A song on the list, as Discover's rows and player take it. */
   function track(r) {
     return { type: Number(r.type) === 2 ? 2 : 1, cid: String(r.cid), a: String(r.a || ""), t: String(r.t || ""), img: r.img || undefined,
-      rank: Number(r.rank) || 0, why: r.why || "", move: r.move, last: r.last, skipped: !!r.skipped, dj: r.fd || null, first: !!r.first };
+      s: r.s || undefined, rank: Number(r.rank) || 0, why: r.why || "", move: r.move, last: r.last, skipped: !!r.skipped, dj: r.fd || null, first: !!r.first };
   }
 
   /** A year's songs by rank, number one first (what's published so far); its bonus songs apart. */

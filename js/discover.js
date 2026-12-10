@@ -369,7 +369,7 @@ firetable.discover = (function () {
 
   var lists = {};  // name -> { label, tracks }
 
-  function setList(name, label, tracks) { lists[name] = { label: label, tracks: tracks }; }
+  function setList(name, label, tracks) { lists[name] = { label: label, tracks: firetable.discoverFixes ? firetable.discoverFixes.apply(tracks) : tracks }; } // each song with a mod's fix on (js/discover-fixes.js)
 
   function newTracks() {
     var all = (D.data.new && D.data.new.tracks) || [];
@@ -463,7 +463,7 @@ firetable.discover = (function () {
     // the room fired come first, most fires first; the rest keep the bot's order.
     // They still share a rank: fires order a tie, they never break it.
     return ranked(((chart && chart.rows) || []).map(function (r) {
-      return { type: r.type || 1, cid: r.cid, a: r.a, t: r.t, plays: r.plays, fires: r.fires || 0, mv: r.mv, wks: r.wks, dj: r.dj, djid: r.djid, first: r.first, g: r.g || null };
+      return { type: r.type || 1, cid: r.cid, s: r.key, a: r.a, t: r.t, plays: r.plays, fires: r.fires || 0, mv: r.mv, wks: r.wks, dj: r.dj, djid: r.djid, first: r.first, g: r.g || null };
     }).sort(function (x, y) { return (y.plays || 0) - (x.plays || 0) || y.fires - x.fires; }), "plays");
   }
   /**
@@ -3865,7 +3865,7 @@ firetable.discover = (function () {
     /** For tests: act as signed in or out without a real sign-in. */
     testSignedIn: signedIn,
     /** The bottom tab bar follows Live's tabs too (firetable.nav.apply). */
-    renderTabs: function () { renderTabs(); },
+    renderTabs: function () { renderTabs(); }, redraw: function () { if (D.mode === "discover") renderBrowse(); }, // (a tag fix arrived: js/discover-fixes.js)
     /** For tests: what's on screen. */
     /** The page showing, as the words after # ("#discover/genres/house", "#live"), whatever its address looks like. */
     address: function () { return addressFor(); },

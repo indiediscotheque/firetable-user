@@ -257,6 +257,19 @@ try {
   check(shelf && shelf.head === "The Indie Discotheque 100 · 2026" && shelf.rows === 5 && shelf.link === "The whole list", "Home: the latest list's top five, and the whole list a tap away: " + JSON.stringify(shelf));
   await shot("10-discover-home-shelf", "#dBrowse");
 
+  console.log("-- a mod's tag fix shows on the list at once, in Discover and on its own page");
+  await page.evaluate(() => { location.hash = "#discover/countdown/2026"; });
+  await page.waitForSelector("#dBrowse .d-cdlist .pvbar", { timeout: 15000 }).catch(() => {});
+  await put("/discover/fixes", { "1cdsong00003": { a: "Artist 3", t: "Song 3 (fixed)", at: now }, ss4: { a: "Artist Four", t: "Song 4", at: now } });
+  await page.waitForFunction(() => /Song 3 \(fixed\)/.test(document.querySelector("#dBrowse .d-cdlist").textContent), null, { timeout: 15000 }).catch(() => {});
+  const fixedRows = await page.$$eval("#dBrowse .d-cdlist .hist-entry", (rows) => rows.slice(2, 4).map((r) => r.querySelector(".hist-track-title").textContent + " / " + r.querySelector(".hist-track-artist").textContent));
+  check(fixedRows[0] === "Song 3 (fixed) / Artist 3" && fixedRows[1] === "Song 4 / Artist Four", "Discover: by its upload, and by its track: " + JSON.stringify(fixedRows));
+  await openPage(page, SITE + "countdown/?year=2026");
+  await page.waitForSelector("#cdp-list .cdp-row", { timeout: 20000 }).catch(() => {});
+  check(/Song 3 \(fixed\)/.test(await text("#cdp-list")) && /Artist Four/.test(await text("#cdp-list")), "the list's own page too");
+  await put("/discover/fixes", null);
+  await openPage(page, SITE + "#discover/countdown/2026");
+
   console.log("-- on the night, Discover's page fills in song by song");
   await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 30 }));
   const night = {};
