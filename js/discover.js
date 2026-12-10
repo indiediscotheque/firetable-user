@@ -753,7 +753,7 @@ firetable.discover = (function () {
   }
 
   // Charts' periods; the last, the year-end countdown, is a page of its own (js/discover-countdown.js)
-  var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All time"], ["countdown", "Countdown"], ["you", "You"]];
+  var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All time"], ["you", "You"], ["countdown", "Countdown"]]; // (the countdown stays last)
   function chartBar(on) { return '<div class="d-headrow"><h2>Room chart</h2>' + seg("period", "Period", PERIODS, on) + "</div>"; }
   function viewCharts() {
     var h = "";
