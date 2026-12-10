@@ -131,6 +131,11 @@ try {
   check(/Numbers 1 to 70 play on the night/.test(await text("#cdp-list .cdp-wait")), "while it's on: what's still to come, then what has played");
   check(/On now, live in the room and on the radio: 30 of 100 played/.test(await text("#cdp-status")), "and how far along");
   await shot("8-page-live", null);
+  await put("/countdown/years/2019", { ...Object.fromEntries(Object.entries(rows).slice(0, 100)), about: { backfilled: true, at: now } });
+  await openPage(page, SITE + "countdown/?year=2019");
+  await page.waitForSelector("#cdp-list .cdp-row", { timeout: 20000 }).catch(() => {});
+  check(/worked out afterwards from the room's history/.test(await text("#cdp-status")), "an earlier year says it was worked out afterwards");
+  check(await page.$$eval("#cdp-years a", (a) => a.map((x) => x.textContent).join(",")) === "2026,2019", "every year has its link, newest first");
 
   check(!errors.length, "no script errors" + (errors.length ? ": " + errors.join(" | ") : ""));
   check(!violations.length, "nothing the Content-Security-Policy blocks" + (violations.length ? ": " + violations.join(" | ") : ""));

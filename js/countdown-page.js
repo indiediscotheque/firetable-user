@@ -6,7 +6,8 @@
  * (no sign-in, no Firebase library, nothing written): countdown/info (the
  * show: name, size, start, midnight, status), the years there are
  * (countdown/years, shallow) and one year's songs (countdown/years/<year>/<rank>,
- * each published as it starts, and bonus/<n>). While a countdown is on it
+ * each published as it starts, and bonus/<n>; about.backfilled for the years
+ * before the first live one, worked out afterwards by the history job). While a countdown is on it
  * looks again every 15 seconds. ?year=2026 opens that year.
  */
 (function () {
@@ -76,7 +77,8 @@
       "</li>";
   }
 
-  function status(info, year, shown) {
+  function status(info, year, shown, about) {
+    if (about && about.backfilled) return "The " + year + " list, worked out afterwards from the room's history as it stood at the end of " + year + ". It wasn't counted down live.";
     if (!info) return year ? "The " + year + " list." : "The first countdown is put together in December.";
     var live = info.key === String(year) && info.status === "live";
     if (live) return "On now, live in the room and on the radio: " + shown + " of " + info.size + " played. Number one at midnight (" + wallClock(info.midnight, info.tz) + ").";
@@ -100,7 +102,7 @@
     var bonus = data.bonus ? Object.keys(data.bonus).map(function (k) { return data.bonus[k]; }).filter(Boolean) : [];
     el("cdp-bonus").hidden = !bonus.length;
     el("cdp-bonusList").innerHTML = bonus.map(function (r) { return rowHtml(r, true); }).join("");
-    el("cdp-status").textContent = status(info, year, rows.length);
+    el("cdp-status").textContent = status(info, year, rows.length, data.about);
     if (info && info.name) el("cdp-title").textContent = info.name + (year ? " · " + year : "");
   }
 
