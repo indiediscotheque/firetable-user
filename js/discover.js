@@ -205,7 +205,7 @@ firetable.discover = (function () {
     if (VIEW_IDS.indexOf(view) === -1) return null;
     var r = { mode: "discover", view: view, sub: null, period: null, id: null, year: null };
     if (view === "charts") {
-      if (/^(week|month|year|all)$/.test(p[2] || "")) { r.period = p[2]; r.id = /^[\w-]+$/.test(p[3] || "") ? p[3] : null; }
+      if (/^(week|month|year|all|you)$/.test(p[2] || "")) { r.period = p[2]; r.id = /^[\w-]+$/.test(p[3] || "") ? p[3] : null; }
     } else if (view === "search") {
       r.sub = p.slice(2).join("/").slice(0, 100) || null;
     } else if (view === "genres" || view === "djs" || view === "years" || view === "artist" || view === "themes") {
@@ -235,6 +235,7 @@ firetable.discover = (function () {
     var v = r.view;
     if (v === "new") return MUSIC_PATH + "new/";
     if (v === "charts") {
+      if (r.period === "you") return null; // yours: no library page
       if (!r.period || (r.period === "week" && !r.id)) return MUSIC_PATH + "charts/";
       if (r.period === "all") return MUSIC_PATH + "charts/all-time/";
       return r.id ? MUSIC_PATH + "charts/" + r.period + "/" + r.id + "/" : null;
@@ -597,6 +598,7 @@ firetable.discover = (function () {
     if (period === "year") return String(d.getFullYear());
     if (period === "month") return d.getFullYear() + "-" + (d.getMonth() < 9 ? "0" : "") + (d.getMonth() + 1);
     if (period === "all") return "all";
+    if (period === "you") return stats() ? stats().nowId() : null;
     var ids = Object.keys(D.data.chartIds.week || {}).sort();
     return ids.length ? ids[ids.length - 1] : null;
   }
@@ -751,11 +753,12 @@ firetable.discover = (function () {
   }
 
   // Charts' periods; the last, the year-end countdown, is a page of its own (js/discover-countdown.js)
-  var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All time"], ["countdown", "Countdown"]];
+  var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All time"], ["countdown", "Countdown"], ["you", "You"]];
   function chartBar(on) { return '<div class="d-headrow"><h2>Room chart</h2>' + seg("period", "Period", PERIODS, on) + "</div>"; }
   function viewCharts() {
     var h = "";
     var period = D.chart.period;
+    if (period === "you") return stats() ? stats().you(D.chart.id) : lazyWait("stats-js", chartBar("you")); // your own week (js/discover-stats.js)
     var id = D.chart.id || currentId(period);
     var key = period + "/" + id;
     if (id && D.data.charts[key] === undefined) loadChart(period, id);
@@ -779,8 +782,9 @@ firetable.discover = (function () {
       stepper = '<button type="button" class="butt graybutt iconbutt" data-step="-1" title="Earlier" aria-label="Earlier"' + (at > 0 ? "" : " disabled") + ">" + ms("chevron_left") + "</button>" +
         '<button type="button" class="butt graybutt iconbutt" data-step="1" title="Later" aria-label="Later"' + (at > -1 && at < ids.length - 1 ? "" : " disabled") + ">" + ms("chevron_right") + "</button>";
     }
-    var fact = c && c.plays ? " · " + firetable.utilities.pluralize(c.plays, "play", "plays") + " by " + firetable.utilities.pluralize(c.djs || 0, "DJ", "DJs") : "";
+    var fact = c && c.plays && period !== "week" ? " · " + firetable.utilities.pluralize(c.plays, "play", "plays") + " by " + firetable.utilities.pluralize(c.djs || 0, "DJ", "DJs") : "";
     h += '<div class="d-headrow">' + stepper + '<p class="d-fact"><b>' + esc(chartTitle(period, id)) + "</b>" + esc(fact) + (period === "all" ? " · from the room's whole history" : "") + "</p></div>";
+    if (period === "week" && stats()) h += stats().band(id, c); // the week in numbers (its plays, days, artists, DJs, hours, genres)
     // genre and new releases only: two drop-downs (round 4: no rows of chips)
     h += '<div class="d-headrow d-chartctl">' +
       (gs.length > 1 ? '<label class="d-show"><span class="sr-only">Genre</span><select id="dChartGenre" class="d-select"><option value="">All genres</option>' +
@@ -1943,6 +1947,12 @@ firetable.discover = (function () {
       return firetable.discoverNights({ esc: esc, ms: ms, back: back, loading: loading, emptyNote: emptyNote, libWaiting: libWaiting, withType: withType, setList: setList, mosaic: mosaic, playAllButton: playAllButton, nameLink: nameLink, row: row, djShown: djShown, fireBadge: fireBadge, themes: themes, nightIndex: nightIndex, nightRow: nightRow, nightDate: nightDate });
     });
   }
+  function stats() {
+    return lazyPage("stats-js", "js/discover-stats.js", function () {
+      return firetable.discoverStats({ esc: esc, ms: ms, hrefTo: hrefTo, db: db, quiet: quiet, loading: loading, emptyNote: emptyNote, chartBar: chartBar, row: row, setList: setList,
+        artOf: artOf, artistSlug: artistSlug, genreSlug: genreSlug, djKey: djKey, setIds: function (p, ids) { D.data.chartIds[p] = {}; ids.forEach(function (i) { D.data.chartIds[p][i] = true; }); }, state: function () { return D; }, render: renderBrowse });
+    });
+  }
   function countdown() {
     return lazyPage("countdown-page-js", "js/discover-countdown.js", function () {
       return firetable.discoverCountdown({ esc: esc, ms: ms, n: n, hrefTo: hrefTo, db: db, quiet: quiet, loading: loading, emptyNote: emptyNote, failNote: failNote, factChips: factChips,
@@ -3039,7 +3049,7 @@ firetable.discover = (function () {
     if ((b = t.closest(".d-joinwait"))) return hopOn();
     if ((b = t.closest(".d-radio"))) return playRadio(b.getAttribute("data-slug"));
     if ((b = t.closest(".d-more"))) { e.stopPropagation(); return openMenu(b); }
-    if ((b = t.closest("#dMenu [data-share]"))) { e.preventDefault(); var how = b.getAttribute("data-share"); closeMenu(true); return how === "link" ? copyLink() : how === "image" ? chartImage() : embedDialog(); }
+    if ((b = t.closest("#dMenu [data-share]"))) { e.preventDefault(); var how = b.getAttribute("data-share"); closeMenu(true); return how === "link" ? copyLink() : shareChart(how); }
     if ((b = t.closest("#dMenu [data-act]"))) { e.preventDefault(); return menuAct(b); }
     if ((b = t.closest("#dMenu a"))) { closeMenu(); return; }
     if (!t.closest("#dMenu")) closeMenu();
@@ -3438,31 +3448,13 @@ firetable.discover = (function () {
     m.querySelector("[role=menuitem]").focus();
   }
 
-  /** The chart on show as a picture (1080 × 1350, for posts and stories): js/chart-image.js draws it, loaded the first time. */
-  function chartImage() {
-    var period = D.chart.period;
-    var id = D.chart.id || currentId(period);
-    var rows = chartRows(D.data.charts[period + "/" + id]).slice(0, 10);
-    if (!rows.length) return firetable.ui.toast("This chart has no songs yet.");
-    firetable.ui.toast("Making the image…");
-    ftLazy.own("chart-image-js", "js/chart-image.js").then(function () {
-      return firetable.chartImage({ title: chartTitle(period, id), file: "room-chart-" + (period === "all" ? "all-time" : id) + ".png",
-        rows: rows.map(function (t) { return { t: t.t, a: t.a, plays: t.plays, art: artOf(t) }; }) });
-    }).catch(function (err) {
-      console.error("[firetable] the chart's image:", err);
-      firetable.ui.toast("Couldn't make the image.", "error");
-    });
-  }
-
-  /** The code to put the chart on another site, always showing the latest (js/chart-embed.js, loaded the first time). */
-  function embedDialog() {
-    var period = D.chart.period;
-    var o = { src: location.origin + "/embed/chart/?period=" + period + (D.chart.id && period !== "all" ? "&id=" + encodeURIComponent(D.chart.id) : ""),
-      credit: location.origin + (pathOf(current()) || MUSIC_PATH + "charts/"), name: ftconfigs.roomName || "Room",
-      note: D.chart.id && period !== "all" ? "It shows this chart." : "It always shows the latest " + (period === "all" ? "all-time chart" : period + "'s chart") + "." };
-    ftLazy.own("chart-embed-js", "js/chart-embed.js").then(function () { firetable.chartEmbed(o); }, function () {
-      firetable.ui.toast("Couldn't load the code. Check your connection and try again.", "error");
-    });
+  /** The chart on show as a picture (1080 × 1350) or the code to put it on another site: js/chart-share.js, loaded the first time. */
+  function shareChart(how) {
+    var period = D.chart.period, id = D.chart.id || currentId(period);
+    ftLazy.own("chart-share-js", "js/chart-share.js").then(function () {
+      firetable.chartShare(how, { period: period, id: id, picked: !!D.chart.id, title: chartTitle(period, id), room: ftconfigs.roomName || "Room", credit: location.origin + (pathOf(current()) || MUSIC_PATH + "charts/"),
+        rows: chartRows(D.data.charts[period + "/" + id]).slice(0, 10).map(function (t) { return { t: t.t, a: t.a, plays: t.plays, art: artOf(t) }; }) });
+    }, function () { firetable.ui.toast("Couldn't load that. Check your connection and try again.", "error"); });
   }
 
   function copyLink() {

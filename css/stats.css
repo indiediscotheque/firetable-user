@@ -1,0 +1,253 @@
+/*
+ * stats.css — Discover's Charts in numbers: the room's week above its chart,
+ * and Charts › You (js/discover-stats.js, drawn by js/stats-draw.js). Added
+ * the first time either is drawn, so the home page never downloads it.
+ *
+ * One colour does one job: the room's gold is this week (and your week), a
+ * quiet grey the week before, the light ink the average. The genres take a
+ * fixed order of six hues stepped for each look (validated for colour-blind
+ * readers, adjacent pairs), Other always grey; every mark also has its words
+ * (a tip, and a table for screen readers), so no number is colour alone.
+ */
+.st {
+    --st-now: var(--color-accent);
+    --st-prev: rgba(var(--ink-rgb), 0.3);
+    --st-avg: var(--color-text-light);
+    --st-track: var(--color-bg-t2);
+    --st-g1: #338ced;
+    --st-g2: #e76624;
+    --st-g3: #00a888;
+    --st-g4: #d28e05;
+    --st-g5: #e24d8b;
+    --st-g6: #0aac23;
+    --st-gother: #6b6b6b;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-3) 0 var(--space-6);
+    padding: var(--space-4);
+    border-radius: var(--radius-panel);
+    background: var(--color-bg-t1);
+}
+:root[data-look="light"] .st {
+    --st-prev: rgba(0, 0, 0, 0.22);
+    --st-avg: var(--color-text);
+    --st-g1: #257de0;
+    --st-g2: #f47230;
+    --st-g3: #00b894;
+    --st-g4: #f2a600;
+    --st-g5: #ee7fac;
+    --st-g6: #008a17;
+    --st-gother: #9a9a9a;
+}
+.st-waiting { min-height: 16rem; }
+.st-join { align-items: flex-start; }
+
+/* ── the big number and the tiles ── */
+.st-herorow { display: flex; flex-direction: column; gap: var(--space-1); }
+.st-herorow .d-fact { margin: 0; }
+.st-hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin: 0; }
+.st-big {
+    font-size: clamp(2.25rem, 6vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: var(--track-hero);
+    color: var(--color-text-light);
+    font-variant-numeric: tabular-nums;
+}
+.st-bigunit { font-size: var(--fs-h2); font-weight: 700; color: var(--color-text); }
+.st-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    font-size: var(--fs-meta);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    & i { font-size: 1.05em; }
+}
+.st-up { color: var(--color-success); }
+.st-down { color: var(--color-danger-text); }
+.st-same { color: var(--color-text-muted); }
+:root[data-look="light"] .st .st-up { color: #1d7a4f; }
+:root[data-look="light"] .st .st-down { color: #b3341f; }
+
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); }
+.st-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-btn);
+    background: var(--color-bg-t2);
+    color: inherit;
+    text-decoration: none;
+}
+a.st-tile:hover { background: var(--color-bg-t3); }
+a.st-tile:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.st-tlabel { font-size: var(--fs-meta); color: var(--color-text-muted); }
+.st-tvalue {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--fs-h2);
+    font-weight: 700;
+    color: var(--color-text-light);
+    font-variant-numeric: tabular-nums;
+}
+.st-tsub { font-size: var(--fs-meta); color: var(--color-text-subtle); }
+
+/* ── figures, legends ── */
+.st-fig { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; }
+.st-figtitle {
+    margin: 0;
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+.st-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.st-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 1.75rem;
+    padding: 0 0.625rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--color-text-subtle);
+    font: inherit;
+    font-size: var(--fs-meta);
+}
+.st-key.st-fixed { padding-left: 0; }
+button.st-key { border-color: var(--color-border); cursor: pointer; }
+button.st-key:hover { background: var(--color-bg-t2); color: var(--color-text-light); }
+button.st-key:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+button.st-key[aria-pressed="true"] { background: var(--color-bg-t3); color: var(--color-text-light); }
+.st-swatch { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--st-now); }
+.st-prev .st-swatch { background: var(--st-prev); }
+.st-avgkey .st-swatch { width: 1rem; height: 0; border-radius: 0; border-top: 2px dashed var(--st-avg); background: none; }
+.st-avgkey .st-swatch.st-dot { width: 0.5rem; height: 0.5rem; border: 0; border-radius: 50%; background: var(--st-avg); }
+/* a series switched off: its swatch hollow, its words still there */
+[data-stshow][aria-pressed="false"] .st-swatch { background: none; box-shadow: inset 0 0 0 1.5px var(--color-text-muted); border-top: 0; height: 0.75rem; width: 0.75rem; border-radius: 3px; }
+.st-g1 { --st-c: var(--st-g1); }
+.st-g2 { --st-c: var(--st-g2); }
+.st-g3 { --st-c: var(--st-g3); }
+.st-g4 { --st-c: var(--st-g4); }
+.st-g5 { --st-c: var(--st-g5); }
+.st-g6 { --st-c: var(--st-g6); }
+.st-gother { --st-c: var(--st-gother); }
+.st-glegend .st-swatch { background: var(--st-c); }
+
+/* ── the days ── */
+.st-dayrow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); height: 10.5rem; }
+.st-day {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-1) 0 0;
+    border: 0;
+    border-radius: var(--radius-row);
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+button.st-day { height: 100%; align-self: stretch; cursor: pointer; }
+button.st-day:hover, button.st-day.on { background: var(--color-bg-t2); }
+.st-day:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.st-bars { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.st-bar { width: min(1.5rem, 38%); height: var(--h); min-height: 2px; border-radius: 4px 4px 0 0; background: var(--st-now); }
+.st-bar.st-prev { background: var(--st-prev); }
+.st-avg { position: absolute; left: 10%; right: 10%; bottom: var(--h); border-top: 2px dashed var(--st-avg); pointer-events: none; }
+.st-dlabel { text-align: center; font-size: var(--fs-meta); color: var(--color-text-muted); padding-bottom: var(--space-1); }
+.st-today .st-dlabel, .st-day.on .st-dlabel { color: var(--color-text-light); font-weight: 700; }
+
+/* ── under "More from this week" ── */
+.st-more { display: flex; flex-direction: column; gap: var(--space-6); }
+.st-more > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    width: fit-content;
+    min-height: var(--tap-min);
+    padding: 0 var(--space-3) 0 var(--space-2);
+    border-radius: var(--radius-btn);
+    color: var(--color-text-light);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+    &::-webkit-details-marker { display: none; }
+    &:hover { background: var(--color-bg-t2); }
+    &:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+}
+.st-more[open] > summary i { transform: rotate(180deg); }
+.st-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4) var(--space-6); align-items: start; }
+
+/* ranked rows */
+.st-ranks { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.st-ranklist { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.st-rank { display: flex; align-items: center; gap: var(--space-2); min-height: 2.5rem; }
+.st-rnum { flex: none; width: 1.25rem; text-align: right; font-size: var(--fs-meta); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.st-rart { flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-art); background: var(--color-bg-t3) center / cover no-repeat; }
+.st-rwords { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.st-rname { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--color-text-light); text-decoration: none; }
+a.st-rname:hover { text-decoration: underline; }
+a.st-rname:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.st-rsub { font-size: var(--fs-meta); color: var(--color-text-muted); }
+.st-rbar { display: block; width: var(--w); height: 3px; margin-top: 3px; border-radius: 2px; background: var(--st-now); }
+.st-rcount { flex: none; font-size: var(--fs-meta); color: var(--color-text-subtle); font-variant-numeric: tabular-nums; }
+.st-songs .ft-rows { margin: 0; }
+
+/* the clock */
+.st-clockwrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.st-clocksvg { flex: none; width: min(15rem, 100%); height: auto; }
+.st-clockface { fill: var(--st-track); }
+.st-hour { fill: color-mix(in srgb, var(--st-now) 70%, transparent); }
+.st-hour.st-peak { fill: var(--st-now); }
+.st-hour:hover { fill: var(--color-text-light); }
+.st-ring { fill: none; stroke: var(--st-avg); stroke-width: 1; stroke-dasharray: 3 2; pointer-events: none; }
+.st-ringdot { fill: var(--st-avg); pointer-events: none; }
+.st-clocklabel { fill: var(--color-text-muted); font-family: var(--font-numbers); font-size: 11px; pointer-events: none; }
+.st-clockside { display: flex; flex-direction: column; gap: 2px; min-width: 8rem; }
+.st-clockside .st-tlabel:not(:first-child) { margin-top: var(--space-2); }
+.st-clockside .st-key { margin-top: var(--space-2); }
+
+/* the genres, week by week */
+.st-gwrap { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.st-srow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-1); height: 11rem; }
+.st-scol { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; border-radius: var(--radius-row); }
+.st-scol:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.st-sbars { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.st-seg { width: min(2.25rem, 70%); height: var(--h); min-height: 2px; background: var(--st-c); }
+.st-seg:first-child { border-radius: 4px 4px 0 0; }
+.st-seg.st-dim { opacity: 0.2; }
+
+/* notes and the tip */
+.st-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0; font-size: var(--fs-meta); color: var(--color-text-muted); }
+.st-note i { font-size: 1rem; }
+.st-off { color: var(--color-text-subtle); }
+.st-pickrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.st-tip {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 1000;
+    max-width: 18rem;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-row);
+    background: var(--color-bg-t4);
+    color: var(--color-text-light);
+    font-size: var(--fs-meta);
+    box-shadow: var(--shadow-drop);
+    pointer-events: none;
+}
+
+@media (max-width: 40rem) {
+    .st { padding: var(--space-3); }
+    .st-dayrow { height: 8.5rem; }
+    .st-srow { height: 9rem; }
+}

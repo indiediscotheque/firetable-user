@@ -37,6 +37,16 @@ export const discover = (now) => ({
         rows: Array.from({ length: 100 }, (_, i) => ({ type: 1, cid: "long" + String(i).padStart(7, "0"), a: "Long", t: "Song " + (i + 1), dj: "dj1", djid: "dj1", w: now - 3 * DAY + i * 60000 })) } }
   },
   chartIds: { week: { "2026-W45": true } },
+  // the week in numbers (firetable-hostbot lib/room-stats.js), shown above the week's chart
+  stats: { "2026-W45": { id: "2026-W45", from: now - 3 * DAY, to: now + 4 * DAY, final: false, tz: "UTC",
+    plays: 40, songs: 31, artists: 25, djs: 3, secs: 9000, fires: 6, ended: 34, firsts: 5,
+    days: [10, 12, 18, 0, 0, 0, 0], hours: Array.from({ length: 24 }, (_, h) => (h === 5 ? 9 : h % 3)),
+    prev: { plays: 32, songs: 28, artists: 20, djs: 2, secs: 7000, fires: 2, ended: 30, firsts: 3, days: [5, 5, 5, 5, 4, 4, 4], hours: Array.from({ length: 24 }, () => 1) },
+    avg: { weeks: 4, plays: 35, songs: 29, artists: 22, djs: 3, secs: 8000, fires: 3, ended: 31, days: [5, 5, 5, 5, 5, 5, 5], hours: Array.from({ length: 24 }, () => 1.5) },
+    topArtists: [{ a: "Top", n: 9, songs: 1, type: 1, cid: "chart00001" }, { a: "Next", n: 7, songs: 2, type: 1, cid: "chart00002" }],
+    topDjs: [{ djid: "dj1", dj: "dj1", n: 20, f: 4 }, { djid: "dj2", dj: "dj2", n: 12 }],
+    genres: { weeks: ["2026-W44", "2026-W45"], names: ["Nu-Disco", "Synthpop"], n: [[8, 12], [4, 6]], other: [2, 3], top: [["Nu-Disco", 12], ["Synthpop", 6]] } } },
+  statsIds: { "2026-W45": true },
   ytm: { "nu-disco": "PLsmokeNuDisco" },
   fires: { at: now, since: now - 5 * DAY, index: [{ djid: "dj1", dj: "dj1", fires: 7, plays: 3 }, { djid: "dj2", dj: "dj2", fires: 2, plays: 1 }],
     djs: { dj1: { name: "dj1", fires: 7, plays: 3, songs: [

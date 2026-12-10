@@ -3447,3 +3447,29 @@ test("ttFloor: members by their own spots, then the guests (a guest looking is o
   assert.ok(r.radioBasic, "radio listeners are basic avatars");
   assert.deepEqual(r.isRadio, [true, true, false, false, false], "a radio listener is a guest (no card), and only they are radio");
 });
+
+test("discoverStats: weeks are named as the bot names the room's (ISO, Monday to Monday), and the drawings say their numbers in words", async () => {
+  const got = await run(async () => {
+    await ftLazy.own("stats-js", "js/discover-stats.js");
+    await ftLazy.own("stats-draw-js", "js/stats-draw.js");
+    const S = firetable.discoverStats, D = firetable.statsDraw;
+    const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+    const r = S.weekRange("2026-W45");
+    const box = document.createElement("div");
+    box.innerHTML = D.days({ title: "t", now: [1, 2, 0, 0, 0, 0, 0], prev: [2, 2, 2, 2, 2, 2, 2], avg: null, unit: ["play", "plays"], nowLabel: "This week", prevLabel: "Week before", show: { prev: true, avg: true } });
+    return {
+      ids: [S.weekId(at(2026, 11, 2, 0)), S.weekId(at(2026, 11, 8, 23)), S.weekId(at(2026, 11, 9, 0)), S.weekId(at(2027, 1, 1)), S.weekId(at(2027, 1, 4))],
+      range: [r.from === at(2026, 11, 2, 0), r.to === at(2026, 11, 9, 0)],
+      durations: [D.duration(45 * 60), D.duration(14 * 3600 + 20 * 60), D.duration(52 * 3600)],
+      deltas: [D.delta(40, 32, "the week before"), D.delta(5, 10, "x"), D.delta(3, 0, "x")].map((h) => { const d = document.createElement("div"); d.innerHTML = h; return (d.querySelector(".sr-only") || {}).textContent || ""; }),
+      tips: [...box.querySelectorAll(".st-day")].slice(0, 2).map((e) => e.getAttribute("aria-label")),
+      hostile: (() => { const d = document.createElement("div"); d.innerHTML = D.ranks("Top", [{ name: "<img src=x onerror=alert(1)>", n: 3 }], ["play", "plays"]); return d.querySelectorAll("img").length; })()
+    };
+  });
+  assert.deepEqual(got.ids, ["2026-W45", "2026-W45", "2026-W46", "2026-W53", "2027-W01"]);
+  assert.deepEqual(got.range, [true, true]);
+  assert.deepEqual(got.durations, ["45 min", "14 h 20 min", "2 days, 4 h"]);
+  assert.deepEqual(got.deltas, ["25% more than the week before", "50% fewer than x", ""]);
+  assert.deepEqual(got.tips, ["Monday: 1 play · week before 2", "Tuesday: 2 plays · week before 2"]);
+  assert.equal(got.hostile, 0, "names are escaped");
+});
