@@ -9,6 +9,7 @@
     "screens": "firebase emulators:exec --only database,auth --project demo-screens \"node screens.mjs\"",
     "reach": "firebase emulators:exec --only database,auth --project demo-reach \"node reach.mjs\"",
     "a11y": "firebase emulators:exec --only database,auth --project demo-a11y \"node a11y.mjs\"",
+    "countdown": "firebase emulators:exec --only database --project demo-countdown \"node countdown.mjs\"",
     "avatars": "node avatars.mjs"
   },
   "devDependencies": {

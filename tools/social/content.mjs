@@ -40,6 +40,7 @@ import { roomGenre, phrase, tagsFor, topicOf } from "./keywords.mjs";
 import { hookFor, promptFor } from "./hooks.mjs";
 import { pollFact, versusPost } from "./versus.mjs";
 import { rookiePost } from "./rookie.mjs";
+import { countdownPost } from "./countdown.mjs";
 
 const DAY = 86400000;
 const short = (s) => createHash("sha1").update(String(s)).digest("hex").slice(0, 10);
@@ -136,7 +137,7 @@ export function newPost(ctx, kind, id, o) {
 }
 
 /** A song post: the parts every song kind shares. */
-async function songPost(ctx, kind, id, t, o) {
+export async function songPost(ctx, kind, id, t, o) {
   markPosted(ctx.state, songOf(t), { as: id });
   const p = await prepare(ctx, t);
   const { genre, like } = await genreOf(ctx, t, p.info);
@@ -233,7 +234,7 @@ const move = (r) => r.mv === "new" ? "New" : typeof r.mv === "number" ? (r.mv > 
  *   glance  for platforms that take 4 pictures: the hook and the list, five a slide
  *   video   a silent countdown, last place up (the song is added in the app)
  */
-async function listMedia(ctx, base, o) {
+export async function listMedia(ctx, base, o) {
   const looks = [];
   for (const r of o.rows) looks.push({ r, p: await prepare(ctx, r) });
   const genres = [];
@@ -480,11 +481,13 @@ export const versus = (ctx) => versusPost(ctx, { prepare, newPost });
 
 /** A new DJ's rookie card, when they've opted in (rookie.mjs). */
 export const rookie = (ctx) => rookiePost(ctx, { prepare, newPost });
+// The Indie Discotheque 100, before, during and after New Year's Eve (countdown.mjs)
+export const countdown = (ctx) => countdownPost(ctx, { newPost, listMedia, songPost });
 
-export const KINDS = { chart, newweek, rising, fires, wrapped, theme, versus, spotlight, onthisday, busy, rookie };
+export const KINDS = { chart, newweek, rising, fires, wrapped, theme, versus, spotlight, onthisday, busy, rookie, countdown };
 // what a scheduled run tries, in this order: the weekly posts first, so they get the day's budget.
 // On This Day runs inside spotlight, on days without a new release to show.
-export const AUTO = ["chart", "newweek", "rising", "fires", "wrapped", "theme", "versus", "spotlight", "busy", "rookie"];
+export const AUTO = ["countdown", "chart", "newweek", "rising", "fires", "wrapped", "theme", "versus", "spotlight", "busy", "rookie"];
 
 export function setupDirs(ctx) {
   mkdirSync(ctx.out, { recursive: true });

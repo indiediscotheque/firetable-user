@@ -52,6 +52,12 @@ export const HOOKS = {
       stat: (t.plays || 0) >= 10 ? `${plural(t.plays, "play", "plays")} and still going: ${t.a}'s "${t.t}" first played in ${room} ${years} ago today${g ? ` (${g})` : ""}` : null
     };
   },
+  countdown({ t, info }) {
+    return {
+      one: `Number one in ${info.name} for ${info.year}: ${t.a}, "${t.t}"`,
+      keyword: `The song our DJs have loved most: ${t.a}, "${t.t}", number one in ${info.name}`
+    };
+  },
   chart({ rows, top, words, room }) {
     const fresh = rows.filter((r) => r.mv === "new").length;
     return {

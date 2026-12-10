@@ -83,7 +83,9 @@ const ROUTES = {
   // "which takes number one?": a poll where the platform has them, a picture and a question elsewhere
   poll: ["instagram", "facebook", "threads", "bluesky", "mastodon", "telegram", "discord"],
   // the room right now: Stories and the quickest feeds
-  live: ["instagram_story", "facebook_story", "threads", "bluesky", "telegram", "discord"]
+  live: ["instagram_story", "facebook_story", "threads", "bluesky", "telegram", "discord"],
+  // an event (the year-end countdown): a picture in every feed, and a Story
+  event: ["instagram", "facebook", "threads", "bluesky", "mastodon", "pinterest", "telegram", "discord", "instagram_story", "facebook_story"]
 };
 
 // [a day, a week, hours apart] for each platform: a steady few, well under what the
@@ -205,7 +207,8 @@ async function render() {
     if (!post) continue;
     if (!ctx.video) post.media.video = null;
     const targets = [], held = [];
-    for (const t of targetsFor(post)) (withinBudget(state, t, ctx.now) || ctx.force ? targets : held).push(t);
+    // the year-end countdown is one night a year: its posts don't wait for the budgets (countdown.mjs)
+    for (const t of targetsFor(post)) (withinBudget(state, t, ctx.now) || ctx.force || post.urgent ? targets : held).push(t);
     if (!targets.length && held.length) {
       // every platform has had its share: this one waits for another day
       console.log(`held ${post.id} for another day: every budget is full (${held.join(", ")})`);

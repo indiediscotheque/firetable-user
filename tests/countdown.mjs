@@ -1,0 +1,145 @@
+// The year-end countdown on the site (js/countdown-watch.js, js/countdown-stage.js,
+// css/countdown.css, countdown/): the promo in December, the stage during the
+// show (each song's card, number two's last ten seconds, number one's Happy New
+// Year), the promo taking itself down a week after, and the list's own page.
+// Everything is what the hostbot publishes (countdown/info, songToPlay.cd),
+// put in the database emulator here, against the real Content-Security-Policy.
+//
+// Run (Java 21 for the emulators):
+//   cd tests && npm ci && npm run countdown
+// With the emulators already running (a Claude cloud session, CLAUDE.md):
+//   NO_PROXY="localhost,127.0.0.1,::1" node countdown.mjs
+// SHOTS=<folder> saves a picture of each step there.
+// Never deployed. CI: .github/workflows/smoke.yml
+import { mkdirSync } from "fs";
+import { join } from "path";
+import { chromium } from "playwright";
+import { policy, config, putAs, serveSite, launchOptions, sleep, openPage, stubAvatars } from "./harness.mjs";
+import { youtubeSong, room, discover, library } from "./seed.mjs";
+
+const NS = "demo-countdown";
+const put = putAs(NS);
+const { server, SITE } = await serveSite({ csp: policy(), configJs: config(NS) });
+const SHOTS = process.env.SHOTS || "";
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+const now = Date.now();
+const HOUR = 3600000, DAY = 86400000;
+await put("/", { ...room(now, youtubeSong(now)), ...discover(now), ...library(now) });
+
+let failures = 0;
+const check = (ok, msg) => { console.log((ok ? "  PASS " : "  FAIL ") + msg); if (!ok) failures++; };
+
+const info = (o) => ({ key: "2026", year: 2026, name: "The Indie Discotheque 100", size: 100, since: 2012, tz: "America/Chicago",
+  status: "planned", rehearsal: false, first: false, revealed: 0, at: now, ...o });
+const cdSong = (rank, o = {}) => ({
+  ...youtubeSong(now), title: "Song " + rank, artist: "Artist " + rank, djid: "jarvis", djname: "jarvis",
+  cd: { key: "2026", rank, size: 100, name: "The Indie Discotheque 100", year: 2026, s: "s" + rank, a: "Artist " + rank, t: "Song " + rank,
+    djs: 40 - rank % 30, years: 9, y0: 2013, why: "Played by 31 DJs over 9 years", move: 4, last: rank + 4, midnight: now + 3 * HOUR, ...o }
+});
+
+const browser = await chromium.launch(launchOptions());
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await stubAvatars(context);
+const page = await context.newPage();
+const errors = [], violations = [];
+page.on("pageerror", (e) => errors.push(e.message));
+await page.exposeFunction("__cspViolation", (v) => violations.push(v));
+await page.addInitScript(() => document.addEventListener("securitypolicyviolation", (e) => window.__cspViolation(e.violatedDirective + " " + e.blockedURI)));
+const shot = async (name, el) => { if (SHOTS) await (el ? page.locator(el) : page).screenshot({ path: join(SHOTS, name + ".png") }).catch(() => {}); };
+const visible = (sel) => page.$eval(sel, (e) => !e.hidden && !e.closest("[hidden]") && e.getBoundingClientRect().height > 0).catch(() => false);
+const text = (sel) => page.$eval(sel, (e) => e.textContent.trim()).catch(() => "");
+
+try {
+  console.log("-- December: the promo on the stage and atop Discover's Home");
+  await put("/countdown/info", info({ start: now + 20 * DAY, midnight: now + 20 * DAY + 7 * HOUR }));
+  await openPage(page, SITE + "#live");
+  await page.waitForFunction(() => /Smoke Song/.test(document.getElementById("track").textContent), null, { timeout: 30000 });
+  await page.waitForSelector("#cd-pillWrap:not([hidden])", { timeout: 20000 }).catch(() => {});
+  check(/New Year's Eve · The Indie Discotheque 100/.test(await text("#cd-pill")), "the stage's pill says what's coming: " + await text("#cd-pill"));
+  check(/number one at midnight/.test(await page.$eval("#cd-pill", (e) => e.getAttribute("aria-label")).catch(() => "")), "and the whole sentence for screen readers");
+  await shot("1-stage-december", "#djStage");
+  await page.evaluate(() => { location.hash = "#discover"; });
+  await page.waitForSelector("#dBrowse #cd-promo", { timeout: 20000 }).catch(() => {});
+  check(await visible("#cd-promo"), "a card atop Discover's Home");
+  check(/counted down live from .+ on New Year's Eve/.test(await text("#cd-promoText")), "it says when");
+  await shot("2-discover-december", "#dBrowse");
+  await page.click("#cd-promoHide");
+  check(!(await page.$("#cd-promo")), "Hide takes the card away");
+  check(!(await visible("#cd-pillWrap")), "and the pill (both, until the next stage)");
+
+  console.log("-- the day: when it starts, then the decks held");
+  await put("/countdown/info", info({ start: now + 20 * 60000, midnight: now + 7 * HOUR }));
+  await page.evaluate(() => { location.hash = "#live"; });
+  await page.waitForFunction(() => / in \d+:\d\d/.test((document.getElementById("cd-pill") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+  check(/The Indie Discotheque 100 in \d+:\d\d/.test(await text("#cd-pill")), "a new stage brings it back, counting down: " + await text("#cd-pill"));
+
+  console.log("-- the show: each song's card");
+  await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 37 }));
+  await put("/songToPlay", cdSong(37));
+  await page.waitForFunction(() => (document.getElementById("cd-num") || {}).textContent === "37", null, { timeout: 15000 }).catch(() => {});
+  check(await visible("#cd-card"), "the card is on the stage");
+  check(await text("#cd-of") === "of 100" && /▲ 4 from #41/.test(await text("#cd-move")), "its place, of how many, how it moved");
+  check(/Played by 31 DJs over 9 years/.test(await text("#cd-why")) && /#1 in 2:5\d:\d\d/.test(await text("#cd-clock")), "why it's there, and the time to number one");
+  check(/Number 37 in The Indie Discotheque 100: Artist 37, Song 37\. ▲ 4 from #41\./.test(await text("#cd-say")), "screen readers hear it");
+  check(!(await visible("#cd-pillWrap")), "no pill while the card is up");
+  await shot("3-stage-37", "#djStage");
+  await put("/songToPlay", cdSong(7, { move: "new" }));
+  await page.waitForFunction(() => (document.getElementById("cd-num") || {}).textContent === "7", null, { timeout: 15000 }).catch(() => {});
+  check(await page.$eval("#cd-card", (e) => e.classList.contains("is-top")), "the top ten wear gold");
+  check(await text("#cd-move") === "New entry", "a new entry says so");
+  await shot("4-stage-top10", "#djStage");
+
+  console.log("-- midnight: number two's last ten seconds, then number one");
+  await put("/songToPlay", { ...cdSong(2), started: Date.now() - 200 * 1000, duration: 206 });
+  await page.waitForSelector("#cd-finale:not([hidden])", { timeout: 10000 }).catch(() => {});
+  check(await visible("#cd-finale") && /^(10|[1-9])$/.test(await text("#cd-finale-n")), "the last ten seconds count down across the stage: " + await text("#cd-finale-n"));
+  await shot("5-stage-finale", "#djStage");
+  await put("/songToPlay", { ...cdSong(1), started: Date.now() });
+  await page.waitForSelector("#cd-party:not([hidden])", { timeout: 10000 }).catch(() => {});
+  check(await visible("#cd-party") && await text("#cd-party-text") === "Happy New Year", "Happy New Year as number one starts");
+  await sleep(1200);
+  await shot("6-stage-one", "#djStage");
+  check(await page.$eval("#cd-card", (e) => e.classList.contains("is-one")), "number one's card wears its crown");
+
+  console.log("-- after: the list, for a week, then nothing");
+  await put("/countdown/info", info({ status: "done", start: now - 8 * HOUR, midnight: now - HOUR, revealed: 100 }));
+  await put("/songToPlay", youtubeSong(Date.now()));
+  await page.waitForFunction(() => /The 2026 list/.test((document.getElementById("cd-pill") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+  check(/The 2026 list · The Indie Discotheque 100/.test(await text("#cd-pill")), "after number one: the whole list");
+  check(!(await visible("#cd-card")), "the card goes with the countdown's last song");
+  await put("/countdown/info", info({ status: "done", start: now - 9 * DAY, midnight: now - 8 * DAY, revealed: 100 }));
+  await page.waitForFunction(() => { const w = document.getElementById("cd-pillWrap"); return !w || w.hidden; }, null, { timeout: 40000 }).catch(() => {});
+  check(!(await visible("#cd-pillWrap")) && !(await page.$("#cd-promo")), "a week after, it has taken itself down");
+
+  console.log("-- the list's page");
+  const rows = {};
+  for (let r = 1; r <= 100; r++) rows[r] = { rank: r, s: "s" + r, a: "Artist " + r, t: "Song " + r, type: 1, cid: "dQw4w9WgXcQ", why: "Played by " + (120 - r) + " DJs over 9 years", move: r % 4 ? 3 : "new", last: r + 3 };
+  await put("/countdown/years/2026", rows);
+  await openPage(page, SITE + "countdown/");
+  await page.waitForSelector("#cdp-list .cdp-row", { timeout: 20000 }).catch(() => {});
+  check(await page.$$eval("#cdp-list .cdp-row", (r) => r.length) === 100, "all 100, number one first");
+  check(/^1Artist 1|Song 1/.test(await text("#cdp-list .cdp-row")), "number one leads");
+  check(await text("#cdp-status") === "The 2026 list.", "it says which year");
+  await shot("7-page", null);
+  await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 30 }));
+  const live = {};
+  for (let r = 71; r <= 100; r++) live[r] = rows[r];
+  await put("/countdown/years/2026", live);
+  await openPage(page, SITE + "countdown/?year=2026");
+  await page.waitForSelector("#cdp-list .cdp-wait", { timeout: 20000 }).catch(() => {});
+  check(/Numbers 1 to 70 play on the night/.test(await text("#cdp-list .cdp-wait")), "while it's on: what's still to come, then what has played");
+  check(/On now, live in the room and on the radio: 30 of 100 played/.test(await text("#cdp-status")), "and how far along");
+  await shot("8-page-live", null);
+
+  check(!errors.length, "no script errors" + (errors.length ? ": " + errors.join(" | ") : ""));
+  check(!violations.length, "nothing the Content-Security-Policy blocks" + (violations.length ? ": " + violations.join(" | ") : ""));
+} catch (e) {
+  console.log("  FAIL " + (e.stack || e.message));
+  failures++;
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(failures ? "\n" + failures + " COUNTDOWN CHECK(S) FAILED" : "\ncountdown: all passed");
+process.exit(failures ? 1 : 0);
