@@ -1,0 +1,65 @@
+/* "Open this link?" (js/link-guard.js adds this the first time it loads):
+   the site's name, the whole address, what to know about it, and what Google
+   Safe Browsing said. As a warning (a listed site) it turns red. */
+.lg-box {
+    & .modalBox { width: min(32rem, calc(100vw - 2rem)); }
+    & .modalContent { display: block; overflow-y: auto; }
+
+    & .lg-lead { margin: 0 0 0.25rem; color: var(--color-text-muted); }
+
+    & .lg-host {
+        margin: 0 0 0.25rem;
+        font-size: var(--fs-h2, 1.25rem);
+        font-weight: 700;
+        overflow-wrap: anywhere;
+        color: var(--color-text-light);
+    }
+
+    & .lg-url {
+        margin: 0 0 var(--pad2);
+        padding: 0.5rem;
+        font-family: var(--font-numbers);
+        font-size: var(--fs-meta);
+        overflow-wrap: anywhere;
+        max-height: 6rem;
+        overflow: auto;
+        background: var(--field-bg);
+        border-radius: var(--radius-row);
+    }
+
+    & .lg-notes {
+        margin: 0 0 var(--pad2);
+        padding-left: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    & .lg-note-program, & .lg-note-borrowed, & .lg-note-alphabet { color: var(--color-danger-text); }
+
+    & .lg-verdict {
+        margin: 0 0 var(--pad2);
+        padding: 0.5rem 0.625rem;
+        border-left: 3px solid rgba(var(--ink-rgb), 0.25);
+        border-radius: var(--radius-row);
+        background: rgba(var(--ink-rgb), 0.05);
+
+        &[hidden] { display: none; }
+        &.is-clean { border-left-color: var(--color-success); }
+        &.is-failed { border-left-color: var(--color-accent); }
+        &.is-listed {
+            border-left-color: var(--color-danger);
+            color: var(--color-danger-text);
+            background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+            font-weight: 600;
+        }
+    }
+
+    & .settingline[hidden] { display: none; }
+
+    & .modal-actions { flex-wrap: wrap; margin-top: var(--pad2); }
+
+    & .modal-actions .butt { padding: 0.5rem 1rem; min-height: 2.25rem; }
+
+    &.is-danger .modalHeader h2 { color: var(--color-danger-text); }
+}

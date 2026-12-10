@@ -4,7 +4,7 @@
 # and folder is included, files are sent as they are in git (the scripts and
 # stylesheets minified, below), nothing
 # on the server is deleted, and config.js, api/soundcloud-config.php,
-# api/lastfm-config.php, api/audience-config.php and api/imgbb-config.php
+# api/lastfm-config.php, api/audience-config.php, api/imgbb-config.php and api/safebrowsing-config.php
 # (which live only on the server) are never touched.
 # Before uploading, it checks the target folder already holds config.js, so a
 # wrong path or login stops the publish instead of copying the site somewhere
@@ -56,6 +56,12 @@
 #   IMGBB_API_KEY       ImgBB API key (https://api.imgbb.com/)
 # When set, the deploy writes api/imgbb-config.php on the server from it, the
 # same way. Then turn the picture button on in config.js: imageUploads: true.
+#
+# Optional repository secret for checking chat links (api/safebrowsing.php):
+#   SAFE_BROWSING_API_KEY  a Google API key with the Safe Browsing API on
+# When set, the deploy writes api/safebrowsing-config.php on the server from
+# it, the same way, and "Open this link?" says what Google Safe Browsing
+# knows of a link. Without it, the warning shows without that.
 #
 # Optional repository variables (same page, "Variables" tab):
 #   BROADCAST_PAL_URL   Broadcast Pal's page (id-broadcast-pal), e.g.
@@ -398,6 +404,56 @@ jobs:
             || echo "::warning::Couldn't make api/imgbb-config.php owner-only; api/.htaccess still keeps it off the web."
           echo "api/imgbb-config.php written."
 
+      - name: Write the Safe Browsing key (api/safebrowsing-config.php)
+        env:
+          SAFE_BROWSING_API_KEY: ${{ secrets.SAFE_BROWSING_API_KEY }}
+        run: |
+          remote() { lftp -c "open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; $1"; }
+          target="$DEST/api/safebrowsing-config.php"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          have=0
+          if remote "cls -1 \"$target\"" >/dev/null 2>&1; then
+            remote "get \"$target\" -o \"$work/current\""
+            have=1
+          fi
+          if [ -z "$SAFE_BROWSING_API_KEY" ]; then
+            if [ "$have" = 1 ]; then
+              echo "No SAFE_BROWSING_API_KEY secret; using the safebrowsing-config.php already on the server."
+            else
+              echo "Links in chat aren't checked with Google Safe Browsing: no SAFE_BROWSING_API_KEY secret (or api/safebrowsing-config.php on the server)."
+            fi
+            exit 0
+          fi
+          if ! printf '%s' "$SAFE_BROWSING_API_KEY" | grep -Eqx '[A-Za-z0-9_-]{30,64}'; then
+            echo "::error::SAFE_BROWSING_API_KEY should be a Google API key (39 letters, digits, - and _, starting AIza)."
+            exit 1
+          fi
+          if [ "$have" = 1 ] && ! grep -q 'firetable-deploy-managed' "$work/current"; then
+            echo "::notice::api/safebrowsing-config.php on the server was made by hand, so it was left as is (the secret is not used). Delete it to let the deploy manage it."
+            exit 0
+          fi
+          php -r '
+            echo "<?php\n";
+            echo "// firetable-deploy-managed: written by the deploy from the SAFE_BROWSING_API_KEY\n";
+            echo "// repository secret. Change that, not this file.\n";
+            echo "return ", var_export(["api_key" => getenv("SAFE_BROWSING_API_KEY")], true), ";\n";
+          ' > "$work/new"
+          php -l "$work/new" >/dev/null
+          if [ "$have" = 1 ] && cmp -s "$work/current" "$work/new"; then
+            echo "api/safebrowsing-config.php is up to date."
+            exit 0
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: api/safebrowsing-config.php would be written."
+            exit 0
+          fi
+          remote "mkdir -p \"$DEST/api\"" >/dev/null 2>&1 || true
+          remote "put \"$work/new\" -o \"$target\""
+          remote "chmod 600 \"$target\"" >/dev/null 2>&1 \
+            || echo "::warning::Couldn't make api/safebrowsing-config.php owner-only; api/.htaccess still keeps it off the web."
+          echo "api/safebrowsing-config.php written."
+
       - name: Write the radio listeners' address (api/audience-config.php)
         env:
           BROADCAST_PAL_URL: ${{ vars.BROADCAST_PAL_URL }}
@@ -462,7 +518,7 @@ jobs:
             --exclude-glob .git/ --exclude-glob .github/ --exclude-glob tools/ --exclude-glob tests/ \
             --exclude-glob node_modules/ --exclude-glob package.json --exclude-glob package-lock.json \
             --exclude-glob eslint.config.mjs --exclude-glob .gitignore --exclude-glob .DS_Store \
-            --exclude-glob config.js --exclude-glob soundcloud-config.php --exclude-glob lastfm-config.php --exclude-glob audience-config.php --exclude-glob imgbb-config.php \
+            --exclude-glob config.js --exclude-glob soundcloud-config.php --exclude-glob lastfm-config.php --exclude-glob audience-config.php --exclude-glob imgbb-config.php --exclude-glob safebrowsing-config.php \
             --exclude-glob README.md --exclude-glob CLAUDE.md --exclude-glob docs/ --exclude-glob music/"
           # Pages last: a visitor loading the site mid-upload gets either the
           # old pages or new pages whose scripts and styles are already there
@@ -561,6 +617,19 @@ jobs:
             *'"ready":true'*) echo "Pictures in chat are set up." ;;
             *'"ready":false'*) echo "api/imgbb.php is live without an ImgBB key, so pictures in chat are off (add the IMGBB_API_KEY repository secret to turn them on)." ;;
             *) echo "::warning::api/imgbb.php didn't answer as expected: ${body:0:200}" ;;
+          esac
+
+      - name: Check the link checker (api/safebrowsing.php)
+        if: env.DRY_RUN != 'true'
+        run: |
+          [ -n "$SITE_URL" ] || { echo "No SITE_URL; skipped."; exit 0; }
+          home=$(curl -s -L --max-redirs 5 -o /dev/null -m 20 -w '%{url_effective}' "$SITE_URL" || true)
+          [ -n "$home" ] || { echo "::warning::Couldn't reach $SITE_URL to check the Safe Browsing proxy."; exit 0; }
+          body=$(curl -s -m 20 "${home%/}/api/safebrowsing.php" || true)
+          case "$body" in
+            *'"ready":true'*) echo "Links in chat are checked with Google Safe Browsing." ;;
+            *'"ready":false'*) echo "api/safebrowsing.php is live without a key, so the link warning shows without Google's verdict (add the SAFE_BROWSING_API_KEY repository secret to turn it on)." ;;
+            *) echo "::warning::api/safebrowsing.php didn't answer as expected: ${body:0:200}" ;;
           esac
 
       - name: Check the people list's counts (api/audience.php)
@@ -663,7 +732,7 @@ jobs:
           count=0
           while IFS= read -r -d '' f; do
             case "$f" in
-              config.js|api/soundcloud-config.php|api/lastfm-config.php|api/audience-config.php|api/imgbb-config.php|.htaccess|.htaccess.firetable-previous|README.md|CLAUDE.md|.gitignore|.github/*|docs/*|tools/*|tests/*|node_modules/*|package.json|package-lock.json|eslint.config.mjs|*.DS_Store) continue ;;
+              config.js|api/soundcloud-config.php|api/lastfm-config.php|api/audience-config.php|api/imgbb-config.php|api/safebrowsing-config.php|.htaccess|.htaccess.firetable-previous|README.md|CLAUDE.md|.gitignore|.github/*|docs/*|tools/*|tests/*|node_modules/*|package.json|package-lock.json|eslint.config.mjs|*.DS_Store) continue ;;
             esac
             printf 'rm -f "%s/%s"\n' "$DEST" "$f" >> "$script"
             echo "Removing $f"

@@ -1,6 +1,6 @@
 /**
  * chat-images.js — image links shown as pictures in chat ("Show images in
- * chat", Settings → Chat; off by default, remembered on this device).
+ * chat", Settings → Chat; on by default, remembered on this device).
  *
  * - Which links are pictures: only links to a trusted image host (TRUSTED
  *   below: the big image, GIF, social and music-art hosts, and this site).
@@ -156,6 +156,7 @@ firetable.chatImages = (function () {
   /** A plain link again, as linkify makes them. */
   function plainLink(href) {
     var a = document.createElement("a");
+    a.className = "userLink";
     a.href = href;
     a.target = "_blank";
     a.rel = "noopener noreferrer";

@@ -4,9 +4,9 @@
 # (tools/size-budget.mjs), that no script uses more jQuery than before
 # (tools/jquery-budget.mjs), that files and functions stay within their size
 # (tools/line-limits.mjs), that pages keep the interface's floor (tools/ui-tells.mjs), a PHP syntax
-# check on the API proxies and that their patterns compile (tools/php-patterns.php), and that the CSP in .htaccess covers every
+# check on the API proxies, that their patterns compile (tools/php-patterns.php) and how the link checker reads Google (tools/safebrowsing-test.php), and that the CSP in .htaccess covers every
 # published path. Run the same locally with:
-#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node --test tools/ui-tells.test.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/social/social.test.mjs && node tools/social/run.mjs check && php -l api/*.php && php tools/php-patterns.php && python3 .github/scripts/check-htaccess-scope.py
+#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node --test tools/ui-tells.test.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/social/social.test.mjs && node tools/social/run.mjs check && php -l api/*.php && php tools/php-patterns.php && php tools/safebrowsing-test.php && python3 .github/scripts/check-htaccess-scope.py
 
 name: Lint
 
@@ -83,6 +83,7 @@ jobs:
         run: |
           for f in api/*.php api/*.php.example; do php -l "$f"; done
           php tools/php-patterns.php
+          php tools/safebrowsing-test.php
 
       - name: CSP scope in .htaccess
         run: python3 .github/scripts/check-htaccess-scope.py

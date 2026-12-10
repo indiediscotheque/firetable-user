@@ -1,0 +1,36 @@
+<?php
+/*
+ * Settings for api/safebrowsing.php (the "Open this link?" warning asks
+ * Google Safe Browsing about links posted in the chat).
+ *
+ * 1.) in Google Cloud, turn on the "Safe Browsing API" for a project and make
+ *     an API key for it (APIs & Services → Credentials); restrict the key to
+ *     that API
+ * 2.) copy this file to safebrowsing-config.php (same folder)
+ * 3.) fill in the key
+ *
+ * Or skip this file: set the SAFE_BROWSING_API_KEY repository secret on
+ * GitHub and the deploy writes safebrowsing-config.php for you.
+ *
+ * Google offers the Safe Browsing API for non-commercial use. Without a key,
+ * the warning still shows, without Google's verdict.
+ *
+ * safebrowsing-config.php is git-ignored and only ever lives on the server.
+ * The env var SAFE_BROWSING_API_KEY works too and takes priority.
+ */
+return [
+    'api_key' => 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+
+    // Optional. Lookups allowed per visitor IP address: [requests, seconds].
+    // Default [300, 3600]. false turns it off.
+    // 'rate_limit' => [300, 3600],
+
+    // Optional. Other sites allowed to use this proxy (see safeBrowsingProxyURL
+    // in config.js). Requests from any other website are refused.
+    // 'allowed_origins' => ['https://example.com'],
+
+    // Optional. Private folder for the rate limit counters and cached
+    // answers. Default: a folder in the system temp directory that only this
+    // account can read.
+    // 'cache_dir' => '/home/youruser/.firetable-cache',
+];

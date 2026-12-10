@@ -56,5 +56,8 @@ var ftconfigs = {
   // lastfmProxyURL: "https://example.com/api/lastfm.php", // optional, only if the proxy lives on another host
   // The people list's guests and radio listeners come from api/audience.php.
   // See api/audience-config.php.example.
-  // audienceURL: "https://example.com/api/audience.php" // optional, only if it lives on another host
+  // audienceURL: "https://example.com/api/audience.php", // optional, only if it lives on another host
+  // "Open this link?" asks Google Safe Browsing about a chat link through api/safebrowsing.php, which keeps
+  // the key on the server. See api/safebrowsing-config.php.example; without a key the warning shows without it.
+  // safeBrowsingProxyURL: "https://example.com/api/safebrowsing.php" // optional, only if the proxy lives on another host
 };

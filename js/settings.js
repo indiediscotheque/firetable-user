@@ -37,6 +37,18 @@ firetable.ui = firetable.ui || {};
     return fallback;
   }
 
+  /**
+   * Pictures in chat came on by default on December 10, 2026, once only
+   * trusted image hosts could show (js/chat-images.js). Before then the
+   * default "off" was saved on every device, so each device gets the new
+   * default once; turned off after that, it stays off.
+   */
+  function imagesOnOnce() {
+    if (localStorage[STORAGE.showImagesOn]) return;
+    localStorage[STORAGE.showImages] = true;
+    localStorage[STORAGE.showImagesOn] = "1";
+  }
+
   /** Older versions saved mention notifications under the key "undefined": move it. */
   function moveLegacyNotify() {
     var legacy = localStorage["undefined"];
@@ -68,8 +80,11 @@ firetable.ui = firetable.ui || {};
     check("mediaDisableToggle", firetable.disableMediaPlayback);
     if (firetable.disableMediaPlayback) firetable.ui.hidePlayerControls();
 
-    firetable.showImages = readSetting(STORAGE.showImages, false);
+    imagesOnOnce();
+    firetable.showImages = readSetting(STORAGE.showImages, true);
     check("showImagesToggle", firetable.showImages);
+    firetable.linkAsk = readSetting(STORAGE.linkAsk, true);
+    check("linkAskToggle", firetable.linkAsk);
     firetable.showGifs = readSetting(STORAGE.showGifs, true);
     check("showGifsToggle", firetable.showGifs);
     firetable.chatImages.syncGifToggle();
@@ -334,9 +349,28 @@ firetable.ui = firetable.ui || {};
     });
   }
 
+  /**
+   * "Ask before opening links to other sites" (js/link-guard.js), and
+   * forgetting the sites this device was told to always open (the button
+   * shows once there are some: js/link-guard.js unhides it).
+   */
+  function bindLinkAsk() {
+    keepToggle('linkAskToggle', STORAGE.linkAsk, 'linkAsk');
+    var forget = byId('linkTrustForget');
+    if (!forget) return;
+    var list = localStorage[STORAGE.linkTrust];
+    forget.hidden = !list || list === "[]";
+    forget.addEventListener('click', function () {
+      localStorage.removeItem(STORAGE.linkTrust);
+      forget.hidden = true;
+      firetable.ui.toast("Links to those sites will ask first again.", "notice");
+    });
+  }
+
   /** Bind Settings' controls (once, from setupMiscEvents). */
   firetable.ui.setupSettings = function () {
     bindToggles();
+    bindLinkAsk();
     bindPrivacy();
     bindLooks();
     bindAvatars();
