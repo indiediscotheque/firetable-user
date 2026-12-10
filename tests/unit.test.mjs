@@ -491,8 +491,10 @@ test("chat: image links become inline images only with Show images on", async ()
   const sneaky = await chat(`https://i.imgur.com/a.png"onerror="alert(1)`, true);
   assert.deepEqual(sneaky.handlers, []);
   const elsewhere = await chat("https://example.com/cat.png", true);
-  assert.deepEqual(elsewhere.imgs, [], "a picture on an untrusted host stays a link");
-  assert.equal(elsewhere.links[0].href, "https://example.com/cat.png");
+  assert.deepEqual(elsewhere.imgs, ["https://wsrv.nl/?w=1200&h=800&fit=inside&we&n=-1&url=https%3A%2F%2Fexample.com%2Fcat.png"],
+    "a picture on another host comes through wsrv.nl");
+  assert.equal(elsewhere.links[0].href, "https://example.com/cat.png", "and still links to what was posted");
+  assert.match(elsewhere.html, /alt="Image from example.com"/);
 });
 
 test("chatImages.src: http(s) images on trusted image hosts only", async () => {
@@ -521,13 +523,19 @@ test("chatImages.src: http(s) images on trusted image hosts only", async () => {
   assert.match(r[21] || "", /\/img\/idlogo\.png$/, "this site's own pictures show");
 });
 
-test("chatImages.src: a picture on any other host stays a link, lookalikes included", async () => {
+test("chatImages.src: a picture on any other host comes through wsrv.nl, lookalikes included; a page there stays a link", async () => {
   const r = await run(() => [
-    "https://example.com/cat.png", "https://evil.test/a.gif", "https://imgur.com.evil.test/a.png", "https://evilimgur.com/a.png",
-    "https://i.imgur.com@evil.test/a.png", "https://user:pw@i.imgur.com/a.png", "https://x.fastly.net/a.png", "https://abc.cloudfront.net/a.png",
-    "https://sites.googleusercontent.com/a.png", "https://i.imgur.com./a.png", "https://I.IMGUR.COM/a.png"
+    "https://example.com/cat.png", "http://evil.test/a.gif?x=1&y=\"2\"", "https://imgur.com.evil.test/a.png", "https://evilimgur.com/a.png",
+    "https://i.imgur.com@evil.test/a.png", "https://user:pw@i.imgur.com/a.png", "https://x.fastly.net/a.SVG", "https://evil.test/page",
+    "https://evil.test/gifs/cat-xT9IgG50Fb7Mi0prBC", "https://i.imgur.com./a.png", "https://I.IMGUR.COM/a.png"
   ].map((u) => firetable.chatImages.src(u)));
-  assert.deepEqual(r, [null, null, null, null, null, null, null, null, null, "https://i.imgur.com./a.png", "https://i.imgur.com/a.png"]);
+  const via = (u) => "https://wsrv.nl/?w=1200&h=800&fit=inside&we&n=-1&url=" + encodeURIComponent(u);
+  assert.deepEqual(r, [
+    via("https://example.com/cat.png"), via("http://evil.test/a.gif?x=1&y=%222%22"), via("https://imgur.com.evil.test/a.png"), via("https://evilimgur.com/a.png"),
+    null, null, via("https://x.fastly.net/a.SVG"), null,
+    null, "https://i.imgur.com./a.png", "https://i.imgur.com/a.png"
+  ]);
+  assert.ok(r.filter(Boolean).every((u) => !/["'<> ]/.test(u)), "safe in an attribute");
 });
 
 test("chat: a hosted image links to the page posted, shows the picture, and loads privately", async () => {

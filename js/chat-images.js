@@ -2,12 +2,17 @@
  * chat-images.js — image links shown as pictures in chat ("Show images in
  * chat", Settings → Chat; on by default, remembered on this device).
  *
- * - Which links are pictures: only links to a trusted image host (TRUSTED
- *   below: the big image, GIF, social and music-art hosts, and this site).
- *   A picture loads from the viewer's browser, so a host the poster runs
- *   would learn every viewer's address and when they were in the room, and
- *   could send a file big enough to bog the chat down. Links anywhere else
- *   stay links. On a trusted host: a link to an image file (jpg, png, gif,
+ * - Which links are pictures, and where they load from. A picture loads
+ *   from the viewer's browser, so a host the poster runs would learn every
+ *   viewer's address and when they were in the room, and could send a file
+ *   big enough to bog the chat down. So only a trusted image host (TRUSTED
+ *   below: the big image, GIF, social and music-art hosts, and this site) is
+ *   loaded from directly. A link to an image file anywhere else comes
+ *   through wsrv.nl (VIA: an open-source image proxy), which fetches it
+ *   itself and sends it at most 1200×800 (never enlarged; GIFs stay
+ *   animated), so that host never sees who looks; if wsrv.nl can't fetch
+ *   it, it's a link again. Other links stay links (a page's picture can't be
+ *   known without fetching the page). On a trusted host: a link to an image file (jpg, png, gif,
  *   webp, avif, svg, bmp, apng), plus page links whose picture is at a
  *   known address: Imgur ("imgur.com/abc123", ".gifv"), Giphy
  *   ("giphy.com/gifs/…-id"), Unsplash, X ("?format=jpg"), Bluesky, and
@@ -55,6 +60,7 @@ firetable.chatImages = (function () {
     // an image proxy: it fetches the picture itself, so the poster's server never sees a viewer
     "wsrv.nl", "images.weserv.nl"
   ];
+  var VIA = "https://wsrv.nl/?w=1200&h=800&fit=inside&we&n=-1&url=";
   var X_FORMAT = /^(?:jpe?g|png|gif|webp)$/i; // pbs.twimg.com/media/ID?format=jpg
 
   /** A URL object for an http(s) link, or null. */
@@ -93,15 +99,16 @@ firetable.chatImages = (function () {
   }
 
   /**
-   * The picture to show for a chat link, or null when it isn't one (or
-   * isn't on a trusted host).
+   * The picture to show for a chat link, or null when it isn't one: from
+   * a trusted host itself, or an image file anywhere else through wsrv.nl.
    * @param {string} raw - the link as posted
    * @returns {string|null} a normalized http(s) address, safe in an attribute
    */
   function src(raw) {
     var u = parse(raw);
-    if (!u || u.username || u.password || !trusted(u)) return null;
-    return IMAGE_FILE.test(u.pathname) ? u.href : hosted(u);
+    if (!u || u.username || u.password) return null;
+    if (trusted(u)) return IMAGE_FILE.test(u.pathname) ? u.href : hosted(u);
+    return IMAGE_FILE.test(u.pathname) ? VIA + encodeURIComponent(u.href) : null;
   }
 
   /** A GIF from the GIF picker (KLIPY), which "Show GIFs in chat" can keep as a link. */
