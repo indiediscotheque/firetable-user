@@ -204,7 +204,7 @@ test("discoverCountdown: the year-end countdown in Discover (js/discover-countdo
   assert.match(r.page, /The 2026 list.*Counted down live in the room and on the radio on New Year's Eve 2026/);
   assert.match(r.page, /<li>3 songs<\/li><li>Number one: A1, T1<\/li><li>1 bonus song<\/li>/);
   assert.match(r.page, /<button data-list="countdown-up">Count it down<\/button>.*data-list="countdown".*From number one.*href="countdown\/\?year=2026" target="_blank"/);
-  assert.match(r.page, /<a class="d-chip on" href="#discover\/countdown\/2026" aria-current="page">2026<\/a><a class="d-chip" href="#discover\/countdown\/2025">2025<\/a>/, "every year (not a rehearsal), newest first");
+  assert.match(r.page, /<nav class="d-seg d-cdyears" aria-label="Year"><a class="d-segbtn on" href="#discover\/countdown\/2026" aria-current="page">2026<\/a><a class="d-segbtn" href="#discover\/countdown\/2025">2025<\/a>/, "every year (not a rehearsal), newest first");
   assert.match(r.page, /#1 A1 - T1 \+ann \| <span class="d-mv up" title="Up 2 from number 3 last year">.*Played by 30 DJs/);
   assert.match(r.page, /#2 A2 - T2 \| <span class="d-mv new" title="New entry">/);
   assert.match(r.page, /#3 A3 - T3 \| <span class="d-mv down".*Couldn't be played on the night/);

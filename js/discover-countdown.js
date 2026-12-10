@@ -199,13 +199,25 @@ firetable.discoverCountdown = (function () {
     return "Counted down live in the room and on the radio on New Year's Eve " + y + ", with number one at midnight.";
   }
 
-  /** The other years, as chips (the one shown lit). */
+  /**
+   * Every year, newest first, as one segmented row like Charts' periods above
+   * it (the one shown lit); it scrolls sideways where they don't all fit, the
+   * one shown brought into view once the page is drawn.
+   */
   function yearChips(c, y) {
     var all = years(c);
     if (all.length < 2) return "";
-    return '<nav class="d-chips d-cdyears" aria-label="Year">' + all.map(function (x) {
-      return '<a class="d-chip' + (x === y ? " on" : "") + '" href="' + c.deps.hrefTo("discover/countdown/" + x) + '"' + (x === y ? ' aria-current="page"' : "") + ">" + c.esc(x) + "</a>";
+    setTimeout(showYear, 0);
+    return '<nav class="d-seg d-cdyears" aria-label="Year">' + all.map(function (x) {
+      return '<a class="d-segbtn' + (x === y ? " on" : "") + '" href="' + c.deps.hrefTo("discover/countdown/" + x) + '"' + (x === y ? ' aria-current="page"' : "") + ">" + c.esc(x) + "</a>";
     }).join("") + "</nav>";
+  }
+  /** The year shown, in view in its row (an early year on a phone is past the right edge). */
+  function showYear() {
+    var row = document.querySelector("#dBrowse .d-cdyears"), on = row && row.querySelector(".on");
+    if (!on || row.scrollWidth <= row.clientWidth) return;
+    var left = on.offsetLeft, right = left + on.offsetWidth;
+    if (left < row.scrollLeft || right > row.scrollLeft + row.clientWidth) row.scrollLeft = left - (row.clientWidth - on.offsetWidth) / 2;
   }
 
   /** The buttons for the whole list: counted down (and saved), from number one, live on the night, and how it's made. */
