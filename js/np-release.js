@@ -1,0 +1,84 @@
+/**
+ * np-release.js — the song's original release on the stage, under its artist
+ * (js/room.js calls it with each song's facts, tagUpdate). Like Intergalactic
+ * FM's now playing: where the artist is from, the album, the label and its
+ * catalog number, the year (firetable-hostbot, README "every song's release").
+ */
+firetable.npRelease = (function () {
+  "use strict";
+  var TIERS = ["full", "noCat", "noAlbum", "yearFirst"];
+  var shown = null;
+
+  function country(cc) {
+    try { return window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(["en"], { type: "region" }).of(cc) : cc; } catch (e) { return cc; }
+  }
+
+  /** The line's parts for one way of fitting it: everything, then less (the year is never what's cut). */
+  function build(el, rel, tier) {
+    el.textContent = "";
+    var add = function (tag, cls, text, hide) {
+      var s = document.createElement(tag);
+      s.className = cls;
+      s.textContent = text;
+      if (hide) s.setAttribute("aria-hidden", "true");
+      el.appendChild(s);
+      return s;
+    };
+    var sep = function () { add("span", "np-rel-sep", " · ", true); };
+    var cc = /^[A-Z]{2}$/.test(rel.cc || "") ? rel.cc : null;
+    if (cc) {
+      var f = add("span", "np-rel-flag", String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65), true);
+      if (window.twemoji) { try { twemoji.parse(f); } catch (e) { /* Windows draws the letters */ } }
+    }
+    var label = rel.l ? (rel.l === "self-released" ? "Self-released" : rel.l) : null;
+    var parts = [];
+    if (rel.alb && (tier === "full" || tier === "noCat")) parts.push(function () { add("cite", "np-rel-album", rel.alb); });
+    if (label) parts.push(function () { add("span", "np-rel-label", label); if (rel.cat && tier === "full") add("span", "np-rel-cat", " " + rel.cat); });
+    if (rel.y) parts[tier === "yearFirst" ? "unshift" : "push"](function () { add("span", "np-rel-year", String(rel.y)); });
+    parts.forEach(function (p, i) { if (i) sep(); p(); });
+  }
+
+  /** The line's whole, for its title and for screen readers. */
+  function whole(rel) {
+    var cc = /^[A-Z]{2}$/.test(rel.cc || "") ? rel.cc : null;
+    var label = rel.l ? (rel.l === "self-released" ? "Self-released" : rel.l) + (rel.cat ? " " + rel.cat : "") : null;
+    return (cc ? "From " + country(cc) + ". " : "") + [rel.alb, label, rel.y].filter(Boolean).join(" · ");
+  }
+
+  /** As much as fits: the whole line, then without the catalog number, then without the album, then the year first. */
+  function fit() {
+    var el = document.getElementById("npRelease");
+    if (!el || el.hidden || !shown) return;
+    for (var i = 0; i < TIERS.length; i++) {
+      build(el, shown, TIERS[i]);
+      if (el.scrollWidth <= el.clientWidth + 1) break;
+    }
+  }
+
+  /**
+   * The song's original release under its artist, as a record listing gives it
+   * (the bot's tagUpdate release): the artist's flag, the album, the label and
+   * its catalog number, the year. One line, fitted to the room it has.
+   * @param {?{y: number, alb: string, l: string, cat: string, cc: string}} rel
+   */
+  function render(rel) {
+    var el = document.getElementById("npRelease");
+    if (!el) return;
+    shown = rel && (rel.y || rel.l || rel.alb) ? rel : null;
+    el.hidden = !shown;
+    el.textContent = "";
+    if (!shown) { el.removeAttribute("title"); el.removeAttribute("aria-label"); return; }
+    el.title = whole(shown);
+    el.setAttribute("aria-label", whole(shown));
+    el.setAttribute("role", "note");
+    fit();
+  }
+
+  var resizing = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizing);
+    resizing = setTimeout(fit, 150);
+  });
+
+  return { render: render, fit: fit };
+})();

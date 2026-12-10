@@ -2262,9 +2262,44 @@ body.screen:not(.yt-stalled) #nowplaying {
     color: rgba(255, 255, 255, 0.8);
 }
 
+/* The song's original release (js/np-release.js), right under its
+   artist and above the room's history: what the record is comes before what
+   the room did with it. One line, a little brighter than the history; the
+   album in italics as a listing sets a title, the catalog number in the
+   figures' face and dimmer, as printed on a sleeve's spine. Narrower, it
+   lets go of the catalog number, then the album, and puts the year first so
+   that's never what's cut (js/np-release.js); its title has all of it. */
+.np-release {
+    margin: calc(-1 * var(--pad2) + 0.125rem) 0 var(--pad2);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 0.3rem rgba(0, 0, 0, 0.6);
+}
+
+.np-rel-flag { margin-right: 0.35em; }
+.np-rel-flag img.emoji { width: 1.1em; height: 1.1em; margin: 0; vertical-align: -0.15em; }
+.np-rel-album { font-style: italic; }
+.np-rel-sep { color: rgba(255, 255, 255, 0.5); }
+.np-rel-cat { font-family: var(--font-numbers); font-size: 0.92em; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.62); }
+.np-rel-year { font-variant-numeric: tabular-nums; }
+
+
+
 #playCount,
 #firstPlay {
     margin-right: var(--pad2);
+}
+
+/* the room's history shares lines where there's room ("412 plays  first Mar 2,
+   2012 by girlkris"), so the song's release line above it costs no height */
+#plays {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
 }
 
 #playCount:empty,
@@ -2275,12 +2310,14 @@ body.screen:not(.yt-stalled) #nowplaying {
 
 #track,
 #artist,
+#npRelease,
 #plays {
     transition: opacity 180ms ease, transform 180ms ease;
 }
 
 #nowplaying.is-transitioning #track,
 #nowplaying.is-transitioning #artist,
+#nowplaying.is-transitioning #npRelease,
 #nowplaying.is-transitioning #plays {
     opacity: 0;
     transform: translateY(0.2rem);
