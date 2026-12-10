@@ -27,7 +27,7 @@
 import { writeFileSync } from "fs";
 import { join } from "path";
 import { titleFrame } from "./render.mjs";
-import { zoned, plural } from "./util.mjs";
+import { zoned, plural, http } from "./util.mjs";
 import { wasPosted, markPosted } from "./state.mjs";
 
 const HOUR = 3600000, DAY = 86400000;
@@ -195,12 +195,31 @@ async function movers(ctx, h, info, rows) {
 }
 
 /**
+ * Does the list's page answer yet? A post is never sent with a link that
+ * doesn't: the site's deploy can finish minutes after this workflow runs (the
+ * first announcement went out before countdown/ was on the site, and Facebook
+ * kept the dead link). Not yet: nothing is posted, and the next run tries again.
+ */
+async function pageLive(ctx) {
+  if (ctx.dry || ctx.pageCheck === false) return true;
+  try {
+    const res = await http(ctx.site + "countdown/", { method: "HEAD", raw: true, tries: 2 });
+    return !!res.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
  * The countdown's post due now, or null.
  * @param {Object} h - content.mjs's newPost, listMedia and songPost
  */
 export async function countdownPost(ctx, h) {
   const info = await ctx.data.read("countdown/info");
   if (!info || !info.key || info.rehearsal || info.status === "stopped") return null;
+  // only a full list is ever announced (the bot says so: info.full)
+  if (info.full !== true) { console.log("countdown: the bot's list isn't full yet (" + info.size + " songs): nothing posted"); return null; }
+  if (!(await pageLive(ctx))) { console.log("countdown: " + ctx.site + "countdown/ doesn't answer yet: nothing posted, tried again next run"); return null; }
   const id = (what) => postId(info, what);
   const posted = (what) => wasPosted(ctx.state, id(what));
   if (info.status === "planned") {

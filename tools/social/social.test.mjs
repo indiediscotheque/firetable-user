@@ -446,7 +446,7 @@ test("rookie: a DJ's rookie card they chose to share, posted once each, from the
 import { beforeDue, afterDue, countdownPost, moved, postId } from "./countdown.mjs";
 
 const CD_MIDNIGHT = Date.UTC(2027, 0, 1, 6); // Chicago
-const cdInfo = (o = {}) => ({ key: "2026", year: 2026, name: "The Indie Discotheque 100", size: 100, since: 2012, tz: "America/Chicago",
+const cdInfo = (o = {}) => ({ key: "2026", year: 2026, name: "The Indie Discotheque 100", size: 100, full: true, since: 2012, tz: "America/Chicago",
   start: CD_MIDNIGHT - 7 * 3600000, midnight: CD_MIDNIGHT, status: "planned", first: false, rehearsal: false, ...o });
 const cdRows = (from, to) => Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => {
   const rank = from + i;
@@ -490,7 +490,7 @@ test("countdown: the ten just played go out at once, past every budget; a rehear
   const out = mkdtempSync(join(tmpdir(), "cd-"));
   const state = emptyState();
   const data = { info: cdInfo({ status: "live" }), years: { 2026: cdRows(88, 100) } };
-  const ctx = { state, out, now: data.info.start + 3600000, site: "https://example.com/", room: "Indie Discotheque", host: "example.com", tz: "America/Chicago",
+  const ctx = { state, out, now: data.info.start + 3600000, site: "https://example.com/", room: "Indie Discotheque", host: "example.com", tz: "America/Chicago", pageCheck: false,
     data: { read: async (p) => p === "countdown/info" ? data.info : p === "countdown/years/2026" ? data.years[2026] : null } };
   const listed = [];
   const h = { newPost, songPost: async () => { throw new Error("not number one yet"); },
@@ -520,6 +520,12 @@ test("countdown: the ten just played go out at once, past every budget; a rehear
   const fixed = await countdownPost({ ...ctx, state: wrong, now: Date.parse("2026-12-10T17:00:00Z") }, h);
   assert.equal(fixed.id, postId(data.info, "announce"));
   assert.match(fixed.hook, /the 100 songs/, "the corrected announcement says 100");
+  // a list the bot doesn't call full is never announced
+  data.info = cdInfo({ size: 40, full: false });
+  assert.equal(await countdownPost({ ...ctx, state: emptyState(), now: Date.parse("2026-12-10T17:00:00Z") }, h), null, "40 songs: nothing posted");
+  // and never with a link that doesn't answer yet
+  data.info = cdInfo();
+  assert.equal(await countdownPost({ ...ctx, pageCheck: true, site: "http://127.0.0.1:9/", state: emptyState(), now: Date.parse("2026-12-10T17:00:00Z") }, h), null, "the page isn't up: nothing posted");
   assert.deepEqual(targetsFor({ ...eve, media: { ...eve.media } }, { INSTAGRAM_TOKEN: "x", INSTAGRAM_USER_ID: "1", BLUESKY_HANDLE: "a", BLUESKY_APP_PASSWORD: "b" }).sort(), ["bluesky", "instagram", "instagram_story"].sort());
   assert.ok(KINDS.countdown && AUTO.includes("countdown"));
 });
