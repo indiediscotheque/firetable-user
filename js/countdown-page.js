@@ -20,7 +20,7 @@
   var esc = function (s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]; });
   };
-  var P = { info: null, years: [], year: null, timer: null };
+  var P = { info: null, years: [], year: null, timer: null, fixes: null };
 
   function read(path, query) {
     if (!db) return Promise.reject(new Error("no database address in config.js"));
@@ -123,8 +123,11 @@
     clearTimeout(P.timer);
     el("cdp-error").hidden = true;
     var wanted = new URLSearchParams(location.search).get("year");
-    return Promise.all([read("countdown/info"), read("countdown/years", "shallow=true")]).then(function (got) {
+    // a mod's tag fixes the list may not have yet (js/discover-fixes.js): read once
+    var fixes = P.fixes ? Promise.resolve(P.fixes) : read("discover/fixes").catch(function () { return {}; });
+    return Promise.all([read("countdown/info"), read("countdown/years", "shallow=true"), fixes]).then(function (got) {
       P.info = got[0];
+      P.fixes = got[2] || {};
       P.years = Object.keys(got[1] || {}).filter(function (k) { return /^\d{4}$/.test(k); }).sort().reverse();
       var current = P.info && !P.info.rehearsal ? P.info.key : null;
       if (current && P.years.indexOf(current) === -1) P.years.unshift(current);
@@ -132,6 +135,7 @@
       renderYears();
       return P.year ? read("countdown/years/" + P.year) : null;
     }).then(function (data) {
+      if (data && window.firetable && firetable.discoverFixes) firetable.discoverFixes.applyDeep(data, P.fixes);
       render(P.year, data);
       if (P.info && P.info.key === String(P.year) && (P.info.status === "live" || P.info.status === "planned")) P.timer = setTimeout(load, 15000);
     }).catch(function (e) {

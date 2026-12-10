@@ -224,6 +224,35 @@ test("discoverCountdown: the year-end countdown in Discover (js/discover-countdo
   assert.ok(r.renders > 0);
 });
 
+test("discoverFixes: a mod's tag fix on every song, by its upload, its track or its artist respelled; a fix arriving redraws the page (js/discover-fixes.js)", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("fixes-js", "js/discover-fixes.js");
+    const f = firetable.discoverFixes;
+    const map = { "1aaa": { a: "Fleetwood Mac", t: "Dreams" }, sT9: { a: "Miami Horror", t: "I Look to You" }, [f.artistKey("Mr. Oizo")]: { a: "Mr. OIZO" } };
+    const songs = [{ type: 1, cid: "aaa", a: "Fleetwood Mac", t: "Drems" }, { type: 1, cid: "zz", s: "T9", a: "x", t: "y" }, { type: 1, cid: "q", a: "Mr. Oizo", t: "Flat Beat" },
+      { type: 2, cid: "aaa", a: "SoundCloud", t: "Same id, other site" }, { cid: "k", s: "u1k", a: "keep", t: "me" }];
+    f.apply(songs, map);
+    const deep = f.applyDeep({ years: { 2025: { 1: { cid: "zz", s: "T9", a: "x", t: "y" }, bonus: { 0: { type: 1, cid: "aaa", a: "A", t: "B" } } } } }, map);
+    // followed: a fix arriving draws Discover's page again
+    let redraws = 0, listener = null;
+    const wasRedraw = firetable.discover.redraw;
+    firetable.discover.redraw = () => { redraws++; };
+    f.start({ ref: (p) => ({ on: (ev, fn) => { listener = { p, fn }; fn({ val: () => null }); } }) });
+    const afterNone = redraws;
+    listener.fn({ val: () => ({ "1bbb": { a: "Fixed", t: "Song", at: 1 } }) });
+    const live = f.fixFor({ type: 1, cid: "bbb", a: "Old", t: "Song" });
+    firetable.discover.redraw = wasRedraw;
+    return { songs: songs.map((t) => t.a + " - " + t.t), deep: [deep.years[2025][1].a, deep.years[2025].bonus[0].t], key: f.artistKey("Mr. Oizo"), path: listener.p, afterNone, redraws, live };
+  });
+  assert.deepEqual(r.songs, ["Fleetwood Mac - Dreams", "Miami Horror - I Look to You", "Mr. OIZO - Flat Beat", "SoundCloud - Same id, other site", "keep - me"]);
+  assert.deepEqual(r.deep, ["Miami Horror", "Dreams"], "rows anywhere in a value (a countdown year, its bonus songs)");
+  assert.equal(r.key, "aMr%2E%20Oizo", "safe as a database key, as the bot writes it");
+  assert.equal(r.path, "discover/fixes");
+  assert.equal(r.afterNone, 0, "no fixes: nothing drawn again");
+  assert.equal(r.redraws, 1, "a fix arriving: drawn again once");
+  assert.deepEqual(r.live, { a: "Fixed", t: "Song" });
+});
+
 test("discoverRoom: the room in a visitor's empty crate column, from discover.js's helpers (Round 5)", async () => {
   const r = await run(async () => {
     await ftLazy.own("room-js", "js/discover-room.js");

@@ -45,6 +45,7 @@
 
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from "fs";
 import { join } from "path";
+import { createRequire } from "module";
 import { createHash } from "crypto";
 import { shareCards } from "./share-cards.mjs";
 import { songSearch } from "./song-search.mjs";
@@ -119,7 +120,12 @@ function saveLibCache() {
   console.log(`Library pages: ${libCache.from} from the last run's copy, ${libCache.read} read from the database.`);
 }
 const libPages = {}; // every library page read, for the static copies (tools/lib-copies.mjs)
-const read = async (path) => (path.startsWith("discover/lib/") ? (libPages[path] = await readLib(path)) : readLib(path));
+// A mod's tag fixes the pages may not have yet (firetable-hostbot lib/tag-fixes.js), on every row read,
+// by the site's own rule (js/discover-fixes.js): these pages, and the library's copies made from them
+const discoverFixes = createRequire(import.meta.url)("../js/discover-fixes.js");
+const tagFixes = (await readDb("discover/fixes").catch(() => null)) || {};
+const fixed = (v) => discoverFixes.applyDeep(v, tagFixes);
+const read = async (path) => fixed(path.startsWith("discover/lib/") ? (libPages[path] = await readLib(path)) : await readLib(path));
 const readLib = async (path) => {
   if (libCache.at && cachedLib(path)) {
     if (Object.prototype.hasOwnProperty.call(libCache.pages, path)) { libCache.from++; return libCache.pages[path]; }
