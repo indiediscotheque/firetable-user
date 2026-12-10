@@ -7,7 +7,9 @@
  *     top right where the show's card will be: a little calendar page with
  *     its date (Dec 31) and the show's name, then on the day when it starts,
  *     then "starts in" by the second for the last half hour. Both link to the
- *     list's page (countdown/). Each can be hidden, until the next stage of it
+ *     list's page (countdown/). In the Turntable theme the note is the right
+ *     column's header instead, over its tabs' panels (the room is all stage
+ *     art there). Each can be hidden, until the next stage of it
  *     (the day, live, after). A week after number one they're gone, with
  *     nobody taking them down.
  *   - While it's on: a card with the song's place, big; "of 100", how it moved
@@ -52,7 +54,7 @@ firetable.countdownStage = (function () {
     el.insertAdjacentHTML("beforeend",
       '<div class="cd-pill" id="cd-pillWrap" hidden><a id="cd-pill" href="countdown/" target="_blank" rel="noopener">' +
       '<span class="cd-cal" id="cd-pillCal" aria-hidden="true"><span class="cd-calTop" id="cd-pillMonth"></span><span class="cd-calDay" id="cd-pillDay"></span></span>' +
-      '<span class="cd-pillText" id="cd-pillText"></span></a>' +
+      '<span class="cd-pillWords"><span class="cd-pillText" id="cd-pillText"></span><span class="cd-pillSub" id="cd-pillSub"></span></span></a>' +
       '<button type="button" class="cd-pillHide" id="cd-pillHide" aria-label="Hide the countdown\'s note"><i class="material-symbols-outlined" aria-hidden="true">close</i></button></div>' +
       '<div class="cd-card" id="cd-card" hidden>' +
       '<p class="cd-show" id="cd-show"></p>' +
@@ -158,16 +160,35 @@ firetable.countdownStage = (function () {
   function pillText(i, now, phase) {
     var day = calDate(i.start, i.tz);
     if (phase === "week") {
-      return { m: day.m, d: day.d, t: i.name, full: "New Year's Eve, " + day.long + ": " + i.name + ", number one at midnight" };
+      return { m: day.m, d: day.d, t: i.name, sub: "New Year's Eve · number one at midnight", full: "New Year's Eve, " + day.long + ": " + i.name + ", number one at midnight" };
     }
     if (phase === "day") {
       var left = i.start - now;
-      return left < 30 * 60000 ? { m: day.m, d: day.d, t: "Starts in " + clockText(left), full: i.name + " starts in " + clockText(left) }
-        : { m: day.m, d: day.d, t: "Tonight " + wallClock(i.start, i.tz), full: i.name + ": tonight from " + wallClock(i.start, i.tz) + ", number one at midnight" };
+      return left < 30 * 60000 ? { m: day.m, d: day.d, t: "Starts in " + clockText(left), sub: i.name, full: i.name + " starts in " + clockText(left) }
+        : { m: day.m, d: day.d, t: "Tonight " + wallClock(i.start, i.tz), sub: i.name, full: i.name + ": tonight from " + wallClock(i.start, i.tz) + ", number one at midnight" };
     }
-    if (phase === "live") return S.song && S.song.cd ? null : { m: "Live", d: day.d, t: "Live now", full: i.name + " is live now" };
-    if (phase === "after") return { m: String(i.year), d: String(i.size || 100), t: "The " + i.year + " list", full: i.name + " " + i.year + ": see the whole list" };
+    if (phase === "live") return S.song && S.song.cd ? null : { m: "Live", d: day.d, t: "Live now", sub: i.name, full: i.name + " is live now" };
+    if (phase === "after") return { m: String(i.year), d: String(i.size || 100), t: "The " + i.year + " list", sub: i.name, full: i.name + " " + i.year + ": see the whole list" };
     return null;
+  }
+
+  /**
+   * Where the note goes: the stage, or in the Turntable theme (not on a phone,
+   * where its panel is under the room) the right column's header, as an item
+   * of the page's grid; the column's panels start under it (css/countdown.css).
+   * Moved, never copied (its ids are the same either way).
+   * @returns {boolean} in the Turntable column
+   */
+  function placeNote(wrap, on) {
+    var grid = byId("mainGrid"), body = document.body;
+    var tt = !!grid && body.classList.contains("tt-skin") && window.matchMedia("(min-width: 640px)").matches;
+    var home = tt ? grid : S.el;
+    if (home && wrap.parentNode !== home) home.insertBefore(wrap, tt ? null : home.firstChild);
+    wrap.classList.toggle("is-tt", tt);
+    var h = tt && on ? wrap.offsetHeight + "px" : "";
+    body.classList.toggle("cd-tt-note", !!h);
+    if (h) body.style.setProperty("--cd-note-h", h); else body.style.removeProperty("--cd-note-h");
+    return tt;
   }
 
   /**
@@ -197,11 +218,13 @@ firetable.countdownStage = (function () {
       setText("cd-pillMonth", text.m);
       setText("cd-pillDay", text.d);
       setText("cd-pillText", text.t);
+      setText("cd-pillSub", text.sub || "");
       wrap.classList.toggle("is-live", phase === "live");
       if (pill.title !== text.full) { pill.title = text.full; pill.setAttribute("aria-label", text.full); }
     }
     pill.href = phase === "after" ? "countdown/?year=" + encodeURIComponent(i.year) : "countdown/";
-    makeRoom(wrap, !!text);
+    var tt = placeNote(wrap, !!text);
+    makeRoom(wrap, !!text && !tt);
     renderPromo(now, phase);
   }
 

@@ -18,7 +18,7 @@
 .cd-stage > * { pointer-events: auto; }
 
 /* its parts set their own display, so hidden has to say it again */
-.cd-stage [hidden], .cd-promo[hidden] { display: none !important; }
+.cd-stage [hidden], .cd-promo[hidden], .cd-pill[hidden] { display: none !important; }
 
 .cd-pill {
     position: absolute;
@@ -79,6 +79,47 @@
 }
 
 .cd-pill.is-live .cd-calTop { background: var(--color-danger, #d33); }
+.cd-pillWords { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.cd-pillSub { display: none; }
+
+/* The Turntable theme: the room is all stage art, so the note is the right
+   column's header, over its panels (Room, Chat, Queue), in the theme's own
+   panel greys and type; the panels start under it (--cd-note-h, measured). */
+html body.tt-skin #mainGrid > #cd-pillWrap.is-tt { grid-column: 2; grid-row: 2; align-self: start; }
+@media only screen and (min-width: 1024px) {
+    html body.tt-skin[data-tt-layout="two"] #mainGrid > #cd-pillWrap.is-tt { grid-column: 3; }
+}
+html body.tt-skin.cd-tt-note #mainGrid :is(#tt-pane, #queuebox, #actualChat, .tt-guestNote) { margin-top: var(--cd-note-h, 0px); }
+@media only screen and (min-width: 1024px) {
+    /* two sidebars: the Queue is the left one, out from under it */
+    html body.tt-skin.cd-tt-note[data-tt-layout="two"] #mainGrid :is(#queuebox, #tt-guestQ) { margin-top: 0; }
+}
+
+.cd-pill.is-tt {
+    position: relative;
+    top: auto;
+    right: auto;
+    z-index: 4;
+    max-width: none;
+    padding: 0.625rem 0.5rem 0.625rem 0.875rem;
+    border: 0;
+    border-left: 1px solid #111;
+    border-bottom: 1px solid #111;
+    border-radius: 0;
+    background: linear-gradient(180deg, #2e2a22, #262626);
+    backdrop-filter: none;
+    font: 700 0.9rem/1.2 var(--tt-font, inherit);
+    white-space: normal; /* a narrow column wraps the words, never cuts them */
+    animation: none;
+}
+
+.cd-pill.is-tt a { flex: 1; gap: 0.75rem; }
+.cd-pill.is-tt .cd-cal { width: 2.5rem; }
+.cd-pill.is-tt .cd-calDay { font-size: 1.25rem; }
+.cd-pill.is-tt .cd-pillText { color: #fff; }
+.cd-pill.is-tt .cd-pillText { overflow: visible; }
+.cd-pill.is-tt .cd-pillSub { display: block; color: var(--tt-muted, #aaa); font-size: 0.75rem; font-weight: 600; }
+.cd-pill.is-tt a:hover .cd-pillText { color: var(--tt-gold, #f5c518); }
 
 /* a round close button that sits inside the pill's own padding: the site's
    button padding, bevel and shadow off, so the icon is centred in its circle */

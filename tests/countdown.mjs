@@ -81,6 +81,19 @@ try {
   check(room.right < 30 && room.top < 80, "top right of the stage, where the show's card will be: " + JSON.stringify(room));
   check(room.clear, "the song's words stop short of it");
   await shot("1-stage-week", "#djStage");
+  const tt = await page.evaluate(async () => {
+    firetable.tt.enter();
+    for (let i = 0; i < 80 && !document.body.classList.contains("cd-tt-note"); i++) await new Promise((r) => setTimeout(r, 100));
+    const k = document.getElementById("tt-picker"); if (k && k.open) k.close();
+    const note = document.getElementById("cd-pillWrap"), pane = document.getElementById("tt-pane");
+    const out = { parent: note.parentNode.id, below: pane.getBoundingClientRect().top >= note.getBoundingClientRect().bottom - 1, sub: document.getElementById("cd-pillSub").textContent };
+    firetable.tt.leave();
+    await new Promise((r) => setTimeout(r, 300));
+    out.back = note.parentNode.id;
+    return out;
+  });
+  check(tt.parent === "mainGrid" && tt.below, "the Turntable theme: the right column's header, its panel under it: " + JSON.stringify(tt));
+  check(/number one at midnight/.test(tt.sub) && tt.back === "cd-stage", "with a second line there; and back on the stage after");
 
   console.log("-- the day: when it starts, then the decks held");
   await put("/countdown/info", info({ start: now + 20 * 60000, midnight: now + 7 * HOUR }));
