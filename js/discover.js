@@ -24,8 +24,9 @@
  * DJs who turned off "Show my name on public pages" have no page and show as
  * nobody.
  *
- * Each song plays its YouTube Music audio track, or a working copy when its
- * own link is broken, as the hostbot publishes them (js/discover-play.js).
+ * Each song plays the best working copy there is, as the hostbot publishes
+ * them (js/discover-play.js): its YouTube Music audio track, then SoundCloud
+ * in full, then a YouTube video.
  * Playback uses the room's own players, the way 30-second previews do:
  * firetable.preview = "discover" stops the room from re-syncing, and going
  * back to Live (or Listen live) picks the room up where it is now. Discover

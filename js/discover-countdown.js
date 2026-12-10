@@ -10,10 +10,10 @@
  * playlists (a visitor's crate), opens its song sheet and its ⋮ menu, like
  * every other song there; the whole list plays from number one, or counted
  * down from the bottom as it was on the night, and saves as a playlist. Each
- * song plays as Discover plays every song (js/discover-play.js): its YouTube
- * Music audio track when there is one, else a working copy when the upload
- * on the list is broken (firetable-hostbot's lib/discover-play.js looks the
- * countdown's songs up first). Home has a shelf of the latest year's top
+ * song plays as Discover plays every song (js/discover-play.js): the best
+ * working copy there is, its YouTube Music audio track, then SoundCloud in
+ * full, then a YouTube video (firetable-hostbot's lib/discover-play.js looks
+ * the countdown's songs up first). Home has a shelf of the latest year's top
  * five.
  *
  * What it reads is the hostbot's (firetable-hostbot lib/countdown.js,
