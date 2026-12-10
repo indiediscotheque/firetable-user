@@ -483,30 +483,51 @@ test("chat: links open safely in a new tab, untouched by markdown", async () => 
 });
 
 test("chat: image links become inline images only with Show images on", async () => {
-  const off = await chat("https://example.com/cat.png");
+  const off = await chat("https://i.imgur.com/cat.png");
   assert.deepEqual(off.imgs, []);
-  const on = await chat("https://example.com/cat.png and https://example.com/page", true);
-  assert.deepEqual(on.imgs, ["https://example.com/cat.png"]);
+  const on = await chat("https://i.imgur.com/cat.png and https://example.com/page", true);
+  assert.deepEqual(on.imgs, ["https://i.imgur.com/cat.png"]);
   assert.equal(on.links.length, 2);
-  const sneaky = await chat(`https://example.com/a.png"onerror="alert(1)`, true);
+  const sneaky = await chat(`https://i.imgur.com/a.png"onerror="alert(1)`, true);
   assert.deepEqual(sneaky.handlers, []);
+  const elsewhere = await chat("https://example.com/cat.png", true);
+  assert.deepEqual(elsewhere.imgs, [], "a picture on an untrusted host stays a link");
+  assert.equal(elsewhere.links[0].href, "https://example.com/cat.png");
 });
 
-test("chatImages.src: http(s) images and known image hosts only", async () => {
+test("chatImages.src: http(s) images on trusted image hosts only", async () => {
   const r = await run(() => [
-    "https://x.test/a.JPG", "http://x.test/b.gif?x=1", "https://x.test/c.png#f", "https://x.test/d.webp", "https://x.test/e.avif",
+    "https://i.imgur.com/a.JPG", "http://i.redd.it/b.gif?x=1", "https://upload.wikimedia.org/c.png#f", "https://media.tenor.com/d.webp", "https://i1.sndcdn.com/e.avif",
     "https://imgur.com/AbC1234", "https://i.imgur.com/AbC1234.gifv", "https://imgur.com/a/AbC1234",
     "https://giphy.com/gifs/cat-dance-xT9IgG50Fb7Mi0prBC", "https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif",
-    "https://pbs.twimg.com/media/Fab123?format=jpg&name=small", "https://pbs.twimg.com/media/Fab123",
-    "javascript:alert(1)//.png", "data:image/png;base64,AAAA", "ftp://x.test/e.png", "https://x.test/page", "not a url", ""
+    "https://pbs.twimg.com/media/Fab123?format=jpg&name=small", "https://pbs.twimg.com/media/Fab123", "https://pbs.twimg.com/media/Fab123?format=exe",
+    "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:abc/bafk@jpeg", "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:abc/bafk",
+    "https://images.unsplash.com/photo-1", "https://f4.bcbits.com/img/a1_10.jpg", "https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg",
+    "https://wsrv.nl/?url=evil.test/a.jpg&output=webp", "https://wsrv.nl/a.png",
+    "https://cdn.discordapp.com/attachments/1/2/c.png?ex=1", location.origin + "/img/idlogo.png",
+    "javascript:alert(1)//.png", "data:image/png;base64,AAAA", "ftp://i.imgur.com/e.png", "https://i.imgur.com/page", "not a url", ""
   ].map((u) => firetable.chatImages.src(u)));
   assert.deepEqual(r, [
-    "https://x.test/a.JPG", "http://x.test/b.gif?x=1", "https://x.test/c.png#f", "https://x.test/d.webp", "https://x.test/e.avif",
+    "https://i.imgur.com/a.JPG", "http://i.redd.it/b.gif?x=1", "https://upload.wikimedia.org/c.png#f", "https://media.tenor.com/d.webp", "https://i1.sndcdn.com/e.avif",
     "https://i.imgur.com/AbC1234.jpg", "https://i.imgur.com/AbC1234.gif", null,
     "https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif", "https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif",
-    null, null,
+    "https://pbs.twimg.com/media/Fab123?format=jpg&name=small", null, null,
+    "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:abc/bafk@jpeg", null,
+    "https://images.unsplash.com/photo-1", "https://f4.bcbits.com/img/a1_10.jpg", "https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg",
+    "https://wsrv.nl/?url=evil.test/a.jpg&output=webp", "https://wsrv.nl/a.png",
+    "https://cdn.discordapp.com/attachments/1/2/c.png?ex=1", r[21],
     null, null, null, null, null, null
   ]);
+  assert.match(r[21] || "", /\/img\/idlogo\.png$/, "this site's own pictures show");
+});
+
+test("chatImages.src: a picture on any other host stays a link, lookalikes included", async () => {
+  const r = await run(() => [
+    "https://example.com/cat.png", "https://evil.test/a.gif", "https://imgur.com.evil.test/a.png", "https://evilimgur.com/a.png",
+    "https://i.imgur.com@evil.test/a.png", "https://user:pw@i.imgur.com/a.png", "https://x.fastly.net/a.png", "https://abc.cloudfront.net/a.png",
+    "https://sites.googleusercontent.com/a.png", "https://i.imgur.com./a.png", "https://I.IMGUR.COM/a.png"
+  ].map((u) => firetable.chatImages.src(u)));
+  assert.deepEqual(r, [null, null, null, null, null, null, null, null, null, "https://i.imgur.com./a.png", "https://i.imgur.com/a.png"]);
 });
 
 test("chat: a hosted image links to the page posted, shows the picture, and loads privately", async () => {
@@ -524,7 +545,7 @@ test("chatImages.setEnabled: turns links already in chat into pictures and back"
     const box = document.getElementById("actualChat") || shell.querySelector("#actualChat");
     const line = document.createElement("div");
     line.className = "chatText";
-    line.innerHTML = firetable.ui.textToLinks("https://x.test/cat.png https://x.test/page");
+    line.innerHTML = firetable.ui.textToLinks("https://i.imgur.com/cat.png https://x.test/page");
     box.appendChild(line);
     const was = firetable.showImages;
     firetable.chatImages.setEnabled(true);
@@ -535,7 +556,7 @@ test("chatImages.setEnabled: turns links already in chat into pictures and back"
     line.remove();
     return { on, off };
   });
-  assert.deepEqual(r, { on: [1, 2], off: [0, "https://x.test/cat.png"] });
+  assert.deepEqual(r, { on: [1, 2], off: [0, "https://i.imgur.com/cat.png"] });
 });
 
 test("chat: \"Show images\" covers GIFs from the GIF picker (KLIPY) too, and \"Show GIFs\" can keep them as links", async () => {
@@ -548,7 +569,7 @@ test("chat: \"Show images\" covers GIFs from the GIF picker (KLIPY) too, and \"S
       return firetable.ui.formatChatText(t);
     };
     const out = {
-      on: html(true, true, g), imagesOff: html(false, true, g), gifsOff: html(true, false, g), otherGifsOff: html(true, false, "https://x.test/cat.gif"),
+      on: html(true, true, g), imagesOff: html(false, true, g), gifsOff: html(true, false, g), otherGifsOff: html(true, false, "https://i.imgur.com/cat.gif"),
       lookalike: html(false, true, "https://static.klipy.com.evil.test/a.gif"),
       isGif: [g, "https://static2.klipy.com/b.webp", "https://static.klipy.com/page", "https://media.giphy.com/media/x/giphy.gif", "http://static.klipy.com/a.gif"].map((u) => firetable.chatImages.isGif(u))
     };
