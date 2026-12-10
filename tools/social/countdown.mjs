@@ -34,6 +34,13 @@ const HOUR = 3600000, DAY = 86400000;
 const BEFORE = ["announce", "week", "eve", "today", "soon"];
 const TAGS = ["NewYearsEve", "Countdown", "IndieDance", "Synthpop", "NuDisco"];
 
+/**
+ * A countdown post's id: the show, the moment, and the number of songs it
+ * announced. A post that went out with the wrong number (a short plan the bot
+ * has since taken back) doesn't stand for the right one, which goes out too.
+ */
+export const postId = (info, what) => "countdown:" + info.key + ":" + what + ":" + info.size;
+
 /** "4:55 PM CST" where the show's midnight is */
 function clock(ms, tz) {
   return new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz, timeZoneName: "short" });
@@ -92,7 +99,7 @@ async function showPost(ctx, h, info, what, o) {
   const look = { kicker: o.kicker, title: o.title, sub: o.sub, big: o.big, bigLabel: o.bigLabel, covers: o.covers || [], site: ctx.host };
   writeFileSync(join(ctx.out, base + "-feed.jpg"), await titleFrame(look, "feed"));
   writeFileSync(join(ctx.out, base + "-story.jpg"), await titleFrame(look, "story"));
-  const post = h.newPost(ctx, "countdown", "countdown:" + info.key + ":" + what, {
+  const post = h.newPost(ctx, "countdown", postId(info, what), {
     emoji: o.emoji, title: o.title, hook: o.hook, facts: o.facts, prompt: o.prompt || "", cta: o.cta || `Listen live on ${ctx.room}`,
     link: ctx.site + "countdown/", tags: TAGS, topic: "NewYearsEve", searchTitle: o.searchTitle || o.title,
     media: { image: base + "-feed.jpg", story: base + "-story.jpg", video: null }, targets: o.targets || "event"
@@ -129,7 +136,7 @@ async function block(ctx, h, info, rows, due) {
     rows: ten, ranked: false, kicker: info.name, title: `Numbers ${due.to} to ${due.from}`, listTitle: `#${due.to} to #${due.from}`,
     note: (r) => "#" + r.rank + (moved(r, info.first) ? " · " + moved(r, info.first) : ""), meta: (r) => ["#" + r.rank, r.why || ""]
   });
-  const post = h.newPost(ctx, "countdown", "countdown:" + info.key + ":block" + due.from, {
+  const post = h.newPost(ctx, "countdown", postId(info, "block" + due.from), {
     emoji: "🎆", title: `${info.name}: numbers ${due.to} to ${due.from}`, hook: `${info.name}, live: numbers ${due.to} to ${due.from} just played`,
     facts: [ten.map((r) => `${r.rank}. ${r.a} - ${r.t}`).join("\n"), "Number one at midnight."], link: ctx.site + "countdown/", tags: TAGS, topic: "NewYearsEve",
     cta: `Listen live on ${ctx.room}`, media: m.media, mentions: m.mentions, targets: "rising"
@@ -141,7 +148,7 @@ async function block(ctx, h, info, rows, due) {
 /** Number one: the song post, everywhere. */
 async function one(ctx, h, info, rows) {
   const t = rows[0];
-  const post = await h.songPost(ctx, "countdown", "countdown:" + info.key + ":one", { ...t, a: t.a, t: t.t }, {
+  const post = await h.songPost(ctx, "countdown", postId(info, "one"), { ...t, a: t.a, t: t.t }, {
     emoji: "🏆", kicker: `Number one · ${info.name}`, tags: TAGS, prompts: "list",
     meta: () => [info.name, String(info.year), t.why || ""],
     facts: () => [t.why ? t.why + "." : "", "Every DJ who ever played a song here was one vote.", `See the whole list: ${ctx.site}countdown/`],
@@ -159,7 +166,7 @@ async function full(ctx, h, info, rows) {
     big: String(info.size), bigLabel: "songs, counted down live", sub: "The songs our DJs have loved most, ranked by every DJ who played them",
     note: (r) => moved(r, info.first), meta: (r) => [r.why || ""], closing: "See the whole list"
   });
-  const post = h.newPost(ctx, "countdown", "countdown:" + info.key + ":full", {
+  const post = h.newPost(ctx, "countdown", postId(info, "full"), {
     emoji: "🏆", title: `${info.name} ${info.year}: the top 10`, hook: `${info.name} for ${info.year}: the songs our DJs have loved most, ranked by every DJ who ever played them`,
     facts: [`Number one: ${ten[0].a}, "${ten[0].t}".`, ten.slice(0, 5).map((r) => `${r.rank}. ${r.a} - ${r.t}`).join("\n")], prompt: "Which one would you have put at number one?",
     link: ctx.site + "countdown/?year=" + info.key, tags: ["BestOf" + info.year, ...TAGS], topic: "BestOf" + info.year,
@@ -178,7 +185,7 @@ async function movers(ctx, h, info, rows) {
   const m = await h.listMedia({ ...ctx, video: false }, "countdown-" + info.key + "-movers", {
     rows: pick, ranked: false, kicker: info.name, title: "This year's movers", listTitle: "Movers", note: (r) => "#" + r.rank + " · " + moved(r, false), meta: (r) => ["#" + r.rank, moved(r, false)]
   });
-  const post = h.newPost(ctx, "countdown", "countdown:" + info.key + ":movers", {
+  const post = h.newPost(ctx, "countdown", postId(info, "movers"), {
     emoji: "📈", title: `${info.name}: this year's movers`, hook: `The biggest climbers and new entries in ${info.name} for ${info.year}`,
     facts: [pick.map((r) => `#${r.rank} ${r.a} - ${r.t} (${moved(r, false)})`).join("\n")], link: ctx.site + "countdown/?year=" + info.key,
     tags: TAGS, topic: "NewYearsEve", mentions: m.mentions, media: m.media, targets: "rising"
@@ -194,7 +201,7 @@ async function movers(ctx, h, info, rows) {
 export async function countdownPost(ctx, h) {
   const info = await ctx.data.read("countdown/info");
   if (!info || !info.key || info.rehearsal || info.status === "stopped") return null;
-  const id = (what) => "countdown:" + info.key + ":" + what;
+  const id = (what) => postId(info, what);
   const posted = (what) => wasPosted(ctx.state, id(what));
   if (info.status === "planned") {
     const what = beforeDue(info, ctx.now);
