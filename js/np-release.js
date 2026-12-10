@@ -3,11 +3,14 @@
  * (js/room.js calls it with each song's facts, tagUpdate). Like Intergalactic
  * FM's now playing: where the artist is from, the album, the label and its
  * catalog number, the year (firetable-hostbot, README "every song's release").
+ * The full-screen player has the same line (js/discover-full.js), for any
+ * song it plays, looked up here (forSong) from the bot's public releaseInfo.
  */
 firetable.npRelease = (function () {
   "use strict";
   var TIERS = ["full", "noCat", "noAlbum", "yearFirst"];
-  var shown = null;
+  var lines = new Map(); // each line drawn: its element → its release
+  var FIELDS = ["y", "alb", "l", "cat", "cc"];
 
   function country(cc) {
     try { return window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(["en"], { type: "region" }).of(cc) : cc; } catch (e) { return cc; }
@@ -46,13 +49,19 @@ firetable.npRelease = (function () {
   }
 
   /** As much as fits: the whole line, then without the catalog number, then without the album, then the year first. */
-  function fit() {
-    var el = document.getElementById("npRelease");
-    if (!el || el.hidden || !shown) return;
+  function fitOne(el, rel) {
     for (var i = 0; i < TIERS.length; i++) {
-      build(el, shown, TIERS[i]);
+      build(el, rel, TIERS[i]);
       if (el.scrollWidth <= el.clientWidth + 1) break;
     }
+  }
+
+  /** Every line drawn, fitted again (a resize, the countdown's card taking room). */
+  function fit() {
+    lines.forEach(function (rel, el) {
+      if (!el.isConnected) lines.delete(el);
+      else if (!el.hidden) fitOne(el, rel);
+    });
   }
 
   /**
@@ -61,17 +70,50 @@ firetable.npRelease = (function () {
    * its catalog number, the year. One line, fitted to the room it has.
    * @param {?{y: number, alb: string, l: string, cat: string, cc: string}} rel
    */
-  function render(rel) {
-    var el = document.getElementById("npRelease");
-    if (!el) return;
-    shown = rel && (rel.y || rel.l || rel.alb) ? rel : null;
+  function into(el, rel) {
+    var shown = rel && (rel.y || rel.l || rel.alb) ? rel : null;
     el.hidden = !shown;
     el.textContent = "";
-    if (!shown) { el.removeAttribute("title"); el.removeAttribute("aria-label"); return; }
+    if (!shown) { lines.delete(el); el.removeAttribute("title"); el.removeAttribute("aria-label"); return; }
+    lines.set(el, shown);
     el.title = whole(shown);
     el.setAttribute("aria-label", whole(shown));
     el.setAttribute("role", "note");
-    fit();
+    fitOne(el, shown);
+  }
+
+  /** The stage's line (js/room.js, with each song's facts). */
+  function render(rel) {
+    var el = document.getElementById("npRelease");
+    if (el) into(el, rel);
+  }
+
+  /** A saved record as it's shown: a mod's correction (fix) over what was found. */
+  function shownOf(info) {
+    if (!info) return null;
+    var fix = info.fix || {}, out = {};
+    FIELDS.forEach(function (f) {
+      var v = f in fix ? fix[f] : info[f];
+      if (v !== null && v !== undefined && v !== "") out[f] = v;
+    });
+    return out;
+  }
+
+  /**
+   * Any song's line, from the bot's releaseInfo (by its song, else its upload):
+   * drawn when the answer comes, if the element is still showing that song.
+   */
+  function forSong(el, type, cid) {
+    var key = String(type || 1) + cid;
+    el.dataset.release = key;
+    into(el, null);
+    var db = ftapi.db();
+    var read = function (id) { return db.ref("releaseInfo/" + id).once("value").then(function (s) { return s.val(); }); };
+    db.ref("globalTracks/" + key + "/song").once("value").then(function (s) {
+      return read(s.val() || "u" + key);
+    }).then(function (info) {
+      if (el.dataset.release === key) into(el, shownOf(info));
+    }).catch(function () { /* nothing to show: the line stays away */ });
   }
 
   var resizing = null;
@@ -80,5 +122,5 @@ firetable.npRelease = (function () {
     resizing = setTimeout(fit, 150);
   });
 
-  return { render: render, fit: fit };
+  return { render: render, fit: fit, forSong: forSong };
 })();

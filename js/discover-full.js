@@ -34,6 +34,17 @@ firetable.discoverFull = (function () {
   var esc, ms, P, D, lists, tones, shuffle, liveTrack, peopleHere, artOf, placeStage, announce, closeMenu, barKind, toRoomNote, discoverActive, djShown, robotLink, nameLink, blocked, artistLinks, fillDetails, linkOf, paint, renderVolume, tick, stageColor, toneOf, ensureData, startTicking, lingerData, renderBar, renderSide, redraw, fullView, RELOAD_SONG;
 
   function fullEl() { return document.getElementById("pv-full"); }
+
+  /** The song's original release under its artist, as on the stage (js/np-release.js, loaded on first use). */
+  function releaseLine(t) {
+    var el = document.getElementById("pv-frelease");
+    if (!el) return;
+    if (!t) { el.hidden = true; delete el.dataset.release; return; }
+    ftLazy.own("np-release-js", "js/np-release.js").then(function () {
+      var now = fullTrack();
+      if (now && String(now.cid) === String(t.cid)) firetable.npRelease.forSong(el, t.type, t.cid);
+    }, function () { /* no line: the rest of the player is unchanged */ });
+  }
   /** What the full player shows: what the bar shows, what you hear. */
   function fullKind() { return barKind(); }
   var F = { open: false, closing: null, idle: null, from: null, shown: null, art: null, bgLayer: 0, lock: null };
@@ -105,6 +116,7 @@ firetable.discoverFull = (function () {
       "</div>" +
       '<div class="pvf-text"><div class="pvf-src" id="pv-fsrc"></div>' +
       '<h2 class="pvf-title" id="pv-ftitle"></h2><p class="pvf-artist" id="pv-fartist"></p>' +
+      '<p class="np-release pvf-release" id="pv-frelease" hidden></p>' +
       '<div class="d-tags pvf-tags" id="pv-ftags"></div><div class="d-hist pvf-hist" id="pv-fhist"></div>' +
       '<div class="pvf-next" id="pv-fnext"></div></div>' +
       "</section>" +
@@ -287,6 +299,7 @@ firetable.discoverFull = (function () {
       document.getElementById("pv-ftags").innerHTML = "";
       document.getElementById("pv-fhist").innerHTML = t ? "<p>" + ms("hourglass_empty") + "Looking it up…</p>" : "";
       if (t) fillDetails(t, room);
+      releaseLine(t);
       setFullArt(t);
     }
 

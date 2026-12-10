@@ -2225,6 +2225,12 @@ body.pv-full-on { overflow: hidden; }
     white-space: nowrap;
 }
 .pvf-artist a { color: inherit; }
+/* the song's original release, as on the stage (js/np-release.js), at this view's scale */
+.pvf-release.np-release {
+    margin: clamp(0.2rem, 0.7vh, 0.5rem) 0 0;
+    font-size: clamp(0.9rem, 1.3vw, 1.55rem);
+    color: rgba(255, 255, 255, 0.9);
+}
 .pvf-tags .d-tag { background: rgba(255, 255, 255, 0.1); color: var(--color-text); font-size: var(--fs-meta); padding: 0.2rem 0.65rem; }
 .pvf-hist p { color: rgba(255, 255, 255, 0.72); font-size: var(--fs-title); }
 .pvf-hist b { color: var(--color-text-light); }

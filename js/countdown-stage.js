@@ -2,12 +2,16 @@
  * countdown-stage.js — The Indie Discotheque 100 on the stage (loaded by
  * js/countdown-watch.js only when there's a countdown around).
  *
- *   - The promo, from when the bot puts the plan together in December: a pill
- *     in the stage's corner (what it is, then on the day when it starts, then
- *     "starts in" by the second for the last half hour), and a card atop
- *     Discover's Home, both linking to the list's page (countdown/). Each can
- *     be hidden, until the next stage of it (the day, live, after). A week
- *     after number one they're gone, with nobody taking them down.
+ *   - The promo: a card atop Discover's Home from when the bot puts the plan
+ *     together in December, and in December's last 14 days a note on the stage,
+ *     top right where the show's card will be: a little calendar page with
+ *     its date (Dec 31) and the show's name, then on the day when it starts,
+ *     then "starts in" by the second for the last half hour. Both link to the
+ *     list's page (countdown/). In the Turntable theme the note is the right
+ *     column's header instead, over its tabs' panels (the room is all stage
+ *     art there). Each can be hidden, until the next stage of it
+ *     (the day, live, after). A week after number one they're gone, with
+ *     nobody taking them down.
  *   - While it's on: a card with the song's place, big; "of 100", how it moved
  *     since last year (▲4, ▼2, new, back), the line that says why it's there,
  *     how far through the show it is, and the time until number one. The top
@@ -25,6 +29,7 @@
 firetable.countdownStage = (function () {
   "use strict";
   var HOUR = 3600000;
+  var STAGE_DAYS = 14; // the stage's note: December's last 14 days (Discover's card has all of December)
   var S = { info: null, song: null, el: null, timer: null, said: "", party: null, started: false, hiddenNow: "", watched: null };
   var byId = function (id) { return document.getElementById(id); };
   var calm = function () { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; };
@@ -47,7 +52,9 @@ firetable.countdownStage = (function () {
     el.className = "cd-stage";
     el.setAttribute("aria-label", "The year-end countdown");
     el.insertAdjacentHTML("beforeend",
-      '<div class="cd-pill" id="cd-pillWrap" hidden><a id="cd-pill" href="countdown/" target="_blank" rel="noopener"></a>' +
+      '<div class="cd-pill" id="cd-pillWrap" hidden><a id="cd-pill" href="countdown/" target="_blank" rel="noopener">' +
+      '<span class="cd-cal" id="cd-pillCal" aria-hidden="true"><span class="cd-calTop" id="cd-pillMonth"></span><span class="cd-calDay" id="cd-pillDay"></span></span>' +
+      '<span class="cd-pillWords"><span class="cd-pillText" id="cd-pillText"></span><span class="cd-pillSub" id="cd-pillSub"></span></span></a>' +
       '<button type="button" class="cd-pillHide" id="cd-pillHide" aria-label="Hide the countdown\'s note"><i class="material-symbols-outlined" aria-hidden="true">close</i></button></div>' +
       '<div class="cd-card" id="cd-card" hidden>' +
       '<p class="cd-show" id="cd-show"></p>' +
@@ -65,6 +72,13 @@ firetable.countdownStage = (function () {
     stage.appendChild(el);
     S.el = el;
     byId("cd-pillHide").addEventListener("click", function () { hide(); render(); });
+    // a new width can move the note and the song's words: measure again
+    var queued = false;
+    window.addEventListener("resize", function () {
+      if (queued || !S.info) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; renderPill(ftapi.now()); });
+    });
   }
 
   /** "3:12:45" or "4:05" */
@@ -82,6 +96,14 @@ firetable.countdownStage = (function () {
     } catch (e) {
       return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     }
+  }
+
+  /** The show's date where its midnight is: {m: "Dec", d: "31", long: "Wednesday, December 31", weekday: "Wednesday"} */
+  function calDate(ms, tz) {
+    var f = function (o) {
+      try { return new Intl.DateTimeFormat([], Object.assign({ timeZone: tz || undefined }, o)).format(new Date(ms)); } catch (e) { return new Intl.DateTimeFormat([], o).format(new Date(ms)); }
+    };
+    return { m: f({ month: "short" }), d: f({ day: "numeric" }), long: f({ weekday: "long", month: "long", day: "numeric" }), weekday: f({ weekday: "long" }) };
   }
 
   /** How a song moved since last year, as the card shows it ("" when there's nothing to say). */
@@ -105,12 +127,18 @@ firetable.countdownStage = (function () {
     return e;
   }
 
-  /** Which stage of the promo it is: "early" (December), "day" (36 hours out), "live", "after" (a week), or "". */
+  /**
+   * Which stage of the promo it is: "early" (December: Discover's card),
+   * "soon" (from the 18th: the stage's note too), "day" (36 hours out),
+   * "live", "after" (a week), or "". Each is its own, so hiding one doesn't
+   * hide the next.
+   */
   function promoPhase(i, now) {
     if (!i || i.status === "stopped") return "";
     if (i.status === "done") return !i.rehearsal && now < i.midnight + 7 * 24 * HOUR ? "after" : "";
     if (i.status === "live" || now >= i.start) return now < i.midnight + HOUR ? "live" : "";
-    return i.start - now <= 36 * HOUR ? "day" : i.rehearsal ? "" : "early";
+    var left = i.start - now;
+    return left <= 36 * HOUR ? "day" : i.rehearsal ? "" : now >= i.midnight - STAGE_DAYS * 24 * HOUR ? "soon" : "early";
   }
 
   /** Hidden by this visitor, until the next stage of the promo. */
@@ -124,19 +152,60 @@ firetable.countdownStage = (function () {
   }
 
   /**
-   * The pill on the stage: what's coming, when, "starts in", "live now" (between songs), the list after.
-   * Short, to keep to the stage's left half (the DJ's plaque is in the middle); the whole sentence is its title.
+   * The note on the stage: its calendar page (top: the month, or LIVE, or the
+   * year after; below: the day, or 100) and its words: the show's name, then
+   * "Tonight 6:20 PM", "Starts in 12:34", "Live now" (between songs), the list
+   * after. The whole sentence is its label.
    */
   function pillText(i, now, phase) {
-    if (phase === "early") return { t: "New Year's Eve · " + i.name, full: "New Year's Eve: " + i.name + ", number one at midnight" };
+    var day = calDate(i.start, i.tz);
+    if (phase === "soon") {
+      return { m: day.m, d: day.d, t: i.name, sub: "New Year's Eve · number one at midnight", full: "New Year's Eve, " + day.long + ": " + i.name + ", number one at midnight" };
+    }
     if (phase === "day") {
       var left = i.start - now;
-      return left < 30 * 60000 ? { t: i.name + " in " + clockText(left), full: i.name + " starts in " + clockText(left) }
-        : { t: "Tonight " + wallClock(i.start, i.tz) + " · " + i.name, full: i.name + ": starts " + wallClock(i.start, i.tz) + ", number one at midnight" };
+      return left < 30 * 60000 ? { m: day.m, d: day.d, t: "Starts in " + clockText(left), sub: i.name, full: i.name + " starts in " + clockText(left) }
+        : { m: day.m, d: day.d, t: "Tonight " + wallClock(i.start, i.tz), sub: i.name, full: i.name + ": tonight from " + wallClock(i.start, i.tz) + ", number one at midnight" };
     }
-    if (phase === "live") return S.song && S.song.cd ? null : { t: i.name + " · live", full: i.name + " is live now" };
-    if (phase === "after") return { t: "The " + i.year + " list · " + i.name, full: i.name + " " + i.year + ": see the whole list" };
+    if (phase === "live") return S.song && S.song.cd ? null : { m: "Live", d: day.d, t: "Live now", sub: i.name, full: i.name + " is live now" };
+    if (phase === "after") return { m: String(i.year), d: String(i.size || 100), t: "The " + i.year + " list", sub: i.name, full: i.name + " " + i.year + ": see the whole list" };
     return null;
+  }
+
+  /**
+   * Where the note goes: the stage, or in the Turntable theme (not on a phone,
+   * where its panel is under the room) the right column's header, as an item
+   * of the page's grid; the column's panels start under it (css/countdown.css).
+   * Moved, never copied (its ids are the same either way).
+   * @returns {boolean} in the Turntable column
+   */
+  function placeNote(wrap, on) {
+    var grid = byId("mainGrid"), body = document.body;
+    var tt = !!grid && body.classList.contains("tt-skin") && window.matchMedia("(min-width: 640px)").matches;
+    var home = tt ? grid : S.el;
+    if (home && wrap.parentNode !== home) home.insertBefore(wrap, tt ? null : home.firstChild);
+    wrap.classList.toggle("is-tt", tt);
+    var h = tt && on ? wrap.offsetHeight + "px" : "";
+    body.classList.toggle("cd-tt-note", !!h);
+    if (h) body.style.setProperty("--cd-note-h", h); else body.style.removeProperty("--cd-note-h");
+    return tt;
+  }
+
+  /**
+   * The song's words (#nowplaying) stop short of the note, as they do of the
+   * card: only where they'd reach it (on a phone they end before the DJ).
+   */
+  function makeRoom(wrap, on) {
+    var body = document.body, np = byId("nowplaying");
+    if (on && np) {
+      var reach = np.getBoundingClientRect().right + (parseFloat(getComputedStyle(np).marginRight) || 0);
+      on = reach > wrap.getBoundingClientRect().left;
+    }
+    var w = on ? wrap.offsetWidth + "px" : "";
+    if (body.classList.contains("cd-pill-on") === on && body.style.getPropertyValue("--cd-pill-w") === w) return;
+    body.classList.toggle("cd-pill-on", on);
+    if (on) body.style.setProperty("--cd-pill-w", w); else body.style.removeProperty("--cd-pill-w");
+    if (firetable.npRelease) firetable.npRelease.fit();
   }
 
   function renderPill(now) {
@@ -144,9 +213,18 @@ firetable.countdownStage = (function () {
     if (!wrap) return;
     var text = phase && !hidden(phase) && S.hiddenNow !== phase ? pillText(i, now, phase) : null;
     wrap.hidden = !text;
-    var pill = setText("cd-pill", text ? text.t : "");
-    if (text && pill.title !== text.full) { pill.title = text.full; pill.setAttribute("aria-label", text.full); }
+    var pill = byId("cd-pill");
+    if (text) {
+      setText("cd-pillMonth", text.m);
+      setText("cd-pillDay", text.d);
+      setText("cd-pillText", text.t);
+      setText("cd-pillSub", text.sub || "");
+      wrap.classList.toggle("is-live", phase === "live");
+      if (pill.title !== text.full) { pill.title = text.full; pill.setAttribute("aria-label", text.full); }
+    }
     pill.href = phase === "after" ? "countdown/?year=" + encodeURIComponent(i.year) : "countdown/";
+    var tt = placeNote(wrap, !!text);
+    makeRoom(wrap, !!text && !tt);
     renderPromo(now, phase);
   }
 
@@ -160,19 +238,61 @@ firetable.countdownStage = (function () {
     card.className = "cd-promo";
     card.setAttribute("aria-labelledby", "cd-promoTitle");
     card.insertAdjacentHTML("beforeend",
-      '<p class="cd-promoKicker" id="cd-promoKicker"></p><h2 class="cd-promoTitle" id="cd-promoTitle"></h2><p class="cd-promoText" id="cd-promoText"></p>' +
-      '<p class="cd-promoActions"><a class="butt" id="cd-promoGo"></a> <button type="button" class="linkButton" id="cd-promoHide">Hide</button></p>');
+      '<span class="cd-cal cd-promoCal" aria-hidden="true"><span class="cd-calTop" id="cd-promoMonth"></span><span class="cd-calDay" id="cd-promoDay"></span></span>' +
+      '<div class="cd-promoBody"><p class="cd-promoKicker" id="cd-promoKicker"></p><h2 class="cd-promoTitle" id="cd-promoTitle"></h2><p class="cd-promoText" id="cd-promoText"></p>' +
+      '<ul class="cd-promoFacts" id="cd-promoFacts"></ul>' +
+      '<p class="cd-promoActions"><a class="butt cd-promoGo" id="cd-promoGo"></a><button type="button" class="cd-promoHide" id="cd-promoHide">Hide</button></p></div>' +
+      '<span class="cd-promoMark" id="cd-promoMark" aria-hidden="true"></span>');
     card.querySelector("#cd-promoHide").addEventListener("click", function () { hide(); render(); });
     return card;
   }
 
-  /** The card's words for each stage of the promo. */
+  /** "6:20 PM" and "CST", apart, where the show's midnight is */
+  function clockParts(ms, tz) {
+    var parts;
+    try {
+      parts = new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit", timeZone: tz || undefined, timeZoneName: "short" }).formatToParts(new Date(ms));
+    } catch (e) {
+      parts = new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" }).formatToParts(new Date(ms));
+    }
+    var zone = parts.filter(function (p) { return p.type === "timeZoneName"; }).map(function (p) { return p.value; }).join("");
+    var time = parts.filter(function (p) { return p.type !== "timeZoneName"; }).map(function (p) { return p.value; }).join("").trim();
+    return { time: time, zone: zone };
+  }
+
+  /**
+   * The card's words for each stage of the promo: kicker, title, a line, its
+   * facts (big value over a small label), the button, and its calendar page.
+   */
   function promoWords(i, phase) {
     var since = i.since ? " since " + i.since : "";
-    if (phase === "early") return { k: "New Year's Eve", t: i.name, x: "The " + i.size + " songs this room's DJs have loved most" + since + ", counted down live from " + wallClock(i.start, i.tz) + " on New Year's Eve, with number one at midnight. Every DJ who ever played a song is one vote for it.", go: "How the list is made", href: "countdown/" };
-    if (phase === "day") return { k: "Tonight", t: i.name, x: "Live in the room and on the radio from " + wallClock(i.start, i.tz) + ", counted down to number one at midnight.", go: "How the list is made", href: "countdown/" };
-    if (phase === "live") return { k: "Live now", t: i.name, x: (i.revealed || 0) + " of " + i.size + " played so far. Number one at midnight.", go: "Listen live", href: "#live", here: true };
-    return { k: "New Year's Eve " + i.year, t: i.name, x: "Number one, and all " + i.size + ", with why each one is there.", go: "See the " + i.year + " list", href: "countdown/?year=" + encodeURIComponent(i.year) };
+    var day = calDate(i.start, i.tz), at = clockParts(i.start, i.tz);
+    var go = { go: "How the list is made", href: "countdown/" };
+    var timing = [[String(i.size), "songs"], [at.time, "starts" + (at.zone ? " · " + at.zone : "")], ["Midnight", "number one"]];
+    var page = { m: day.m, d: day.d, mark: String(i.size) };
+    if (phase === "early" || phase === "soon") {
+      return Object.assign({ k: "New Year's Eve · " + day.weekday, t: i.name, x: "The " + i.size + " songs this room's DJs have loved most" + since + ", counted down live in the room and on the radio. Every DJ who ever played a song is one vote for it.", facts: timing }, go, page);
+    }
+    if (phase === "day") return Object.assign({ k: "Tonight", t: i.name, x: "Live in the room and on the radio, counted down to number one at midnight.", facts: timing }, go, page);
+    if (phase === "live") {
+      var played = Math.min(i.revealed || 0, i.size);
+      return Object.assign({ k: "Live now", t: i.name, x: "Counting down to number one at midnight, live in the room and on the radio.",
+        facts: [[String(played), "played"], [String(i.size - played), "to go"], ["Midnight", "number one"]], go: "Listen live", href: "#live", here: true }, page, { m: "Live" });
+    }
+    return { k: "New Year's Eve " + i.year, t: i.name, x: "Number one, and all " + i.size + ", with why each one is there.", facts: [], go: "See the " + i.year + " list",
+      href: "countdown/?year=" + encodeURIComponent(i.year), m: String(i.year), d: String(i.size), mark: "#1" };
+  }
+
+  /** The card's facts, drawn again only when they change. */
+  function renderFacts(facts) {
+    var list = byId("cd-promoFacts"), key = JSON.stringify(facts);
+    if (!list || list.dataset.key === key) return;
+    list.dataset.key = key;
+    list.hidden = !facts.length;
+    var esc = firetable.utilities.htmlEscape;
+    list.innerHTML = facts.map(function (f) {
+      return '<li><span class="cd-factV">' + esc(f[0]) + '</span><span class="cd-factL">' + esc(f[1]) + "</span></li>";
+    }).join("");
   }
 
   /** Atop Discover's Home (its pages are drawn again and again: put back each time). */
@@ -190,6 +310,11 @@ firetable.countdownStage = (function () {
     setText("cd-promoKicker", w.k);
     setText("cd-promoTitle", w.t);
     setText("cd-promoText", w.x);
+    setText("cd-promoMonth", w.m);
+    setText("cd-promoDay", w.d);
+    setText("cd-promoMark", w.mark);
+    card.classList.toggle("is-live", phase === "live");
+    renderFacts(w.facts);
     var go = setText("cd-promoGo", w.go);
     go.href = w.href;
     if (w.here) { go.removeAttribute("target"); go.removeAttribute("rel"); } else { go.target = "_blank"; go.rel = "noopener"; }
