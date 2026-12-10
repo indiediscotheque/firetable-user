@@ -74,7 +74,7 @@ firetable.releaseEdit = (function () {
     if (!form || S.t !== t) return;
     form.innerHTML = '<form class="d-relGrid" novalidate>' + FIELDS.map(function (f) {
       var k = f[0], was = found(k);
-      return '<div class="d-relField d-rel-' + k + '"><label for="dRel-' + k + '">' + f[1] + "</label>" +
+      return '<div class="d-relField d-rel-' + k + '"><label for="dRel-' + k + '">' + f[1] + "</label>" + // ui-tells-ok: placeholder-label: the field's <label for> is right here; its placeholder is only an example
         '<input id="dRel-' + k + '" name="' + k + '" type="text"' + (f[2] === "numeric" ? ' inputmode="numeric" maxlength="4"' : "") +
         (k === "cc" ? ' maxlength="2" autocapitalize="characters"' : LIMITS[k] ? ' maxlength="' + LIMITS[k] + '"' : "") +
         ' autocomplete="off" spellcheck="false" placeholder="' + esc(f[3]) + '" value="' + esc(current(k)) + '">' +
