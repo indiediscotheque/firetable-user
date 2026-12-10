@@ -51,14 +51,13 @@ const visible = (sel) => page.$eval(sel, (e) => !e.hidden && !e.closest("[hidden
 const text = (sel) => page.$eval(sel, (e) => e.textContent.trim()).catch(() => "");
 
 try {
-  console.log("-- December: the promo on the stage and atop Discover's Home");
+  console.log("-- December: the promo atop Discover's Home; the stage waits for the last week");
   await put("/countdown/info", info({ start: now + 20 * DAY, midnight: now + 20 * DAY + 7 * HOUR }));
   await openPage(page, SITE + "#live");
   await page.waitForFunction(() => /Smoke Song/.test(document.getElementById("track").textContent), null, { timeout: 30000 });
-  await page.waitForSelector("#cd-pillWrap:not([hidden])", { timeout: 20000 }).catch(() => {});
-  check(/New Year's Eve · The Indie Discotheque 100/.test(await text("#cd-pill")), "the stage's pill says what's coming: " + await text("#cd-pill"));
-  check(/number one at midnight/.test(await page.$eval("#cd-pill", (e) => e.getAttribute("aria-label")).catch(() => "")), "and the whole sentence for screen readers");
-  await shot("1-stage-december", "#djStage");
+  await page.waitForSelector("#cd-stage", { timeout: 20000 }).catch(() => {});
+  await sleep(500);
+  check(!!(await page.$("#cd-stage")) && !(await visible("#cd-pillWrap")), "three weeks out, nothing on the stage yet");
   await page.evaluate(() => { location.hash = "#discover"; });
   await page.waitForSelector("#dBrowse #cd-promo", { timeout: 20000 }).catch(() => {});
   check(await visible("#cd-promo"), "a card atop Discover's Home");
@@ -66,13 +65,29 @@ try {
   await shot("2-discover-december", "#dBrowse");
   await page.click("#cd-promoHide");
   check(!(await page.$("#cd-promo")), "Hide takes the card away");
-  check(!(await visible("#cd-pillWrap")), "and the pill (both, until the next stage)");
+
+  console.log("-- the last week: the note on the stage, a calendar page and the show's name");
+  await put("/countdown/info", info({ start: now + 5 * DAY, midnight: now + 5 * DAY + 7 * HOUR }));
+  await page.evaluate(() => { location.hash = "#live"; });
+  await page.waitForSelector("#cd-pillWrap:not([hidden])", { timeout: 20000 }).catch(() => {});
+  const day = await page.evaluate((ms) => new Intl.DateTimeFormat([], { day: "numeric", timeZone: "America/Chicago" }).format(new Date(ms)), now + 5 * DAY);
+  check(await text("#cd-pillDay") === day && /^[A-Z]/.test(await text("#cd-pillMonth")), "its calendar page shows the date: " + await text("#cd-pillMonth") + " " + await text("#cd-pillDay"));
+  check(await text("#cd-pillText") === "The Indie Discotheque 100", "and the show's name: " + await text("#cd-pillText"));
+  check(/^New Year's Eve, .+: The Indie Discotheque 100, number one at midnight$/.test(await page.$eval("#cd-pill", (e) => e.getAttribute("aria-label")).catch(() => "")), "the whole sentence for screen readers");
+  const room = await page.evaluate(() => {
+    const p = document.getElementById("cd-pillWrap").getBoundingClientRect(), s = document.getElementById("djStage").getBoundingClientRect(), np = document.getElementById("npText").getBoundingClientRect();
+    return { right: s.right - p.right, top: p.top - s.top, clear: np.right <= p.left };
+  });
+  check(room.right < 30 && room.top < 80, "top right of the stage, where the show's card will be: " + JSON.stringify(room));
+  check(room.clear, "the song's words stop short of it");
+  await shot("1-stage-week", "#djStage");
 
   console.log("-- the day: when it starts, then the decks held");
   await put("/countdown/info", info({ start: now + 20 * 60000, midnight: now + 7 * HOUR }));
   await page.evaluate(() => { location.hash = "#live"; });
   await page.waitForFunction(() => / in \d+:\d\d/.test((document.getElementById("cd-pill") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
-  check(/The Indie Discotheque 100 in \d+:\d\d/.test(await text("#cd-pill")), "a new stage brings it back, counting down: " + await text("#cd-pill"));
+  check(/^Starts in \d+:\d\d$/.test(await text("#cd-pillText")), "the day brings it back, counting down: " + await text("#cd-pillText"));
+  check(/The Indie Discotheque 100 starts in/.test(await page.$eval("#cd-pill", (e) => e.getAttribute("aria-label")).catch(() => "")), "with the show's name for screen readers");
 
   console.log("-- every song's original release, under its artist");
   await put("/tagUpdate", { cid: youtubeSong(now).cid, adamData: { artist: "Smoke Artist", track_name: "Smoke Song", playcount: 12, release: { y: 2007, alb: "In Ghost Colours", l: "Modular Recordings", cat: "MODCD050", cc: "AU" } } });
@@ -113,7 +128,7 @@ try {
   await put("/countdown/info", info({ status: "done", start: now - 8 * HOUR, midnight: now - HOUR, revealed: 100 }));
   await put("/songToPlay", youtubeSong(Date.now()));
   await page.waitForFunction(() => /The 2026 list/.test((document.getElementById("cd-pill") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
-  check(/The 2026 list · The Indie Discotheque 100/.test(await text("#cd-pill")), "after number one: the whole list");
+  check(await text("#cd-pillText") === "The 2026 list" && await text("#cd-pillMonth") === "2026" && await text("#cd-pillDay") === "100", "after number one: the whole list");
   check(!(await visible("#cd-card")), "the card goes with the countdown's last song");
   await put("/countdown/info", info({ status: "done", start: now - 9 * DAY, midnight: now - 8 * DAY, revealed: 100 }));
   await page.waitForFunction(() => { const w = document.getElementById("cd-pillWrap"); return !w || w.hidden; }, null, { timeout: 40000 }).catch(() => {});
