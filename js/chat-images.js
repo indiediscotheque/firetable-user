@@ -2,10 +2,17 @@
  * chat-images.js — image links shown as pictures in chat ("Show images in
  * chat", Settings → Chat; off by default, remembered on this device).
  *
- * - Which links are pictures: a direct http(s) link to an image file
- *   (jpg, png, gif, webp, avif, svg, bmp, apng), plus page links whose
- *   picture is at a known address: Imgur ("imgur.com/abc123", ".gifv"),
- *   Giphy ("giphy.com/gifs/…-id") and Unsplash's image host.
+ * - Which links are pictures: only links to a trusted image host (TRUSTED
+ *   below: the big image, GIF, social and music-art hosts, and this site).
+ *   A picture loads from the viewer's browser, so a host the poster runs
+ *   would learn every viewer's address and when they were in the room, and
+ *   could send a file big enough to bog the chat down. Links anywhere else
+ *   stay links. On a trusted host: a link to an image file (jpg, png, gif,
+ *   webp, avif, svg, bmp, apng), plus page links whose picture is at a
+ *   known address: Imgur ("imgur.com/abc123", ".gifv"), Giphy
+ *   ("giphy.com/gifs/…-id"), Unsplash, X ("?format=jpg"), Bluesky, and
+ *   wsrv.nl ("?url=…"), which shows a picture from anywhere without that
+ *   host seeing who looks.
  * - The picture still links to what was posted, opens in a new tab, and has
  *   a × to fold it away (chat.js). Pictures load lazily and without a
  *   Referer, so other sites don't learn where they were shown (and Imgur,
@@ -28,11 +35,42 @@ firetable.chatImages = (function () {
   var GIPHY_ID = /^\/(?:gifs|embed|media)\/(?:[\w-]*-)?([a-zA-Z0-9]{6,})(?:\/|$)/;
   var GIF_HOST = /^static\d?\.klipy\.com$/; // where the GIF picker's GIFs are
 
+  // Trusted image hosts: a host itself, or any host under it ("sndcdn.com"
+  // covers "i1.sndcdn.com"). Each is a big service that serves what its
+  // users upload from its own servers, so viewers' addresses stay with it.
+  // Never a host anyone can point at their own server (a bare CDN such as
+  // fastly.net or cloudfront.net, or a free subdomain service).
+  var TRUSTED = [
+    // image and GIF hosts
+    "imgur.com", "giphy.com", "klipy.com", "tenor.com", "ibb.co", "i.ibb.co.com", "postimg.cc", "gyazo.com",
+    "images.unsplash.com", "plus.unsplash.com", "upload.wikimedia.org", "staticflickr.com", "i.pinimg.com",
+    // social sites' picture hosts
+    "i.redd.it", "preview.redd.it", "external-preview.redd.it", "pbs.twimg.com", "cdn.bsky.app",
+    "media.tumblr.com", "cdn.discordapp.com", "media.discordapp.net",
+    "lh3.googleusercontent.com", "lh4.googleusercontent.com", "lh5.googleusercontent.com", "lh6.googleusercontent.com",
+    "user-images.githubusercontent.com", "avatars.githubusercontent.com", "raw.githubusercontent.com",
+    // cover art: YouTube, SoundCloud, Bandcamp, Spotify, Apple Music, Last.fm, MusicBrainz
+    "i.ytimg.com", "img.youtube.com", "sndcdn.com", "bcbits.com", "i.scdn.co", "mosaic.scdn.co",
+    "mzstatic.com", "lastfm.freetls.fastly.net", "coverartarchive.org", "archive.org",
+    // an image proxy: it fetches the picture itself, so the poster's server never sees a viewer
+    "wsrv.nl", "images.weserv.nl"
+  ];
+  var X_FORMAT = /^(?:jpe?g|png|gif|webp)$/i; // pbs.twimg.com/media/ID?format=jpg
+
   /** A URL object for an http(s) link, or null. */
   function parse(raw) {
     var u;
     try { u = new URL(String(raw || "")); } catch (e) { return null; }
     return u.protocol === "https:" || u.protocol === "http:" ? u : null;
+  }
+
+  /** Is the link on a trusted image host (or this site)? */
+  function trusted(u) {
+    var host = u.hostname.toLowerCase().replace(/\.$/, "");
+    if (u.host === location.host) return true;
+    return TRUSTED.some(function (t) {
+      return host === t || host.slice(-t.length - 1) === "." + t;
+    });
   }
 
   /** Where a known site keeps the picture a page link shows, or null. */
@@ -47,18 +85,22 @@ firetable.chatImages = (function () {
       m = GIPHY_ID.exec(u.pathname);
       if (m) return "https://media.giphy.com/media/" + m[1] + "/giphy.gif";
     }
-    if (host === "images.unsplash.com" && u.pathname.length > 1) return u.href;
+    if (/^(?:images|plus)\.unsplash\.com$/.test(host) && u.pathname.length > 1) return u.href;
+    if (host === "pbs.twimg.com" && /^\/media\//.test(u.pathname) && X_FORMAT.test(u.searchParams.get("format") || "")) return u.href;
+    if (/^(?:images\.weserv\.nl|wsrv\.nl)$/.test(host) && u.searchParams.get("url")) return u.href;
+    if (host === "cdn.bsky.app" && /^\/img\/[\w-]+\/plain\/.+@(?:jpeg|png|webp|gif)$/.test(u.pathname)) return u.href;
     return null;
   }
 
   /**
-   * The picture to show for a chat link, or null when it isn't one.
+   * The picture to show for a chat link, or null when it isn't one (or
+   * isn't on a trusted host).
    * @param {string} raw - the link as posted
    * @returns {string|null} a normalized http(s) address, safe in an attribute
    */
   function src(raw) {
     var u = parse(raw);
-    if (!u) return null;
+    if (!u || u.username || u.password || !trusted(u)) return null;
     return IMAGE_FILE.test(u.pathname) ? u.href : hosted(u);
   }
 
@@ -182,5 +224,5 @@ firetable.chatImages = (function () {
     if (link) link.replaceWith(plainLink(link.getAttribute("href")));
   }, true);
 
-  return { src: src, html: html, upgrade: upgrade, setEnabled: setEnabled, setGifs: setGifs, isGif: isGif, syncGifToggle: syncGifToggle };
+  return { src: src, trusted: function (raw) { var u = parse(raw); return !!u && trusted(u); }, html: html, upgrade: upgrade, setEnabled: setEnabled, setGifs: setGifs, isGif: isGif, syncGifToggle: syncGifToggle };
 })();
