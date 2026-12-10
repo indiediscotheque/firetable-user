@@ -3387,15 +3387,15 @@ firetable.discover = (function () {
       '<button type="button" class="butt graybutt iconbutt closeModal" title="Close" aria-label="Close">' + ms("close") + "</button></div>" +
       '<div class="modalContent d-sheet"><div class="d-sheethead"><span class="d-cover" style="background-image:url(' + esc(artOf(t)) + ')"></span>' +
       '<div class="d-now"><span class="d-title">' + esc(t.t) + '</span><span class="d-artist">' + artistLinks(t.a) + "</span>" +
-      '<div class="d-tags" id="dSheetTags"></div></div></div>' +
+      '<div class="d-tags" id="dSheetTags"></div></div></div><div class="d-sheetrel" id="dSheetRel"></div>' +
       '<div class="d-hist" id="dSheetHist"><p>' + ms("hourglass_empty") + "Looking it up…</p></div>" +
       '<div class="d-actions"><button type="button" class="butt d-panelmain d-sheetplay">' + ms("play_arrow", true) + "<span>Play" + (D.mode === "discover" ? "" : " in Discover") + "</span></button>" +
       '<button type="button" class="butt graybutt d-sheetsave' + (saved ? " is-saved" : "") + '">' + ms(saved ? SAVED_ICON : SAVE_ICON) + "<span>" + (saved ? "Saved" : "Save") + "</span></button>" +
       (link ? '<a class="butt graybutt iconbutt" href="' + esc(link) + '" target="_blank" rel="noopener" title="Open on ' + (Number(t.type || 1) === MEDIA_YOUTUBE ? "YouTube" : "SoundCloud") + '" aria-label="Open on ' + (Number(t.type || 1) === MEDIA_YOUTUBE ? "YouTube" : "SoundCloud") + '">' + ms("open_in_new") + "</a>" +
         '<button type="button" class="butt graybutt iconbutt d-sheetcopy" title="Copy the song\'s link" aria-label="Copy the song\'s link">' + ms("link") + "</button>" : "") +
       "</div></div></div>";
-    if (!dlg.open) dlg.showModal();
-    loadDetails(t).then(function (d) {
+    if (!dlg.open) dlg.showModal(); // its release (and a mod's editor for it) below the tags, loaded on first use
+    ftLazy.own("release-edit-js", "js/release-edit.js").then(function () { if (sheetTrack === t) firetable.releaseEdit.sheet(t); }, function () {}); loadDetails(t).then(function (d) {
       if (sheetTrack !== t) return;
       var tags = (d.genres || []).slice(0, 3).map(function (g) { return '<a class="d-tag" href="' + hrefTo("discover/genres/" + genreSlug(g)) + '">' + esc(g) + "</a>"; });
       if (t.rel) tags.push('<span class="d-tag d-numtag">' + esc(t.rel.slice(0, 4)) + "</span>");
