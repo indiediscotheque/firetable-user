@@ -5,7 +5,13 @@
  * "Open this link?" warning (js/link-guard.js).
  *
  * The key stays here instead of in the browser, and Google sees this
- * server's address, never the person's who's about to open the link.
+ * server's address, never the person's who's about to open the link. Nor
+ * does it see the link: this uses the Safe Browsing API v5's hashes.search,
+ * as Google recommends. The link is put in Safe Browsing's canonical form,
+ * its host-suffix and path-prefix expressions are hashed with SHA-256, and
+ * only the first 4 bytes of each hash go to Google. Google answers with the
+ * full hashes of listed sites that start with those bytes (in binary
+ * protobuf, the only form v5 answers in), and the match is made here.
  *
  *   GET                 → { "ready": true|false } (is it set up?)
  *   GET ?url=<link>     → { "checked": true, "threats": ["SOCIAL_ENGINEERING", …] }
@@ -18,8 +24,8 @@
  * website, 405 another method, 429 too many, 501 not set up, 502/504 Google
  * said no or didn't answer.
  *
- * Uses the Safe Browsing API v5 (urls.search), which Google offers for
- * non-commercial use; a commercial site uses Google's Web Risk API instead.
+ * Google offers the Safe Browsing API for non-commercial use; a commercial
+ * site uses Google's Web Risk API instead.
  *
  * Key: set SAFE_BROWSING_API_KEY in the environment, or copy
  * safebrowsing-config.php.example to safebrowsing-config.php (next to this
@@ -29,12 +35,16 @@
 
 declare(strict_types=1);
 
-const SB_SEARCH_URL = 'https://safebrowsing.googleapis.com/v5/urls:search';
+const SB_SEARCH_URL = 'https://safebrowsing.googleapis.com/v5/hashes:search';
 const SB_MAX_URL    = 2048;
 const SB_RATE_LIMIT = [300, 3600]; // default: 300 lookups an hour per visitor IP
 const SB_CACHE_MIN  = 60;          // seconds
 const SB_CACHE_MAX  = 86400;       // Google allows a clean answer to be kept a day at most
-const SB_THREATS    = ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION'];
+// ThreatType, by its number in Google's safebrowsing.proto (v5)
+const SB_THREATS    = [1 => 'MALWARE', 2 => 'SOCIAL_ENGINEERING', 3 => 'UNWANTED_SOFTWARE', 4 => 'POTENTIALLY_HARMFUL_APPLICATION'];
+// ThreatAttribute: UNSPECIFIED (disregard it, says Google), CANARY (not for enforcing) and
+// FRAME_ONLY (only for frames, not a link opened in a tab)
+const SB_IGNORE     = [0, 1, 2];
 
 require __DIR__ . '/common.php';
 proxy_setup('safebrowsing', 'Safe Browsing', 'sb');
@@ -58,29 +68,240 @@ function sb_link(): string
     return $url;
 }
 
-/** "3.5s" (a protobuf Duration) as whole seconds, kept within the cache's bounds. */
-function sb_seconds(mixed $duration, int $max): int
+// ─── Safe Browsing's canonical form and expressions ──────────────────────────
+// As Google's Safe Browsing documentation specifies them ("URLs and hashing").
+
+/** Percent-unescape until nothing changes ("%2525" → "%"). */
+function sb_unescape(string $s): string
 {
-    $s = is_string($duration) && preg_match('/^(\d+(?:\.\d+)?)s$/', $duration, $m) ? (int)ceil((float)$m[1]) : 0;
-    return max(SB_CACHE_MIN, min($max, $s));
+    for ($i = 0; $i < 64; $i++) {
+        $next = rawurldecode($s);
+        if ($next === $s) break;
+        $s = $next;
+    }
+    return $s;
+}
+
+/** Percent-escape what Safe Browsing escapes: bytes up to space, from DEL up, "#" and "%". */
+function sb_escape(string $s): string
+{
+    return (string)preg_replace_callback('/[\x00-\x20\x7f-\xff#%]/', fn($m) => sprintf('%%%02X', ord($m[0])), $s);
+}
+
+/** An IPv4 address however it's written (3279880203, 0xC3.0x7f.0.11, 0303.127.11) as dotted decimal, or null. */
+function sb_ipv4(string $host): ?string
+{
+    $parts = explode('.', $host);
+    if (count($parts) > 4) return null;
+    $nums = [];
+    foreach ($parts as $p) {
+        if (preg_match('/^0x([0-9a-f]*)$/i', $p, $m)) $nums[] = $m[1] === '' ? 0 : hexdec($m[1]);
+        elseif (preg_match('/^0[0-7]+$/', $p)) $nums[] = octdec($p);
+        elseif (preg_match('/^(?:0|[1-9][0-9]*)$/', $p)) $nums[] = (float)$p;
+        else return null;
+    }
+    $last = array_pop($nums);
+    foreach ($nums as $n) if ($n > 255) return null;
+    if ($last >= 256 ** (4 - count($nums))) return null;
+    $bytes = $nums;
+    for ($i = 3 - count($nums); $i >= 0; $i--) $bytes[] = (int)floor($last / 256 ** $i) % 256;
+    return implode('.', array_map('intval', $bytes));
+}
+
+/** A path with "/./" and "/../" resolved and runs of slashes made one. */
+function sb_path(string $path): string
+{
+    $segs = explode('/', (string)preg_replace('#/+#', '/', $path));
+    $out = [];
+    $n = count($segs);
+    for ($i = 1; $i < $n; $i++) {
+        $s = $segs[$i];
+        if ($s === '.' || $s === '..') {
+            if ($s === '..') array_pop($out);
+            if ($i === $n - 1) $out[] = '';
+            continue;
+        }
+        $out[] = $s;
+    }
+    return '/' . implode('/', $out);
 }
 
 /**
- * Google's answer as the page needs it: the kinds of threat it knows of, and
- * how long that may be kept.
+ * A link in Safe Browsing's canonical form: [host, path with its query]
+ * ("http://www.GOOgle.com.../a//b/../c#x" → ["www.google.com", "/a/c"]), or
+ * null for one with no host.
+ */
+function sb_canonical(string $url): ?array
+{
+    $url = trim(str_replace(["\t", "\r", "\n"], '', $url), " ");
+    $hash = strpos($url, '#');
+    if ($hash !== false) $url = substr($url, 0, $hash);
+    if (!preg_match('#^[a-z][a-z0-9+.-]*://#i', $url)) $url = 'http://' . $url;
+    $rest = substr($url, strpos($url, '://') + 3);
+    $cut = strcspn($rest, '/?');
+    [$authority, $tail] = [substr($rest, 0, $cut), substr($rest, $cut)];
+    $at = strrpos($authority, '@');
+    if ($at !== false) $authority = substr($authority, $at + 1);
+    $authority = (string)preg_replace('/:\d*$/', '', $authority);
+
+    $host = strtolower(sb_unescape($authority));
+    $host = (string)preg_replace('/\.{2,}/', '.', trim($host, '.'));
+    if ($host === '') return null;
+    $host = sb_ipv4($host) ?? $host;
+
+    if ($tail === '' || $tail[0] === '?') $tail = '/' . $tail;
+    $q = strpos($tail, '?');
+    $path = sb_path(sb_unescape($q === false ? $tail : substr($tail, 0, $q)));
+    $query = $q === false ? '' : '?' . sb_unescape(substr($tail, $q + 1));
+    return [sb_escape($host), sb_escape($path) . sb_escape($query)];
+}
+
+/**
+ * The expressions a link is looked up by: up to 5 host suffixes (the host,
+ * then from its last five labels down to two; an IP address only as itself)
+ * times up to 6 path prefixes (the path with and without its query, then
+ * "/" and up to three folders down).
+ * @return string[] "host/path" strings
+ */
+function sb_expressions(string $host, string $path): array
+{
+    $hosts = [$host];
+    if (!preg_match('/^\d+\.\d+\.\d+\.\d+$/', $host)) {
+        $labels = explode('.', $host);
+        $n = count($labels);
+        for ($i = max(1, $n - 5); $i <= $n - 2; $i++) $hosts[] = implode('.', array_slice($labels, $i));
+    }
+    $paths = [$path];
+    $q = strpos($path, '?');
+    $bare = $q === false ? $path : substr($path, 0, $q);
+    $paths[] = $bare;
+    $dirs = explode('/', substr($bare, 1));
+    array_pop($dirs); // the last part is a file (or nothing, after a slash)
+    $prefix = '/';
+    $paths[] = $prefix;
+    foreach (array_slice($dirs, 0, 3) as $d) $paths[] = $prefix .= $d . '/';
+    $out = [];
+    foreach (array_unique($hosts) as $h) foreach (array_unique($paths) as $p) $out[$h . $p] = true;
+    return array_keys($out);
+}
+
+// ─── Protobuf, as Google answers ─────────────────────────────────────────────
+
+/** A message's fields, in order: [[number, value], …] (a varint as an int, a length-delimited field as bytes). */
+function pb_fields(string $buf): array
+{
+    $out = [];
+    $i = 0;
+    $len = strlen($buf);
+    $varint = function () use ($buf, $len, &$i): int {
+        $v = 0;
+        for ($shift = 0; $shift < 64; $shift += 7) {
+            if ($i >= $len) throw new ProxyError('Google\'s answer was cut short.', 502);
+            $b = ord($buf[$i++]);
+            $v |= ($b & 0x7f) << $shift;
+            if ($b < 0x80) return $v;
+        }
+        throw new ProxyError('Google\'s answer couldn\'t be read.', 502);
+    };
+    while ($i < $len) {
+        $tag = $varint();
+        [$field, $type] = [$tag >> 3, $tag & 7];
+        if ($type === 0) $value = $varint();
+        elseif ($type === 2) {
+            $n = $varint();
+            if ($n < 0 || $i + $n > $len) throw new ProxyError('Google\'s answer was cut short.', 502);
+            $value = substr($buf, $i, $n);
+            $i += $n;
+        } elseif ($type === 1 || $type === 5) {
+            $value = substr($buf, $i, $type === 1 ? 8 : 4);
+            $i += $type === 1 ? 8 : 4;
+        } else throw new ProxyError('Google\'s answer couldn\'t be read.', 502);
+        $out[] = [$field, $value];
+    }
+    return $out;
+}
+
+/** A repeated enum, packed or not: its numbers. */
+function pb_enums(array $fields, int $number): array
+{
+    $out = [];
+    foreach ($fields as [$f, $v]) {
+        if ($f !== $number) continue;
+        if (is_int($v)) { $out[] = $v; continue; }
+        foreach (pb_packed($v) as $n) $out[] = $n;
+    }
+    return $out;
+}
+
+function pb_packed(string $bytes): array
+{
+    $out = [];
+    $v = 0;
+    $shift = 0;
+    foreach (str_split($bytes) as $c) {
+        $b = ord($c);
+        $v |= ($b & 0x7f) << $shift;
+        if ($b < 0x80) { $out[] = $v; $v = 0; $shift = 0; } else $shift += 7;
+    }
+    return $out;
+}
+
+/**
+ * Google's SearchHashesResponse, read against the link's own full hashes:
+ * the threats listed for any of them (a CANARY or FRAME_ONLY listing left
+ * out), and how long that may be kept.
+ * @param string[] $mine the link's expressions' full SHA-256 hashes (raw)
  * @return array{threats: string[], ttl: int}
  */
-function sb_verdict(array $json): array
+function sb_verdict(string $proto, array $mine): array
 {
     $threats = [];
-    foreach ((array)($json['threats'] ?? []) as $t) {
-        foreach (is_array($t) ? (array)($t['threatTypes'] ?? []) : [] as $type) {
-            if (in_array($type, SB_THREATS, true)) $threats[$type] = true;
+    $seconds = 0;
+    foreach (pb_fields($proto) as [$f, $v]) {
+        if ($f === 2 && is_string($v)) { // cache_duration: google.protobuf.Duration
+            foreach (pb_fields($v) as [$df, $dv]) if ($df === 1 && is_int($dv)) $seconds = $dv;
+        }
+        if ($f !== 1 || !is_string($v)) continue; // full_hashes: FullHash
+        $hash = null;
+        $details = [];
+        foreach (pb_fields($v) as [$hf, $hv]) {
+            if ($hf === 1 && is_string($hv)) $hash = $hv;
+            if ($hf === 2 && is_string($hv)) $details[] = pb_fields($hv); // FullHashDetail
+        }
+        if ($hash === null || !in_array($hash, $mine, true)) continue;
+        foreach ($details as $d) {
+            $type = 0;
+            foreach ($d as [$df, $dv]) if ($df === 1 && is_int($dv)) $type = $dv;
+            if (isset(SB_THREATS[$type]) && !array_intersect(pb_enums($d, 2), SB_IGNORE)) $threats[SB_THREATS[$type]] = true;
         }
     }
     $threats = array_keys($threats);
-    // A clean answer may be kept longer than Google's cacheDuration, up to a day
-    return ['threats' => $threats, 'ttl' => sb_seconds($json['cacheDuration'] ?? null, $threats ? SB_CACHE_MAX : 1800)];
+    // A clean answer may be kept longer than Google's cache_duration, up to half an hour
+    $ttl = max(SB_CACHE_MIN, min($threats ? SB_CACHE_MAX : 1800, $seconds));
+    return ['threats' => $threats, 'ttl' => $ttl];
+}
+
+/** Google's reason in an error answer (a google.rpc.Status: its message), or "". */
+function sb_error(string $body): string
+{
+    $json = json_decode($body, true);
+    if (is_array($json)) return trim((string)($json['error']['message'] ?? ''));
+    try {
+        foreach (pb_fields($body) as [$f, $v]) if ($f === 2 && is_string($v) && mb_check_encoding($v, 'UTF-8')) return trim($v);
+    } catch (ProxyError $e) { /* not protobuf either */ }
+    return '';
+}
+
+/**
+ * The hash prefixes to send for a link, and its full hashes to match.
+ * @return array{prefixes: string[], hashes: string[]}
+ */
+function sb_hashes(string $url): array
+{
+    $canon = sb_canonical($url);
+    if ($canon === null) throw new ProxyError('That isn\'t a web link.', 400);
+    $hashes = array_map(fn($e) => hash('sha256', $e, true), sb_expressions($canon[0], $canon[1]));
+    return ['prefixes' => array_values(array_unique(array_map(fn($h) => substr($h, 0, 4), $hashes))), 'hashes' => $hashes];
 }
 
 /** Ask Google about one link (or answer from the cache). */
@@ -91,16 +312,16 @@ function sb_lookup(string $key, string $url): array
     if (is_array($cached) && ($cached['until'] ?? 0) > time() && is_array($cached['threats'] ?? null)) {
         return $cached['threats'];
     }
-    // alt=json: v5 answers in binary protobuf otherwise, whatever Accept says
-    $res = http_request('GET', SB_SEARCH_URL . '?' . http_build_query(['urls' => $url, 'key' => $key, 'alt' => 'json']));
-    $json = json_decode($res['body'], true);
-    if ($res['status'] !== 200 || !is_array($json)) {
-        $why = is_array($json) ? trim((string)($json['error']['message'] ?? '')) : '';
-        $why = str_replace($key, '…', mb_substr(preg_replace('/\s+/', ' ', $why), 0, 160));
-        error_log('[firetable safebrowsing proxy] Google answered ' . $res['status'] . ': ' . ($why ?: mb_substr($res['body'], 0, 300)));
+    $mine = sb_hashes($url);
+    $query = 'alt=proto&key=' . rawurlencode($key); // v5 answers only in binary protobuf
+    foreach ($mine['prefixes'] as $p) $query .= '&hashPrefixes=' . rawurlencode(base64_encode($p));
+    $res = http_request('GET', SB_SEARCH_URL . '?' . $query, ['Accept: application/x-protobuf']);
+    if ($res['status'] !== 200) {
+        $why = str_replace($key, '…', mb_substr((string)preg_replace('/\s+/', ' ', sb_error($res['body'])), 0, 160));
+        error_log('[firetable safebrowsing proxy] Google answered ' . $res['status'] . ': ' . ($why ?: bin2hex(substr($res['body'], 0, 120))));
         throw new ProxyError('Google answered: ' . ($why !== '' ? $why : 'error ' . $res['status']), 502);
     }
-    $verdict = sb_verdict($json);
+    $verdict = sb_verdict($res['body'], $mine['hashes']);
     $old = umask(0077);
     @file_put_contents($file, json_encode(['until' => time() + $verdict['ttl'], 'threats' => $verdict['threats']]), LOCK_EX);
     umask($old);
