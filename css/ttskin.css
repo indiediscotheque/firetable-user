@@ -1125,6 +1125,8 @@ body.has-beat #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-head { animation-dur
     height: 1.6rem;
     display: grid;
     place-items: center;
+    /* the site's button padding off, or the icon is pushed out of its circle */
+    padding: 0;
     border: 0;
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.25);
@@ -1132,7 +1134,7 @@ body.has-beat #tt-room.tt-dance .tt-seat:not(.tt-fired) .tt-head { animation-dur
     cursor: pointer;
 }
 .tt-pickClose[hidden] { display: none; }
-.tt-pickClose i { font-size: 1.1rem; }
+.tt-pickClose i { display: block; width: 1em; overflow: hidden; font-size: 1.1rem; line-height: 1; }
 .tt-pickBody { padding: 1rem 1.25rem 1.25rem; }
 .tt-pickHello { margin: 0 0 0.9rem; text-align: center; font-size: 0.95rem; color: #ddd; }
 .tt-pickHello b { color: #fff; }

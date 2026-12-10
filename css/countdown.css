@@ -45,18 +45,24 @@
 .cd-pill a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
 .cd-pill a:focus-visible { outline: 2px solid var(--color-orange-lite); outline-offset: 2px; border-radius: var(--radius-pill); }
 
+/* a round close button that sits inside the pill's own padding: the site's
+   button padding, bevel and shadow off, so the icon is centred in its circle */
 .cd-pillHide {
     flex: none;
-    width: 1.75rem;
-    height: 1.75rem;
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: 50%;
     background: transparent;
+    box-shadow: none;
     color: var(--color-text-subtle);
-    font-size: 1rem;
-    line-height: 1;
     cursor: pointer;
 }
+
+.cd-pillHide i { display: block; width: 1em; overflow: hidden; font-size: 1.05rem; line-height: 1; }
 
 .cd-pillHide:hover { color: var(--color-text-light); background: rgba(255, 255, 255, 0.1); }
 .cd-pillHide:focus-visible { outline: 2px solid var(--color-orange-lite); outline-offset: 1px; }

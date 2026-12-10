@@ -48,7 +48,7 @@ firetable.countdownStage = (function () {
     el.setAttribute("aria-label", "The year-end countdown");
     el.insertAdjacentHTML("beforeend",
       '<div class="cd-pill" id="cd-pillWrap" hidden><a id="cd-pill" href="countdown/" target="_blank" rel="noopener"></a>' +
-      '<button type="button" class="cd-pillHide" id="cd-pillHide" aria-label="Hide the countdown\'s note"><span aria-hidden="true">×</span></button></div>' +
+      '<button type="button" class="cd-pillHide" id="cd-pillHide" aria-label="Hide the countdown\'s note"><i class="material-symbols-outlined" aria-hidden="true">close</i></button></div>' +
       '<div class="cd-card" id="cd-card" hidden>' +
       '<p class="cd-show" id="cd-show"></p>' +
       '<p class="cd-rank" aria-hidden="true"><span class="cd-hash">#</span><span id="cd-num"></span></p>' +
