@@ -1,0 +1,109 @@
+/* The Indie Discotheque 100's page (countdown/index.html, js/countdown-page.js):
+   the list as rows with their places, covers, why each is there and how it
+   moved since last year; the top ten in gold. */
+
+.cdp {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 1rem 1rem 3rem;
+}
+
+.cdp h1 { margin: 0.75rem 0 0.5rem; letter-spacing: var(--track-hero); }
+.cdp-lede { color: var(--color-text); max-width: 38rem; }
+.cdp-status { color: var(--color-text-subtle); font-size: var(--fs-body); }
+
+.cdp-years { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+.cdp-years[hidden], .cdp-bonus[hidden], .cdp-error[hidden] { display: none; }
+
+.cdp-years a {
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.cdp-years a[aria-current="page"] { border-color: var(--color-orange-lite); color: var(--color-orange-lite); }
+.cdp-years a:focus-visible { outline: 2px solid var(--color-orange-lite); outline-offset: 2px; }
+
+.cdp-error { margin: 1rem 0; }
+
+.cdp-list { list-style: none; margin: 1rem 0; padding: 0; }
+
+.cdp-row {
+    display: grid;
+    grid-template-columns: 3.25rem 4rem 1fr auto;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.cdp-rank {
+    font-family: var(--font-numbers);
+    font-weight: 700;
+    font-size: 1.5rem;
+    text-align: right;
+    color: var(--color-text-subtle);
+}
+
+.cdp-row.is-top .cdp-rank { color: var(--color-orange-lite); }
+
+.cdp-cover {
+    width: 4rem;
+    height: 4rem;
+    object-fit: cover;
+    border-radius: var(--radius-art);
+    background: var(--color-bg);
+}
+
+.cdp-song { display: flex; flex-direction: column; min-width: 0; }
+.cdp-song a { color: inherit; text-decoration: none; }
+.cdp-song a:hover .cdp-title { text-decoration: underline; }
+.cdp-song a:focus-visible { outline: 2px solid var(--color-orange-lite); outline-offset: 2px; border-radius: var(--radius-art); }
+.cdp-title { font-weight: 700; color: var(--color-text-light); }
+.cdp-artist { display: block; color: var(--color-text); }
+.cdp-why { font-size: var(--fs-meta); color: var(--color-text-subtle); margin-top: 0.125rem; }
+
+.cdp-move {
+    font-size: var(--fs-meta);
+    font-weight: 700;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--color-text);
+    white-space: nowrap;
+}
+
+.cdp-wait { grid-template-columns: 3.25rem 1fr; }
+.cdp-wait .cdp-rank { font-size: 1.125rem; }
+.cdp-row.is-skipped .cdp-title { text-decoration: line-through; }
+
+.cdp-how { margin-top: 2.5rem; }
+.cdp-how li { margin: 0.5rem 0; line-height: 1.5; }
+
+@media (max-width: 30rem) {
+    .cdp-row { grid-template-columns: 2.5rem 3rem 1fr; }
+    .cdp-cover { width: 3rem; height: 3rem; }
+    .cdp-move { grid-column: 3; justify-self: start; }
+}
+
+/* the page around it, as the About page has it */
+html#countdownPage,
+html#countdownPage body { height: auto; margin: 0; }
+html#countdownPage body { overflow: auto; padding-top: 4.5rem; }
+
+html#countdownPage header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 100%;
+    padding: var(--pad3);
+    background-color: var(--color-bg);
+}
+
+html#countdownPage header img { width: 3rem; filter: var(--logo-filter); }
+.cdp .back-link { display: inline-flex; gap: 0.25em; color: var(--color-text-muted); }
+.cdp .back-link:hover { color: var(--color-text); }

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html id="countdownPage" lang="en">
+
+<head>
+	<META http-equiv="Content-Type" content="text/html; charset=utf-8" />
+	<title>The Indie Discotheque 100: the songs the room has loved most</title>
+	<meta name="description" content="Every New Year's Eve, Indie Discotheque counts down the 100 songs its DJs have loved most since 2012, with number one at midnight. Every DJ who ever played a song is one vote for it." />
+	<link rel="canonical" href="https://www.indiediscotheque.com/countdown/" />
+	<meta property="og:site_name" content="Indie Discotheque" />
+	<meta property="og:type" content="website" />
+	<meta property="og:title" content="The Indie Discotheque 100" />
+	<meta property="og:description" content="The 100 songs Indie Discotheque's DJs have loved most, counted down live every New Year's Eve, with number one at midnight." />
+	<meta property="og:url" content="https://www.indiediscotheque.com/countdown/" />
+	<meta property="og:image" content="https://www.indiediscotheque.com/img/og.png" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<link rel="icon" type="image/png" sizes="64x64" href="../favicon.png?v=01.12.07">
+	<meta name="color-scheme" content="dark" />
+	<script src="../js/head.js?v=01.12.08"></script> <!-- light mode, if it's on, before anything paints (js/head.js) -->
+	<script async src="../js/analytics.js?v=01.12.08" data-id="G-ZJC6WV417B G-RP332GNB93"></script> <!-- Google Analytics, on the live site only (js/analytics.js) -->
+	<link rel="stylesheet" href="../css/fonts-local.css?v=01.11.13" type="text/css" />
+	<link rel="stylesheet" href="../css/looks.css?v=01.11.13" type="text/css" />
+	<link rel="stylesheet" href="../css/countdown-page.css?v=01.12.08" type="text/css" />
+</head>
+
+<body class="scroll-view">
+	<header>
+		<img src="../img/idlogo2.png" alt="Indie Discotheque" />
+	</header>
+	<main class="cdp">
+		<a href="../" class="back-link">&#8592; Back to the room</a>
+		<h1 id="cdp-title">The Indie Discotheque 100</h1>
+		<p class="cdp-lede">Every New Year's Eve the room counts down the songs its DJs have loved most since 2012, live on the decks and on the radio, with number one at the stroke of midnight.</p>
+		<p class="cdp-status" id="cdp-status" role="status">Loading the countdown…</p>
+		<nav class="cdp-years" id="cdp-years" aria-label="Year" hidden></nav>
+		<div id="cdp-error" class="cdp-error" role="alert" hidden>
+			<p>The countdown couldn't be loaded from the room's database.</p>
+			<button type="button" class="butt" id="cdp-retry">Try again</button>
+		</div>
+		<ol class="cdp-list" id="cdp-list" aria-label="The list"></ol>
+		<section class="cdp-bonus" id="cdp-bonus" hidden>
+			<h2>Bonus songs</h2>
+			<p>Songs that just missed the list, played to fill the time on the night.</p>
+			<ol class="cdp-list" id="cdp-bonusList" aria-label="Bonus songs"></ol>
+		</section>
+		<section class="cdp-how" aria-labelledby="cdp-howTitle">
+			<h2 id="cdp-howTitle">How the list is made</h2>
+			<p>It's worked out from every play in the room's history, back to its first in 2012, by the room's bot, with nobody choosing.</p>
+			<ul>
+				<li><b>Every DJ who ever played a song is one vote for it.</b> Playing it again in later years adds a little, but never as much as another DJ would, so one person who plays a song over and over can't carry it.</li>
+				<li><b>Votes fade slowly.</b> A DJ's vote counts less the longer it's been since they last played the song, down to half after eight years. Songs the room keeps playing hold their place, and the list changes every year.</li>
+				<li><b>Years count, and so do plays.</b> Each year a song was played here adds to it. Plays count too, on a sliding scale and only a few per DJ a year.</li>
+				<li><b>This year matters.</b> DJs who played a song this year give it a push.</li>
+				<li><b>The world gets a say, but not the last word.</b> How many people listen to a song on Last.fm can move it up or down a little, so between two songs the room loves about the same, the one more people know comes first. It never puts a song on the list that the room didn't.</li>
+				<li>A song needs four DJs, or four years of plays, to be in the running. Holiday songs are left out, and an artist has three songs at most.</li>
+			</ul>
+			<p>Each song shows why it's there. The order stays a secret until the song plays.</p>
+		</section>
+		<small>&copy; Indie Discotheque | <a href="../privacy">Privacy</a> | <a href="../terms">Terms of Service</a></small>
+	</main>
+	<script src="../config.js?v=nocache"></script>
+	<script src="../js/countdown-page.js?v=01.12.08"></script>
+</body>
+
+</html>

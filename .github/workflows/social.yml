@@ -13,6 +13,9 @@
 #   spotlight  daily 18:00      one new release the room has been playing (or
 #                               On This Day, when there isn't one)
 #   wrapped    December 1st     the year's top 10
+#   countdown  New Year's Eve   The Indie Discotheque 100: the week before, the
+#                               night (the bot starts a run at its moments), the
+#                               days after (tools/social/countdown.mjs)
 #   theme      when it happens  a new room theme, and a recap when one ends
 #   busy       8+ people online, at most once a day: Stories
 #
@@ -52,7 +55,7 @@ on:
       kind:
         description: "What to post (auto: whatever is due)"
         type: choice
-        options: [auto, spotlight, onthisday, chart, newweek, rising, versus, fires, wrapped, theme, busy, rookie]
+        options: [auto, countdown, spotlight, onthisday, chart, newweek, rising, versus, fires, wrapped, theme, busy, rookie]
         default: auto
       force:
         description: "Post even if it isn't due"

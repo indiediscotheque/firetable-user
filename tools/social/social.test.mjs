@@ -441,3 +441,78 @@ test("rookie: a DJ's rookie card they chose to share, posted once each, from the
   const px = await sharp(band.input).extract({ left: 60, top: 30, width: 1, height: 1 }).raw().toBuffer();
   assert.ok(px[0] > 120 && px[1] > 90 && px[2] < px[0] - 40, "the ribbon is gold (" + [...px.slice(0, 3)] + ")");
 });
+
+// ---------------------------------------------------------------- the year-end countdown
+import { beforeDue, afterDue, countdownPost, moved } from "./countdown.mjs";
+
+const CD_MIDNIGHT = Date.UTC(2027, 0, 1, 6); // Chicago
+const cdInfo = (o = {}) => ({ key: "2026", year: 2026, name: "The Indie Discotheque 100", size: 100, since: 2012, tz: "America/Chicago",
+  start: CD_MIDNIGHT - 7 * 3600000, midnight: CD_MIDNIGHT, status: "planned", first: false, rehearsal: false, ...o });
+const cdRows = (from, to) => Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => {
+  const rank = from + i;
+  return [rank, { rank, a: "Artist " + rank, t: "Song " + rank, type: 1, cid: "v" + rank, why: "Played by " + (200 - rank) + " DJs over 8 years", move: rank % 3 ? 2 : "new", last: rank + 2 }];
+}));
+
+test("countdown: what's due before the show, one at a time, at sensible hours", () => {
+  const info = cdInfo();
+  const at = (iso) => Date.parse(iso);
+  assert.equal(beforeDue(info, at("2026-12-01T09:00:00Z")), null, "3 AM in Chicago: not yet");
+  assert.equal(beforeDue(info, at("2026-12-01T17:00:00Z")), "announce");
+  assert.equal(beforeDue(info, at("2026-12-24T17:00:00Z")), "week");
+  assert.equal(beforeDue(info, at("2026-12-30T17:00:00Z")), "eve");
+  assert.equal(beforeDue(info, at("2026-12-31T16:00:00Z")), "today", "10 AM on the day");
+  assert.equal(beforeDue(info, info.start - 30 * 60000), "soon");
+  assert.equal(beforeDue(info, info.start + 1000), null);
+});
+
+test("countdown: during the show, the start, each ten as it completes, the top 10 and number one; after, the full list and the movers", () => {
+  const info = cdInfo({ status: "live" });
+  const rows = (o) => Object.values(o).sort((a, b) => a.rank - b.rank);
+  const none = () => false;
+  assert.deepEqual(afterDue(info, [], info.start + 60000, none), { what: "live" });
+  const done = (...w) => (x) => w.includes(x);
+  assert.equal(afterDue(info, rows(cdRows(92, 100)), info.start, done("live")), null, "nine of the first ten: nothing yet");
+  assert.deepEqual(afterDue(info, rows(cdRows(90, 100)), info.start, done("live")), { what: "block", from: 91, to: 100 });
+  assert.equal(afterDue(info, rows(cdRows(90, 100)), info.start, done("live", "block91")), null);
+  assert.deepEqual(afterDue(info, rows(cdRows(10, 100)), info.start, done("live", "block91", "block81")), { what: "top10" });
+  assert.deepEqual(afterDue(info, rows(cdRows(10, 100)), info.start, done("live", "top10")), { what: "block", from: 11, to: 20 }, "the latest ten only");
+  const over = { ...info, status: "done" };
+  assert.deepEqual(afterDue(over, rows(cdRows(1, 100)), CD_MIDNIGHT + 60000, done("live", "top10")), { what: "one" });
+  assert.equal(afterDue(over, rows(cdRows(1, 100)), CD_MIDNIGHT + 3600000, done("one")), null, "1 AM: the full list waits for the day");
+  assert.deepEqual(afterDue(over, rows(cdRows(1, 100)), Date.parse("2027-01-01T18:00:00Z"), done("one")), { what: "full" });
+  assert.deepEqual(afterDue(over, rows(cdRows(1, 100)), Date.parse("2027-01-02T18:00:00Z"), done("one", "full")), { what: "movers" });
+  assert.equal(afterDue({ ...over, first: true }, rows(cdRows(1, 100)), Date.parse("2027-01-02T18:00:00Z"), done("one", "full")), null, "no movers the first year");
+  assert.equal(moved({ move: 4 }), "▲4");
+  assert.equal(moved({ move: "new" }, true), "", "the first year has no movement");
+});
+
+test("countdown: the ten just played go out at once, past every budget; a rehearsal never does; a late post stands in for the earlier ones", async () => {
+  const out = mkdtempSync(join(tmpdir(), "cd-"));
+  const state = emptyState();
+  const data = { info: cdInfo({ status: "live" }), years: { 2026: cdRows(88, 100) } };
+  const ctx = { state, out, now: data.info.start + 3600000, site: "https://example.com/", room: "Indie Discotheque", host: "example.com", tz: "America/Chicago",
+    data: { read: async (p) => p === "countdown/info" ? data.info : p === "countdown/years/2026" ? data.years[2026] : null } };
+  const listed = [];
+  const h = { newPost, songPost: async () => { throw new Error("not number one yet"); },
+    listMedia: async (c, base, o) => { listed.push(o); return { media: { image: base + "-1.jpg", slides: [], glance: [], story: base + "-story.jpg", video: null }, mentions: {} }; } };
+  markPosted(state, "countdown:2026:live");
+  const p = await countdownPost(ctx, h);
+  assert.equal(p.id, "countdown:2026:block91");
+  assert.equal(p.urgent, true);
+  assert.equal(p.targets, "rising");
+  assert.match(p.facts[0], /^91\. Artist 91 - Song 91\n92\./);
+  assert.equal(listed[0].rows.length, 10);
+  assert.ok(wasPosted(state, "countdown:2026:announce"), "the posts before the show are done with once it's on");
+  data.info = { ...data.info, rehearsal: true };
+  assert.equal(await countdownPost({ ...ctx, state: emptyState() }, h), null, "a rehearsal is never posted");
+  // the plan appeared late: the day before stands in for the announcement and the week
+  const late = emptyState();
+  data.info = cdInfo();
+  const eve = await countdownPost({ ...ctx, state: late, now: Date.parse("2026-12-30T17:00:00Z") }, h);
+  assert.equal(eve.id, "countdown:2026:eve");
+  assert.equal(eve.targets, "event");
+  assert.ok(existsSync(join(out, eve.media.image)) && existsSync(join(out, eve.media.story)), "a picture for the feeds and one for Stories");
+  assert.ok(wasPosted(late, "countdown:2026:announce") && wasPosted(late, "countdown:2026:week"));
+  assert.deepEqual(targetsFor({ ...eve, media: { ...eve.media } }, { INSTAGRAM_TOKEN: "x", INSTAGRAM_USER_ID: "1", BLUESKY_HANDLE: "a", BLUESKY_APP_PASSWORD: "b" }).sort(), ["bluesky", "instagram", "instagram_story"].sort());
+  assert.ok(KINDS.countdown && AUTO.includes("countdown"));
+});

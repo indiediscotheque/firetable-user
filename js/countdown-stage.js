@@ -1,0 +1,348 @@
+/**
+ * countdown-stage.js — The Indie Discotheque 100 on the stage (loaded by
+ * js/countdown-watch.js only when there's a countdown around).
+ *
+ *   - The promo, from when the bot puts the plan together in December: a pill
+ *     in the stage's corner (what it is, then on the day when it starts, then
+ *     "starts in" by the second for the last half hour), and a card atop
+ *     Discover's Home, both linking to the list's page (countdown/). Each can
+ *     be hidden, until the next stage of it (the day, live, after). A week
+ *     after number one they're gone, with nobody taking them down.
+ *   - While it's on: a card with the song's place, big; "of 100", how it moved
+ *     since last year (▲4, ▼2, new, back), the line that says why it's there,
+ *     how far through the show it is, and the time until number one. The top
+ *     ten wear gold. A bonus song (one that just missed the list) says so.
+ *   - Number two ends exactly at midnight: its last ten seconds count down
+ *     across the stage, one number a second, on the database's clock.
+ *   - Number one: "Happy New Year" over fireworks, then the card wears its
+ *     crown. (A rehearsal: no new year, no fireworks.) Reduced motion: no
+ *     fireworks and no movement, the same words.
+ *   - After: "See the whole list" for a couple of hours.
+ * Screen readers hear each song's place as it starts (a polite live region).
+ * Everything comes from songToPlay.cd and countdown/info (firetable-hostbot,
+ * README "the year-end countdown"); nothing is written.
+ */
+firetable.countdownStage = (function () {
+  "use strict";
+  var HOUR = 3600000;
+  var S = { info: null, song: null, el: null, timer: null, said: "", party: null, started: false, hiddenNow: "", watched: null };
+  var byId = function (id) { return document.getElementById(id); };
+  var calm = function () { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; };
+
+  function css() {
+    if (byId("countdown-css")) return;
+    var meta = document.querySelector('meta[name="countdown-css"]');
+    var link = document.createElement("link");
+    link.id = "countdown-css";
+    link.rel = "stylesheet";
+    link.href = meta ? meta.content : "css/countdown.css";
+    document.head.appendChild(link);
+  }
+
+  function build() {
+    var stage = byId("djStage");
+    if (!stage || byId("cd-stage")) return;
+    var el = document.createElement("aside");
+    el.id = "cd-stage";
+    el.className = "cd-stage";
+    el.setAttribute("aria-label", "The year-end countdown");
+    el.insertAdjacentHTML("beforeend",
+      '<div class="cd-pill" id="cd-pillWrap" hidden><a id="cd-pill" href="countdown/" target="_blank" rel="noopener"></a>' +
+      '<button type="button" class="cd-pillHide" id="cd-pillHide" aria-label="Hide the countdown\'s note"><span aria-hidden="true">×</span></button></div>' +
+      '<div class="cd-card" id="cd-card" hidden>' +
+      '<p class="cd-show" id="cd-show"></p>' +
+      '<p class="cd-rank" aria-hidden="true"><span class="cd-hash">#</span><span id="cd-num"></span></p>' +
+      '<p class="cd-of" id="cd-of"></p>' +
+      '<p class="cd-move" id="cd-move" hidden></p>' +
+      '<p class="cd-why" id="cd-why"></p>' +
+      '<div class="cd-progress" aria-hidden="true"><div class="cd-progress-bar" id="cd-bar"></div></div>' +
+      '<p class="cd-clock" id="cd-clock"></p>' +
+      '</div>' +
+      '<p class="sr-only" id="cd-say" aria-live="polite"></p>' +
+      '<div class="cd-finale" id="cd-finale" aria-hidden="true" hidden><span id="cd-finale-n"></span></div>' +
+      '<div class="cd-party" id="cd-party" hidden><canvas class="cd-fireworks" id="cd-fireworks" aria-hidden="true"></canvas>' +
+      '<p class="cd-party-text" id="cd-party-text"></p></div>');
+    stage.appendChild(el);
+    S.el = el;
+    byId("cd-pillHide").addEventListener("click", function () { hide(); render(); });
+  }
+
+  /** "3:12:45" or "4:05" */
+  function clockText(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    var two = function (n) { return (n < 10 ? "0" : "") + n; };
+    return h ? h + ":" + two(m) + ":" + two(r) : m + ":" + two(r);
+  }
+
+  /** "4:55 PM" where the show's midnight is */
+  function wallClock(ms, tz) {
+    try {
+      return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz || undefined, timeZoneName: "short" });
+    } catch (e) {
+      return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+  }
+
+  /** How a song moved since last year, as the card shows it ("" when there's nothing to say). */
+  function moveText(cd) {
+    if (!cd || cd.first || cd.rehearsal || cd.bonus || cd.move == null) return "";
+    if (cd.move === "new") return "New entry";
+    if (cd.move === "re") return "Back on the list";
+    if (cd.move > 0) return "▲ " + cd.move + " from #" + cd.last;
+    if (cd.move < 0) return "▼ " + (-cd.move) + " from #" + cd.last;
+    return "Same place as last year";
+  }
+
+  function moveClass(cd) {
+    if (!cd || typeof cd.move !== "number") return cd && (cd.move === "new" || cd.move === "re") ? "cd-move is-new" : "cd-move";
+    return "cd-move " + (cd.move > 0 ? "is-up" : cd.move < 0 ? "is-down" : "is-same");
+  }
+
+  function setText(id, text) {
+    var e = byId(id);
+    if (e && e.textContent !== text) e.textContent = text;
+    return e;
+  }
+
+  /** Which stage of the promo it is: "early" (December), "day" (36 hours out), "live", "after" (a week), or "". */
+  function promoPhase(i, now) {
+    if (!i || i.status === "stopped") return "";
+    if (i.status === "done") return !i.rehearsal && now < i.midnight + 7 * 24 * HOUR ? "after" : "";
+    if (i.status === "live" || now >= i.start) return now < i.midnight + HOUR ? "live" : "";
+    return i.start - now <= 36 * HOUR ? "day" : i.rehearsal ? "" : "early";
+  }
+
+  /** Hidden by this visitor, until the next stage of the promo. */
+  var HIDE_KEY = "ft-countdown-hidden";
+  function hidden(phase) {
+    try { return localStorage.getItem(HIDE_KEY) === (S.info && S.info.key) + ":" + phase; } catch (e) { return false; }
+  }
+  function hide() {
+    try { localStorage.setItem(HIDE_KEY, S.info.key + ":" + promoPhase(S.info, ftapi.now())); } catch (e) { /* private mode: until the next page */ }
+    S.hiddenNow = promoPhase(S.info, ftapi.now());
+  }
+
+  /**
+   * The pill on the stage: what's coming, when, "starts in", "live now" (between songs), the list after.
+   * Short, to keep to the stage's left half (the DJ's plaque is in the middle); the whole sentence is its title.
+   */
+  function pillText(i, now, phase) {
+    if (phase === "early") return { t: "New Year's Eve · " + i.name, full: "New Year's Eve: " + i.name + ", number one at midnight" };
+    if (phase === "day") {
+      var left = i.start - now;
+      return left < 30 * 60000 ? { t: i.name + " in " + clockText(left), full: i.name + " starts in " + clockText(left) }
+        : { t: "Tonight " + wallClock(i.start, i.tz) + " · " + i.name, full: i.name + ": starts " + wallClock(i.start, i.tz) + ", number one at midnight" };
+    }
+    if (phase === "live") return S.song && S.song.cd ? null : { t: i.name + " · live", full: i.name + " is live now" };
+    if (phase === "after") return { t: "The " + i.year + " list · " + i.name, full: i.name + " " + i.year + ": see the whole list" };
+    return null;
+  }
+
+  function renderPill(now) {
+    var i = S.info, wrap = byId("cd-pillWrap"), phase = promoPhase(i, now);
+    if (!wrap) return;
+    var text = phase && !hidden(phase) && S.hiddenNow !== phase ? pillText(i, now, phase) : null;
+    wrap.hidden = !text;
+    var pill = setText("cd-pill", text ? text.t : "");
+    if (text && pill.title !== text.full) { pill.title = text.full; pill.setAttribute("aria-label", text.full); }
+    pill.href = phase === "after" ? "countdown/?year=" + encodeURIComponent(i.year) : "countdown/";
+    renderPromo(now, phase);
+  }
+
+  // ------------------------------------------------------------ atop Discover's Home
+
+  function promoCard() {
+    var card = byId("cd-promo");
+    if (card) return card;
+    card = document.createElement("aside");
+    card.id = "cd-promo";
+    card.className = "cd-promo";
+    card.setAttribute("aria-labelledby", "cd-promoTitle");
+    card.insertAdjacentHTML("beforeend",
+      '<p class="cd-promoKicker" id="cd-promoKicker"></p><h2 class="cd-promoTitle" id="cd-promoTitle"></h2><p class="cd-promoText" id="cd-promoText"></p>' +
+      '<p class="cd-promoActions"><a class="butt" id="cd-promoGo"></a> <button type="button" class="linkButton" id="cd-promoHide">Hide</button></p>');
+    card.querySelector("#cd-promoHide").addEventListener("click", function () { hide(); render(); });
+    return card;
+  }
+
+  /** The card's words for each stage of the promo. */
+  function promoWords(i, phase) {
+    var since = i.since ? " since " + i.since : "";
+    if (phase === "early") return { k: "New Year's Eve", t: i.name, x: "The " + i.size + " songs this room's DJs have loved most" + since + ", counted down live from " + wallClock(i.start, i.tz) + " on New Year's Eve, with number one at midnight. Every DJ who ever played a song is one vote for it.", go: "How the list is made", href: "countdown/" };
+    if (phase === "day") return { k: "Tonight", t: i.name, x: "Live in the room and on the radio from " + wallClock(i.start, i.tz) + ", counted down to number one at midnight.", go: "How the list is made", href: "countdown/" };
+    if (phase === "live") return { k: "Live now", t: i.name, x: (i.revealed || 0) + " of " + i.size + " played so far. Number one at midnight.", go: "Listen live", href: "#live", here: true };
+    return { k: "New Year's Eve " + i.year, t: i.name, x: "Number one, and all " + i.size + ", with why each one is there.", go: "See the " + i.year + " list", href: "countdown/?year=" + encodeURIComponent(i.year) };
+  }
+
+  /** Atop Discover's Home (its pages are drawn again and again: put back each time). */
+  function renderPromo(now, phase) {
+    var browse = byId("dBrowse");
+    var home = /^#discover\/?$/.test(location.hash);
+    var show = !!(browse && home && phase && !S.info.rehearsal && !hidden(phase) && S.hiddenNow !== phase);
+    // Discover builds its pages after the page loads: look again in a moment (for half a minute)
+    if (home && phase && !browse && (S.waits = (S.waits || 0) + 1) <= 30) setTimeout(function () { renderPromo(ftapi.now(), promoPhase(S.info, ftapi.now())); }, 1000);
+    var card = byId("cd-promo");
+    if (!show) { if (card) card.remove(); return; }
+    card = promoCard();
+    if (browse.firstElementChild !== card) browse.insertBefore(card, browse.firstChild);
+    var w = promoWords(S.info, phase);
+    setText("cd-promoKicker", w.k);
+    setText("cd-promoTitle", w.t);
+    setText("cd-promoText", w.x);
+    var go = setText("cd-promoGo", w.go);
+    go.href = w.href;
+    if (w.here) { go.removeAttribute("target"); go.removeAttribute("rel"); } else { go.target = "_blank"; go.rel = "noopener"; }
+    watchBrowse(browse);
+  }
+
+  /** Discover draws its pages over #dBrowse's contents: put the card back on Home. */
+  function watchBrowse(browse) {
+    if (S.watched === browse || typeof MutationObserver === "undefined") return;
+    S.watched = browse;
+    new MutationObserver(function () {
+      if (byId("cd-promo") !== browse.firstElementChild) renderPromo(ftapi.now(), promoPhase(S.info, ftapi.now()));
+    }).observe(browse, { childList: true });
+  }
+
+  /** The card for the song on the decks. */
+  function renderCard(now) {
+    var card = byId("cd-card");
+    var cd = S.song && S.song.cd;
+    if (!card) return;
+    card.hidden = !cd;
+    if (!cd) return;
+    card.classList.toggle("is-top", !cd.bonus && cd.rank <= 10);
+    card.classList.toggle("is-one", !cd.bonus && cd.rank === 1);
+    card.classList.toggle("is-bonus", !!cd.bonus);
+    setText("cd-show", (cd.name || "The Indie Discotheque 100") + (cd.rehearsal ? " · rehearsal" : cd.year ? " · " + cd.year : ""));
+    setText("cd-num", String(cd.rank));
+    setText("cd-of", cd.bonus ? "Bonus: just missed the list" : "of " + cd.size);
+    var move = moveText(cd);
+    var mv = setText("cd-move", move);
+    if (mv) { mv.hidden = !move; mv.className = moveClass(cd); }
+    setText("cd-why", cd.why || "");
+    var bar = byId("cd-bar");
+    if (bar) bar.style.width = Math.round(100 * Math.max(0, Math.min(1, (cd.size - cd.rank + 1) / cd.size))) + "%";
+    var toOne = (cd.midnight || 0) - now;
+    setText("cd-clock", cd.rank === 1 && !cd.bonus ? (cd.rehearsal ? "Number one" : "Happy New Year") : toOne > 0 ? "#1 in " + clockText(toOne) : "");
+    announce(cd);
+  }
+
+  /** Screen readers hear each song's place once, as it starts. */
+  function announce(cd) {
+    var key = cd.key + ":" + cd.rank + ":" + (cd.bonus ? "b" : "");
+    if (S.said === key) return;
+    S.said = key;
+    var move = moveText(cd);
+    setText("cd-say", (cd.bonus ? "Bonus, number " : "Number ") + cd.rank + " in " + (cd.name || "the countdown") + ": " +
+      (cd.a || "") + ", " + (cd.t || "") + "." + (move ? " " + move + "." : ""));
+  }
+
+  /** Number two's last ten seconds, across the stage. */
+  function renderFinale(now) {
+    var f = byId("cd-finale");
+    var cd = S.song && S.song.cd;
+    if (!f) return;
+    var ends = cd && cd.rank === 2 && !cd.bonus ? S.song.started + S.song.duration * 1000 : 0;
+    var left = ends - now;
+    var on = ends > 0 && left > 0 && left <= 10500;
+    f.hidden = !on;
+    if (on) setText("cd-finale-n", String(Math.max(1, Math.ceil(left / 1000 - 0.05))));
+  }
+
+  /** Number one's first seconds: Happy New Year (and fireworks, unless motion is turned down). */
+  function renderParty(now) {
+    var p = byId("cd-party");
+    var cd = S.song && S.song.cd;
+    if (!p) return;
+    var on = !!(cd && cd.rank === 1 && !cd.bonus && now - S.song.started < 25000 && now >= S.song.started);
+    p.hidden = !on;
+    if (!on) { stopFireworks(); return; }
+    setText("cd-party-text", cd.rehearsal ? "Number one" : "Happy New Year");
+    if (!cd.rehearsal && !calm()) startFireworks();
+  }
+
+  // ------------------------------------------------------------ fireworks
+
+  function startFireworks() {
+    if (S.party) return;
+    var canvas = byId("cd-fireworks");
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext("2d");
+    var sparks = [], last = 0, until = Date.now() + 20000;
+    var colors = ["#eeaa22", "#cc9933", "#ffffff", "#ff6b6b", "#6bc5ff", "#b48cff"];
+    var size = function () { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; };
+    size();
+    var burst = function () {
+      var x = canvas.width * (0.15 + Math.random() * 0.7), y = canvas.height * (0.15 + Math.random() * 0.45);
+      var c = colors[Math.floor(Math.random() * colors.length)];
+      for (var i = 0; i < 70; i++) {
+        var a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 3.5;
+        sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 60 + Math.random() * 40, c: c });
+      }
+    };
+    var frame = function (t) {
+      if (!S.party) return;
+      if (t - last > 550 && Date.now() < until) { burst(); last = t; }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      sparks = sparks.filter(function (s) { return s.life > 0; });
+      sparks.forEach(function (s) {
+        s.x += s.vx; s.y += s.vy; s.vy += 0.04; s.vx *= 0.985; s.life--;
+        ctx.globalAlpha = Math.max(0, s.life / 100);
+        ctx.fillStyle = s.c;
+        ctx.fillRect(s.x, s.y, 2.5, 2.5);
+      });
+      ctx.globalAlpha = 1;
+      if (Date.now() < until || sparks.length) S.party = requestAnimationFrame(frame);
+      else S.party = null;
+    };
+    S.party = requestAnimationFrame(frame);
+  }
+
+  function stopFireworks() {
+    if (!S.party) return;
+    cancelAnimationFrame(S.party);
+    S.party = null;
+    var canvas = byId("cd-fireworks");
+    if (canvas && canvas.getContext) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // ------------------------------------------------------------ the clock
+
+  function render() {
+    if (!S.el) return;
+    var now = ftapi.now();
+    renderPill(now);
+    renderCard(now);
+    renderFinale(now);
+    renderParty(now);
+    var cd = S.song && S.song.cd;
+    var showing = !!cd || !byId("cd-pillWrap").hidden;
+    S.el.hidden = !showing;
+    // a tenth of a second for number two's count, every second on the day, else twice a minute
+    var phase = promoPhase(S.info, now);
+    schedule(cd && cd.rank <= 2 ? 100 : cd || phase === "day" || phase === "live" ? 1000 : 30000);
+  }
+
+  function schedule(ms) {
+    clearTimeout(S.timer);
+    S.timer = setTimeout(render, ms);
+  }
+
+  /** Start (once): the stage's part, and following the show and the song. */
+  function start(info) {
+    if (info) S.info = info;
+    if (S.started) return render();
+    S.started = true;
+    css();
+    build();
+    S.song = firetable.song || null;
+    ftapi.events.on("newSong", function (song) { S.song = song; render(); });
+    ftapi.db().ref("countdown/info").on("value", function (snap) { S.info = snap.val(); render(); }, function () {});
+    window.addEventListener("hashchange", function () { render(); });
+    render();
+  }
+
+  return { start: start, render: render, moveText: moveText, clockText: clockText };
+})();

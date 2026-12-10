@@ -67,6 +67,8 @@ jobs:
             looks: light
           - suite: rules
           - suite: avatars
+          # the year-end countdown: the promo, the stage on the night, the list's page
+          - suite: countdown
     env:
       SUITE: ${{ matrix.suite }}
       ROLES: ${{ matrix.roles }} # reach only: the roles this job checks (all when empty)
