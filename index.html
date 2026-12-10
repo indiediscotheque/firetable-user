@@ -155,6 +155,9 @@
 	<!-- The chat in its own window (?popout=chat): js/head.js adds the stylesheet there before the first paint; js/lazy.js loads the script -->
 	<meta name="popout-js" content="js/popout.js?v=01.12.08" />
 	<meta name="popout-css" content="css/popout.css?v=01.12.08" />
+	<!-- "Open this link?" for chat links to other sites, and its Safe Browsing check (api/safebrowsing.php): js/lazy.js loads these once the page has settled -->
+	<meta name="linkguard-js" content="js/link-guard.js?v=01.12.08" />
+	<meta name="linkguard-css" content="css/link-guard.css?v=01.12.08" />
 	<!-- loaded on first use (js/lazy.js, js/discover.js): Snooze, Share a playlist, a shared playlist's page, a chart's embed code -->
 	<meta name="np-release-js" content="js/np-release.js?v=01.12.08" />
 	<meta name="countdown-js" content="js/countdown-stage.js?v=01.12.08" />
@@ -1301,6 +1304,11 @@
 							<label for="showGifsToggle">Show GIFs in chat</label>
 						</div>
 						<p class="settingHint settingSub">GIFs sent with the chat's GIF button.</p>
+						<div class="settingline">
+							<input type="checkbox" id="linkAskToggle" name="linkAskToggle" checked>
+							<label for="linkAskToggle">Ask before opening links to other sites</label>
+						</div>
+						<p class="settingHint">Links to well-known sites open straight away. Others first say where they go and what Google Safe Browsing knows of them. <button type="button" class="linkButton" id="linkTrustForget" hidden>Forget the sites I chose to always open</button></p>
 						<div class="settingline">
 							<input type="checkbox" id="showAvatarsToggle" name="showAvatarsToggle">
 							<label for="showAvatarsToggle">Show user avatars in chat</label>

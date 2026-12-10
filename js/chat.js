@@ -224,6 +224,7 @@ firetable.ui.textToLinks = function (text, themeBox) {
   return linkifyStr(text, {
     target: '_blank',
     rel: 'noopener noreferrer',
+    className: 'userLink', // "Open this link?" (js/link-guard.js) knows them by it
     attributes: { tabindex: '-1' }
   });
 };

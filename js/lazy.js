@@ -582,3 +582,42 @@ firetable.actions = firetable.actions || {};
   var rest = location.search.replace(/([?&])list=[^&]*&?/, "$1").replace(/[?&]$/, "");
   try { history.replaceState(history.state, "", location.pathname + rest + "#discover/list/" + q[1]); } catch (e) { /* stays as it is */ }
 })();
+
+/*
+ * "Open this link?" (js/link-guard.js; css/link-guard.css comes with it): a
+ * link in the chat to a site that isn't a well-known one asks first, and
+ * Google Safe Browsing is asked about it. It loads once the page has settled,
+ * so whether a link asks is known on the click itself. A link clicked before
+ * then waits for it and always asks. Settings → Chat turns it off
+ * (firetable.linkAsk, js/settings.js).
+ */
+firetable.linkGuard = (function () {
+  "use strict";
+  var load = function () { return ftLazy.own("linkguard-js", "js/link-guard.js"); };
+  var stub = {
+    asks: function () { return true; },
+    ask: function (href) {
+      return load().then(function () {
+        if (firetable.linkGuard === stub) throw new Error("js/link-guard.js didn't load");
+        firetable.linkGuard.ask(href);
+      }).catch(function (err) {
+        console.error("[firetable] Open this link?:", err);
+        firetable.ui.toast("Couldn't check that link. Check your connection and try again.", "error");
+      });
+    }
+  };
+  /** A click (or middle click) on a link people posted: ask first, where it should. */
+  function guard(e) {
+    if (e.defaultPrevented || e.button > 1 || (e.type === "auxclick" && e.button !== 1)) return;
+    var a = e.target.closest && e.target.closest("a.userLink, a.inlineImgLink");
+    if (!a || firetable.linkAsk === false || !firetable.linkGuard.asks(a.href)) return;
+    e.preventDefault();
+    firetable.linkGuard.ask(a.href);
+  }
+  document.addEventListener("click", guard);
+  document.addEventListener("auxclick", guard);
+  function soon() { setTimeout(function () { load().catch(function () { /* the first click tries again */ }); }, 2000); }
+  if (document.readyState === "complete") soon();
+  else window.addEventListener("load", soon);
+  return stub;
+})();

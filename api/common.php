@@ -1,7 +1,7 @@
 <?php
 /**
  * common.php — shared plumbing for firetable's server-side API proxies
- * (soundcloud.php, lastfm.php, imgbb.php): JSON responses, per-proxy config files,
+ * (soundcloud.php, lastfm.php, imgbb.php, safebrowsing.php): JSON responses, per-proxy config files,
  * a private cache folder, same-site caller checks, a per-IP rate limit and a
  * cURL wrapper that never follows redirects.
  *

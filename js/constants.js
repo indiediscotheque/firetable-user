@@ -45,7 +45,10 @@ var STORAGE = {
   mute:               "firetableMute",
   disableMedia:       "firetableDisableMedia",
   showImages:         "firetableShowImages",
+  showImagesOn:       "firetableShowImagesOn", // "1": this device got pictures' new default, on (js/settings.js)
   showGifs:           "firetableShowGifs",
+  linkAsk:            "firetableLinkAsk",     // "false": open chat links without asking (js/link-guard.js)
+  linkTrust:          "firetableLinkTrust",   // sites this device opens without asking: a JSON list of hosts
   klipyId:            "firetableKlipyId", // this device's id for KLIPY (js/gif-picker.js), never the account's
   showAvatars:        "firetableShowAvatars",
   showSongAnnouncements: "firetableShowSongAnnouncements",
