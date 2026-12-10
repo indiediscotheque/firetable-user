@@ -211,6 +211,10 @@ firetable.countdownStage = (function () {
     var cd = S.song && S.song.cd;
     if (!card) return;
     card.hidden = !cd;
+    if (document.body.classList.contains("cd-card-on") !== !!cd) {
+      document.body.classList.toggle("cd-card-on", !!cd); // the song's words keep clear of it (css/countdown.css)
+      if (firetable.npRelease) firetable.npRelease.fit(); // and its release line fits the room left
+    }
     if (!cd) return;
     card.classList.toggle("is-top", !cd.bonus && cd.rank <= 10);
     card.classList.toggle("is-one", !cd.bonus && cd.rank === 1);

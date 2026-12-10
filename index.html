@@ -151,6 +151,7 @@
 	<meta name="popout-js" content="js/popout.js?v=01.12.08" />
 	<meta name="popout-css" content="css/popout.css?v=01.12.08" />
 	<!-- loaded on first use (js/lazy.js, js/discover.js): Snooze, Share a playlist, a shared playlist's page, a chart's embed code -->
+	<meta name="np-release-js" content="js/np-release.js?v=01.12.08" />
 	<meta name="countdown-js" content="js/countdown-stage.js?v=01.12.08" />
 	<meta name="countdown-css" content="css/countdown.css?v=01.12.08" />
 	<meta name="snooze-js" content="js/snooze.js?v=01.12.08" />
@@ -348,6 +349,8 @@
 			<div id="npText">
 				<div id="track" class="skel">Loading firetable…</div>
 				<div id="artist" class="skel">&nbsp;</div>
+				<!-- the song's original release, from the bot (js/np-release.js): flag, album, label, catalog number, year -->
+				<div id="npRelease" class="np-release" hidden></div>
 				<div id="plays">
 					<div id="playStats"><span id="npBpm" hidden></span><span id="playCount"></span></div>
 					<div id="firstPlay"></div>

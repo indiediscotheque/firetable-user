@@ -74,6 +74,13 @@ try {
   await page.waitForFunction(() => / in \d+:\d\d/.test((document.getElementById("cd-pill") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
   check(/The Indie Discotheque 100 in \d+:\d\d/.test(await text("#cd-pill")), "a new stage brings it back, counting down: " + await text("#cd-pill"));
 
+  console.log("-- every song's original release, under its artist");
+  await put("/tagUpdate", { cid: youtubeSong(now).cid, adamData: { artist: "Smoke Artist", track_name: "Smoke Song", playcount: 12, release: { y: 2007, alb: "In Ghost Colours", l: "Modular Recordings", cat: "MODCD050", cc: "AU" } } });
+  await page.waitForSelector("#npRelease:not([hidden])", { timeout: 15000 }).catch(() => {});
+  check(/2007/.test(await text("#npRelease")) && /Modular Recordings/.test(await text("#npRelease")), "the release line: " + await text("#npRelease"));
+  check(await page.$eval("#npRelease", (e) => e.getAttribute("aria-label")) === "From Australia. In Ghost Colours · Modular Recordings MODCD050 · 2007", "the whole of it for screen readers");
+  check(await page.$eval("#npRelease", (e) => e.scrollWidth <= e.clientWidth + 1), "it fits its line");
+
   console.log("-- the show: each song's card");
   await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 37 }));
   await put("/songToPlay", cdSong(37));

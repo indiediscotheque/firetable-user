@@ -233,3 +233,6 @@
     .cd-card { width: 8.5rem; padding: 0.5rem 0.625rem; }
     .cd-why { display: none; }
 }
+
+/* while the card is up, the song's words (#nowplaying, top left) stop short of it */
+body.cd-card-on #nowplaying { margin-right: calc(clamp(9.5rem, 26%, 15rem) + 1.5rem); }
