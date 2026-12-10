@@ -3,11 +3,11 @@
  *
  * Every song Discover shows links to one upload. The hostbot looks each one
  * up (firetable-hostbot lib/discover-play.js) and publishes what to play
- * instead, at discover/play/<type><cid>: the song's YouTube Music audio track
- * when one plays here, else, when the link is broken, a working copy on
- * SoundCloud or YouTube. No entry: the upload itself plays (it's the song's
- * audio track, or nothing better plays; a broken link stays until a copy
- * turns up).
+ * instead, at discover/play/<type><cid>: the best working copy of the song,
+ * in this order: its YouTube Music audio track (art track), then a SoundCloud
+ * upload that plays in full (never a Go+ preview), then a YouTube video (the
+ * artist's, when the song's own link is broken). No entry: the upload itself
+ * plays (nothing better plays; a broken link stays until a copy turns up).
  *
  *   {t: 1 | 2, c: cid, k: "a" audio track | "v" video | "s" SoundCloud,
  *    u?: SoundCloud page, i?: SoundCloud artwork}

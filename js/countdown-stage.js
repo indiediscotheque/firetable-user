@@ -21,7 +21,9 @@
  *   - Number one: "Happy New Year" over fireworks, then the card wears its
  *     crown. (A rehearsal: no new year, no fireworks.) Reduced motion: no
  *     fireworks and no movement, the same words.
- *   - After: "See the whole list" for a couple of hours.
+ *   - After: "See the whole list" for a couple of hours. After number one the
+ *     note and the card open the year's list in Discover (#discover/countdown/
+ *     <year>, js/discover-countdown.js), where every song plays.
  * Screen readers hear each song's place as it starts (a polite live region).
  * Everything comes from songToPlay.cd and countdown/info (firetable-hostbot,
  * README "the year-end countdown"); nothing is written.
@@ -222,7 +224,10 @@ firetable.countdownStage = (function () {
       wrap.classList.toggle("is-live", phase === "live");
       if (pill.title !== text.full) { pill.title = text.full; pill.setAttribute("aria-label", text.full); }
     }
-    pill.href = phase === "after" ? "countdown/?year=" + encodeURIComponent(i.year) : "countdown/";
+    // after number one: the year's list in Discover, where every song plays (js/discover-countdown.js)
+    var after = phase === "after";
+    pill.href = after ? "#discover/countdown/" + encodeURIComponent(i.year) : "countdown/";
+    if (after) { pill.removeAttribute("target"); pill.removeAttribute("rel"); } else { pill.target = "_blank"; pill.rel = "noopener"; }
     var tt = placeNote(wrap, !!text);
     makeRoom(wrap, !!text && !tt);
     renderPromo(now, phase);
@@ -280,7 +285,7 @@ firetable.countdownStage = (function () {
         facts: [[String(played), "played"], [String(i.size - played), "to go"], ["Midnight", "number one"]], go: "Listen live", href: "#live", here: true }, page, { m: "Live" });
     }
     return { k: "New Year's Eve " + i.year, t: i.name, x: "Number one, and all " + i.size + ", with why each one is there.", facts: [], go: "See the " + i.year + " list",
-      href: "countdown/?year=" + encodeURIComponent(i.year), m: String(i.year), d: String(i.size), mark: "#1" };
+      href: "#discover/countdown/" + encodeURIComponent(i.year), here: true, m: String(i.year), d: String(i.size), mark: "#1" };
   }
 
   /** The card's facts, drawn again only when they change. */

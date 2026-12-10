@@ -95,6 +95,7 @@ const VIEWS = [
   { name: "d-home", run: hash("#discover") },
   { name: "d-new", run: hash("#discover/new") },
   { name: "d-fresh", run: hash("#discover/fresh") },
+  { name: "d-countdown", run: hash("#discover/countdown") },
   { name: "d-charts", run: hash("#discover/charts") },
   { name: "d-genres", run: genresAs("grid") },
   { name: "d-genres-map", run: genresAs("map"), after: (role, page) => genresAs("grid")(page) },

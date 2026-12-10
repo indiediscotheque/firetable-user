@@ -239,6 +239,10 @@ const FEATURES = [
   { row: "DI-06", name: "DJs", who: ALL, mode: "discover", via: pages("djs"), hash: "#discover/djs", target: "#dBrowse" },
   { row: "DI-08", name: "Years", who: ALL, mode: "discover", via: pages("years"), hash: "#discover/years", target: "#dBrowse" },
   { row: "DI-10", name: "Theme nights", who: ALL, mode: "discover", via: pages("themes"), hash: "#discover/themes", target: "#dBrowse" },
+  // the year-end countdown, every year's list (js/discover-countdown.js, December 2026): Charts' last period, its other years, and Home's shelf
+  { row: "DI-30", name: "Countdown (Charts' last period)", who: ALL, mode: "discover", via: [...pages("charts"), '#dBrowse .d-segbtn[data-period="countdown"]'], hash: "#discover/countdown", target: "#dBrowse .d-cdlist .pvbar" },
+  { row: "DI-30", name: "Countdown: another year", who: ALL, mode: "discover", via: [...pages("charts"), '#dBrowse .d-segbtn[data-period="countdown"]', "#dBrowse .d-cdyears a:not(.on)"], hash: "#discover/countdown/", target: "#dBrowse .d-cdlist .pvbar" },
+  { row: "DI-30", name: "Countdown: Home's shelf, and The whole list", who: ALL, mode: "discover", via: ['#dBrowse .d-head a[href*="#discover/countdown/"]'], hash: "#discover/countdown/", target: "#dBrowse .d-cdlist .pvbar" },
   { row: "DI-11", name: "Recent plays", who: ALL, mode: "discover", via: pages("recent"), hash: "#discover/recent", target: "#dBrowse .pvbar" },
   { row: "DI-13", name: "The player bar", who: ALL, mode: "discover", target: "#dMini .pb-main" },
   { row: "DI-14", name: "Listen live / stop the room", who: ALL, mode: "discover", target: "#dMini .pb-main" },

@@ -5,11 +5,16 @@
 #   .github/scripts/apt-mirror.sh
 set -u
 codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+# Works: the update fails nowhere, and an Ubuntu archive is among what it read.
+# Some of GitHub's machines (ubuntu-26.04, 10 Dec 2026) come with no Ubuntu source at
+# all, only Microsoft's: the update "works" and then the browser's fonts aren't found.
 works() {
   local out
   out=$(sudo apt-get update 2>&1)
-  ! grep -qE "Failed to fetch|Temporary failure resolving|Could not resolve|Unable to connect|Could not connect" <<<"$out"
+  ! grep -qE "Failed to fetch|Temporary failure resolving|Could not resolve|Unable to connect|Could not connect" <<<"$out" &&
+    ubuntuIn "$out"
 }
+ubuntuIn() { grep -qE "^(Hit|Get):[0-9]+ https?://[^ ]*(ubuntu\.com|mirrors\.edge\.kernel\.org)" <<<"$1"; }
 # A third-party source the machine comes with (Microsoft's, on 27 Nov 2026: 403,
 # "no longer signed") fails every update whichever Ubuntu mirror answers. Nothing here installs
 # from them, so a failing one is set aside.
@@ -26,6 +31,7 @@ offThirdParty() {
 }
 offThirdParty
 if works; then echo "apt: Ubuntu's usual servers answer"; exit 0; fi
+echo "apt: no Ubuntu package server answered (or the machine has none set up); trying the official mirrors"
 for m in http://azure.archive.ubuntu.com/ubuntu http://archive.ubuntu.com/ubuntu http://us.archive.ubuntu.com/ubuntu http://mirrors.edge.kernel.org/ubuntu; do
   sudo mkdir -p /etc/apt/sources-off
   sudo find /etc/apt/sources.list.d -maxdepth 1 -name '*.sources' -exec mv {} /etc/apt/sources-off/ \; 2>/dev/null

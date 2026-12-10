@@ -119,6 +119,111 @@ test("discoverFresh: Fresh, Discover's page of first plays here (js/discover-fre
   assert.deepEqual(r.lists, { fresh: ["Fresh", 3], "home-fresh": ["Fresh", 3] });
 });
 
+test("discoverCountdown: the year-end countdown in Discover (js/discover-countdown.js): its years, a year's list, on the night, and Home's shelf", async () => {
+  const r = await run(async () => {
+    await ftLazy.own("countdown-page-js", "js/discover-countdown.js");
+    const esc = firetable.utilities.htmlEscape;
+    const tick = () => new Promise((res) => setTimeout(res, 0));
+    // the database as the hostbot leaves it; the years asked over REST (shallow), answered when the test says
+    const data = {
+      info: { key: "2026", name: "The Indie Discotheque 100", size: 3, status: "done" },
+      years: {
+        2026: { 1: { rank: 1, a: "A1", t: "T1", type: 1, cid: "c1", why: "Played by 30 DJs", move: 2, last: 3, fd: "ann" },
+          2: { rank: 2, a: "A2", t: "T2", type: 1, cid: "c2", why: "Played by 20 DJs", move: "new" },
+          3: { rank: 3, a: "A3", t: "T3", type: 2, cid: "9", why: "", skipped: true, move: -1, last: 2 },
+          bonus: { 0: { rank: 4, a: "B", t: "Bonus", type: 1, cid: "b1", why: "Just missed" } } },
+        2025: { 1: { rank: 1, a: "Old", t: "One", type: 1, cid: "o1", first: true }, about: { backfilled: true } }
+      }
+    };
+    const reads = [], live = {};
+    const snap = (v) => ({ val: () => (v === undefined ? null : JSON.parse(JSON.stringify(v))) });
+    const at = (path) => path.split("/").slice(1).reduce((o, k) => (o == null ? o : o[k]), { info: data.info, years: data.years });
+    const ref = (path) => ({
+      on: (ev, fn) => { reads.push("on " + path); (live[path] = live[path] || []).push(fn); fn(snap(at(path))); },
+      once: () => { reads.push("once " + path); return Promise.resolve(snap(at(path))); },
+      orderByKey: () => ({ limitToFirst: (n) => ({ once: () => {
+        reads.push("top" + n + " " + path);
+        const v = at(path) || {};
+        return Promise.resolve(snap(Object.fromEntries(Object.keys(v).filter((k) => /^\d+$/.test(k)).sort((a, b) => a - b).slice(0, n).map((k) => [k, v[k]]))));
+      } }) })
+    });
+    let answerYears;
+    const wasFetch = window.fetch, asked = [];
+    window.fetch = (url) => { asked.push(String(url)); return new Promise((ok, no) => { answerYears = (v) => (v instanceof Error ? no(v) : ok({ ok: true, json: () => Promise.resolve(v) })); }); };
+    const lists = {};
+    let renders = 0;
+    const D = { mode: "discover", view: "countdown" };
+    const c = firetable.discoverCountdown({
+      esc, chartBar: (on) => "<div class=\"d-headrow\"><h2>Room chart</h2><seg on=\"" + on + "\"></seg></div>", ms: (n) => "<i>" + n + "</i>", n: (x) => String(x), hrefTo: (w) => "#" + w, db: () => ({ ref }), quiet: () => {},
+      loading: () => "<b>loading</b>", emptyNote: (t) => "<p>" + t + "</p>", failNote: (t) => "<p class=fail>" + t + "</p>",
+      factChips: (f) => "<ul>" + f.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>", mosaic: () => "<mosaic>",
+      playAllButton: (l, label) => "<button data-list=\"" + l + "\">" + label + "</button>", head: (t, l, to) => "<h2>" + t + "</h2>" + (l ? "<a href=\"#" + to + "\">" + l + "</a>" : ""),
+      row: (t, list, i, m) => "<row data-list=\"" + list + "\" data-i=\"" + i + "\">" + m.stamp + " " + t.a + " - " + t.t + (m.dj ? " +" + m.dj.name : "") + " | " + m.right + "</row>",
+      djShown: (uid, name) => ({ uid, name }), setList: (n, l, ts) => { lists[n] = [l, ts.map((t) => t.rank).join()]; },
+      state: () => D, render: () => { renders++; }
+    });
+    const out = {};
+    out.loading = c.page(null);
+    out.asked = asked.slice();
+    answerYears(new Error("offline"));
+    await tick(); await tick();
+    out.failed = c.page(null);
+    answerYears({ 2025: true, 2026: true, rehearsal: true });
+    await tick(); await tick();
+    c.page(null); // asks for the year's list
+    await tick();
+    out.page = c.page(null);
+    out.title = c.title(null);
+    out.lists = JSON.parse(JSON.stringify(lists));
+    await tick();
+    c.page("2025");
+    await tick();
+    out.old = c.page("2025");
+    out.shelf = c.shelf();
+    // the night: 2027 on air, its last song out; the shelf keeps to the last list that's finished
+    data.info = { key: "2027", name: "The Indie Discotheque 100", size: 3, status: "live" };
+    data.years[2027] = { 3: { rank: 3, a: "N3", t: "Night", type: 1, cid: "n3", why: "w", move: "re" } };
+    live["countdown/info"].forEach((fn) => fn(snap(data.info)));
+    out.night = c.page(null);
+    data.years[2027][2] = { rank: 2, a: "N2", t: "Second", type: 1, cid: "n2", why: "w" };
+    live["countdown/years/2027"].forEach((fn) => fn(snap(data.years[2027])));
+    out.night2 = c.page("2027");
+    D.view = "home";
+    out.homeShelf = c.shelf();
+    out.reads = reads;
+    out.renders = renders;
+    window.fetch = wasFetch;
+    // (the words as a reader sees them: an apostrophe comes escaped)
+    Object.keys(out).forEach((k) => { if (typeof out[k] === "string") out[k] = out[k].replace(/&#39;/g, "'"); });
+    return out;
+  });
+  assert.match(r.loading, /^<div class="d-headrow"><h2>Room chart<\/h2><seg on="countdown"><\/seg><\/div><b>loading<\/b>$/, "Charts' heading, Countdown its period");
+  assert.equal(r.asked.length, 1);
+  assert.match(r.asked[0], /\/countdown\/years\.json\?.*shallow=true/, "which years there are: one small read");
+  assert.match(r.failed, /<p class=fail>Couldn't load the countdown's years\. Check your connection and try again\.<\/p>$/, "a failed read says so, never that there's nothing");
+  assert.match(r.page, /The 2026 list.*Counted down live in the room and on the radio on New Year's Eve 2026/);
+  assert.match(r.page, /<li>3 songs<\/li><li>Number one: A1, T1<\/li><li>1 bonus song<\/li>/);
+  assert.match(r.page, /<button data-list="countdown-up">Count it down<\/button>.*data-list="countdown".*From number one.*href="countdown\/\?year=2026" target="_blank"/);
+  assert.match(r.page, /<a class="d-chip on" href="#discover\/countdown\/2026" aria-current="page">2026<\/a><a class="d-chip" href="#discover\/countdown\/2025">2025<\/a>/, "every year (not a rehearsal), newest first");
+  assert.match(r.page, /#1 A1 - T1 \+ann \| <span class="d-mv up" title="Up 2 from number 3 last year">.*Played by 30 DJs/);
+  assert.match(r.page, /#2 A2 - T2 \| <span class="d-mv new" title="New entry">/);
+  assert.match(r.page, /#3 A3 - T3 \| <span class="d-mv down".*Couldn't be played on the night/);
+  assert.match(r.page, /<h2>Bonus songs<\/h2>.*<row data-list="countdown-bonus" data-i="0">#4 B - Bonus/);
+  assert.equal(r.title, "The Indie Discotheque 100 · 2026");
+  assert.deepEqual(r.lists, { countdown: ["The Indie Discotheque 100 · 2026", "1,2,3"], "countdown-up": ["The Indie Discotheque 100 · 2026 · counted down", "3,2,1"],
+    "countdown-bonus": ["The Indie Discotheque 100 · 2026 · bonus songs", "4"] });
+  assert.match(r.old, /Worked out afterwards from the room's history as it stood at the end of 2025/);
+  assert.doesNotMatch(r.old, /d-mv/, "a list's first year has nothing to move against");
+  assert.match(r.shelf, /^<section><h2>The Indie Discotheque 100 · 2026<\/h2><a href="#discover\/countdown\/2026">The whole list<\/a>.*#1 A1 - T1.*#3 A3 - T3.*<\/section>$/);
+  assert.match(r.night, /New Year's Eve 2027.*On now, live in the room and on the radio: 1 of 3 played.*Listen live/);
+  assert.match(r.night, /Numbers 1 to 2 are still to come.*#3 N3 - Night \| <span class="d-mv re"/);
+  assert.match(r.night2, /Number one is still to come, at midnight\..*#2 N2 - Second.*#3 N3 - Night/, "the night's list fills in as it plays");
+  assert.match(r.homeShelf, /The Indie Discotheque 100 · 2026<\/h2>/, "Home's shelf: the last list that's finished, never the one on air");
+  assert.ok(r.reads.includes("on countdown/years/2027") && r.reads.includes("once countdown/years/2026") && r.reads.filter((x) => x === "once countdown/years/2026").length === 1,
+    "a finished year is read once; the one on air is followed: " + r.reads.join(", "));
+  assert.ok(r.renders > 0);
+});
+
 test("discoverRoom: the room in a visitor's empty crate column, from discover.js's helpers (Round 5)", async () => {
   const r = await run(async () => {
     await ftLazy.own("room-js", "js/discover-room.js");

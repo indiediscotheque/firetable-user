@@ -8,7 +8,9 @@
  * (countdown/years, shallow) and one year's songs (countdown/years/<year>/<rank>,
  * each published as it starts, and bonus/<n>; about.backfilled for the years
  * before the first live one, worked out afterwards by the history job). While a countdown is on it
- * looks again every 15 seconds. ?year=2026 opens that year.
+ * looks again every 15 seconds. ?year=2026 opens that year. Its songs play
+ * in Discover (#discover/countdown/<year>, js/discover-countdown.js), which
+ * this page links to.
  */
 (function () {
   "use strict";
@@ -104,6 +106,9 @@
     el("cdp-bonusList").innerHTML = bonus.map(function (r) { return rowHtml(r, true); }).join("");
     el("cdp-status").textContent = status(info, year, rows.length, data.about);
     if (info && info.name) el("cdp-title").textContent = info.name + (year ? " · " + year : "");
+    // the same list in Discover, where every song plays whole (js/discover-countdown.js)
+    el("cdp-play").hidden = !rows.length;
+    el("cdp-playLink").href = "../#discover/countdown/" + encodeURIComponent(year);
   }
 
   function renderYears() {

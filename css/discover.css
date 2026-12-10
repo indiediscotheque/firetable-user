@@ -2776,6 +2776,20 @@ body.pv-full-closing #mainGrid #stage { opacity: 0; transition: opacity 0.25s ea
 }
 .d-tienote { font-size: var(--fs-meta); }
 
+/* The countdown (js/discover-countdown.js): why each song is there, beside how it
+   moved; the other years as chips; what's still to come on the night */
+.d-cdwhy {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-text-subtle);
+}
+.d-cdyears { margin: var(--pad2) 0 var(--pad3); }
+.d-cdwait { font-style: italic; }
+@media only screen and (max-width: 639px) {
+    #dBrowse .d-rowlist .d-right .d-cdwhy { max-width: 100%; white-space: normal; }
+}
+
 /* Long lists: the top 10, then "Show all N" (2.7) */
 .d-capped > .hist-entry:nth-child(n+11) { display: none; }
 .d-showall { margin: var(--space-2) auto 0; display: flex; }
