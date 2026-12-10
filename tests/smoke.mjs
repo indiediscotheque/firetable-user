@@ -4519,7 +4519,7 @@ try {
     return out;
   });
   check(ties.ranks === "=1,=1,#3" && ties.note, "songs with the same plays share a rank, and the chart says so (" + JSON.stringify(ties) + ")");
-  check(ties.period === "Week*,Month,Year,All time" && !ties.chips && ties.which === "All songs|New releases only" && ties.acts === "Play the chart|Save as playlist|Share" && /^dj1 · /.test(ties.first),
+  check(ties.period === "Week*,Month,Year,All time,Countdown" && !ties.chips && ties.which === "All songs|New releases only" && ties.acts === "Play the chart|Save as playlist|Share" && /^dj1 · /.test(ties.first),
     "the chart's period is one control, genre and new releases are drop-downs, with Play the chart, Save as playlist and Share, and who played each first (" + JSON.stringify(ties) + ")");
   check(ties.kept === "true|true", "a period or drop-down pressed from the keyboard keeps the focus when the chart is drawn again (" + ties.kept + ")");
   await put("/discover/chartIds/week/2026-W46", null);

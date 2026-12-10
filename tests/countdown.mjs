@@ -160,6 +160,7 @@ try {
   await page.waitForFunction(() => /The 2026 list/.test((document.getElementById("cd-pill") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
   check(await text("#cd-pillText") === "The 2026 list" && await text("#cd-pillMonth") === "2026" && await text("#cd-pillDay") === "100", "after number one: the whole list");
   check(!(await visible("#cd-card")), "the card goes with the countdown's last song");
+  check(await page.$eval("#cd-pill", (a) => a.getAttribute("href") === "#discover/countdown/2026" && !a.target).catch(() => false), "and it opens the year's list in Discover, in the same tab");
   await put("/countdown/info", info({ status: "done", start: now - 9 * DAY, midnight: now - 8 * DAY, revealed: 100 }));
   await page.waitForFunction(() => { const w = document.getElementById("cd-pillWrap"); return !w || w.hidden; }, null, { timeout: 40000 }).catch(() => {});
   check(!(await visible("#cd-pillWrap")) && !(await page.$("#cd-promo")), "a week after, it has taken itself down");
@@ -188,6 +189,86 @@ try {
   await page.waitForSelector("#cdp-list .cdp-row", { timeout: 20000 }).catch(() => {});
   check(/worked out afterwards from the room's history/.test(await text("#cdp-status")), "an earlier year says it was worked out afterwards");
   check(await page.$$eval("#cdp-years a", (a) => a.map((x) => x.textContent).join(",")) === "2026,2019", "every year has its link, newest first");
+  check(await page.$eval("#cdp-playLink", (a) => !a.closest("[hidden]") && a.getAttribute("href") === "../#discover/countdown/2019").catch(() => false), "and a link to play it in Discover");
+
+  console.log("-- the countdown in Discover: every year, all year, every song plays and saves");
+  // each song its own upload; number one's is broken, so Discover plays the copy the hostbot found (discover/play)
+  const songs = {};
+  for (let r = 1; r <= 100; r++) songs[r] = { ...rows[r], cid: "cdsong" + String(r).padStart(5, "0"), fd: r === 1 ? "jarvis" : undefined };
+  songs[1] = JSON.parse(JSON.stringify(songs[1]));
+  await put("/countdown/years/2026", { ...songs, bonus: { 0: { rank: 101, s: "b0", a: "Bonus Artist", t: "Bonus Song", type: 1, cid: "cdbonus0001", why: "Just missed the list" } } });
+  await put("/discover/play/1cdsong00001", { t: 1, c: "cdaudio0001", k: "a", at: now });
+  await put("/countdown/info", info({ status: "done", start: now - 9 * DAY, midnight: now - 8 * DAY, revealed: 100 }));
+  await page.addInitScript(() => localStorage.setItem("ft-mode", JSON.stringify("discover")));
+  await openPage(page, SITE + "#discover/countdown");
+  await page.waitForSelector("#dBrowse .d-cdlist .pvbar", { timeout: 30000 }).catch(() => {});
+  const dc = await page.evaluate(() => {
+    const lists = [...document.querySelectorAll("#dBrowse .d-cdlist")];
+    const first = lists[0] && lists[0].querySelector(".hist-entry");
+    return {
+      title: (document.querySelector("#dBrowse .d-pagetext h2") || {}).textContent,
+      rows: lists[0] ? lists[0].querySelectorAll(".pvbar").length : 0, bonus: lists[1] ? lists[1].querySelectorAll(".pvbar").length : 0,
+      stamp: first && first.querySelector(".hist-timestamp").textContent, song: first && first.querySelector(".hist-track-title").textContent,
+      why: first && first.querySelector(".d-cdwhy").textContent, move: first && first.querySelector(".d-mv").getAttribute("title"),
+      years: [...document.querySelectorAll("#dBrowse .d-cdyears a")].map((a) => a.textContent + (a.getAttribute("aria-current") ? "*" : "")).join(","),
+      acts: [...document.querySelectorAll("#dBrowse .d-pagetext .d-actions > *")].map((b) => b.querySelector("span").textContent).join("|"),
+      tab: document.title, nav: !document.querySelector('#dNav [data-view="countdown"]') && !!document.querySelector('#dNav [data-view="charts"][aria-current="page"]'),
+      period: [...document.querySelectorAll('#dBrowse .d-segbtn[data-period]')].map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")).join(",")
+    };
+  });
+  check(dc.title === "The Indie Discotheque 100" && dc.rows === 100 && dc.bonus === 1, "Discover's page: the latest year, all 100 and its bonus song: " + JSON.stringify([dc.title, dc.rows, dc.bonus]));
+  check(dc.stamp === "#1" && dc.song === "Song 1" && /^Played by 119 DJs/.test(dc.why) && /^Up 3 from number 4/.test(dc.move), "number one first, with why it's there and how it moved: " + JSON.stringify([dc.stamp, dc.why, dc.move]));
+  check(dc.years === "2026*,2019", "every year, the one shown lit: " + dc.years);
+  check(/^Count it down\|Save all\|From number one\|How the list is made$/.test(dc.acts), "play it counted down or from number one, save it all, and how it's made: " + dc.acts);
+  check(/^The Indie Discotheque 100 · 2026/.test(dc.tab) && dc.nav, "its name in the tab; it's Charts' own, Charts lit in the rail: " + dc.tab);
+  check(dc.period === "Week,Month,Year,All time,Countdown*", "Charts' last period: " + dc.period);
+  await shot("9-discover-countdown", "#dBrowse");
+  await page.click("#dBrowse .d-cdlist .hist-entry .d-play");
+  await page.waitForFunction(() => firetable.discover.state().playing, null, { timeout: 10000 }).catch(() => {});
+  const playing = await page.evaluate(() => ({ s: firetable.discover.state(), as: firetable.discoverPlay.as({ type: 1, cid: "cdsong00001" }).cid,
+    art: document.querySelector('#dBrowse .d-cdlist .pvbar[data-cid="cdsong00001"] .pv-art').style.backgroundImage }));
+  check(playing.s.list === "countdown" && playing.s.i === 0 && playing.s.playing === "cdsong00001", "number one plays in Discover: " + JSON.stringify([playing.s.list, playing.s.i, playing.s.playing]));
+  check(playing.as === "cdaudio0001" && /cdaudio0001/.test(playing.art), "as the working audio track found for its broken upload, with that copy's cover: " + playing.as);
+  const saved = await page.evaluate(async () => {
+    localStorage.setItem("ft-crate", "[]");
+    const saves = document.querySelectorAll("#dBrowse .d-cdlist .hist-entry .histeal");
+    for (const btn of [saves[0], saves[1]]) {
+      btn.click();
+      for (let i = 0; i < 20 && !btn.classList.contains("is-saved"); i++) await new Promise((r) => setTimeout(r, 100));
+    }
+    return JSON.parse(localStorage.getItem("ft-crate") || "[]").map((t) => t.cid + ":" + t.t).join();
+  });
+  check(saved === "cdaudio0001:Song 1,cdsong00002:Song 2", "songs save to the crate like any other, number one as the copy that plays: " + saved);
+  await page.click('#dBrowse .d-segbtn[data-period="week"]');
+  await page.waitForFunction(() => firetable.discover.state().view === "charts", null, { timeout: 10000 }).catch(() => {});
+  check(/#discover\/charts|\/music\/charts\//.test(page.url()) && await page.$eval('#dBrowse .d-segbtn[data-period="week"]', (b) => b.getAttribute("aria-pressed")).catch(() => "") === "true", "Week goes back to the week's chart: " + page.url());
+  await page.click('#dBrowse .d-segbtn[data-period="countdown"]');
+  await page.waitForSelector("#dBrowse .d-cdyears", { timeout: 15000 }).catch(() => {});
+  check(/#discover\/countdown$/.test(page.url()), "and Countdown comes back to the list: " + page.url());
+  await page.click('#dBrowse .d-cdyears a[href$="2019"]');
+  await page.waitForFunction(() => /Worked out afterwards/.test(document.querySelector("#dBrowse .d-pagetext") ? document.querySelector("#dBrowse .d-pagetext").textContent : ""), null, { timeout: 15000 }).catch(() => {});
+  check(/#discover\/countdown\/2019$/.test(page.url()) && /Worked out afterwards/.test(await text("#dBrowse .d-pagetext .d-fact")), "another year, a tap away, says it was worked out afterwards");
+  await page.evaluate(() => { location.hash = "#discover"; });
+  await page.waitForSelector('#dBrowse .d-head a[href$="#discover/countdown/2026"]', { timeout: 15000 }).catch(() => {});
+  const shelf = await page.evaluate(() => {
+    const a = document.querySelector('#dBrowse .d-head a[href$="#discover/countdown/2026"]'), sec = a && a.closest("section");
+    return sec ? { head: sec.querySelector("h2").textContent, rows: sec.querySelectorAll(".pvbar").length, link: a.textContent } : null;
+  });
+  check(shelf && shelf.head === "The Indie Discotheque 100 · 2026" && shelf.rows === 5 && shelf.link === "The whole list", "Home: the latest list's top five, and the whole list a tap away: " + JSON.stringify(shelf));
+  await shot("10-discover-home-shelf", "#dBrowse");
+
+  console.log("-- on the night, Discover's page fills in song by song");
+  await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 30 }));
+  const night = {};
+  for (let r = 71; r <= 100; r++) night[r] = songs[r];
+  await put("/countdown/years/2026", night);
+  await page.evaluate(() => { location.hash = "#discover/countdown/2026"; });
+  await page.waitForFunction(() => /still to come/.test((document.querySelector("#dBrowse .d-cdwait") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+  check(/Numbers 1 to 70 are still to come/.test(await text("#dBrowse .d-cdwait")) && await page.$$eval("#dBrowse .d-cdlist .pvbar", (r) => r.length) === 30, "what's still to come, then the 30 played");
+  await put("/countdown/years/2026/70", { ...songs[70] });
+  await page.waitForFunction(() => document.querySelectorAll("#dBrowse .d-cdlist .pvbar").length === 31, null, { timeout: 15000 }).catch(() => {});
+  check(await page.$$eval("#dBrowse .d-cdlist .pvbar", (r) => r.length) === 31 && /Numbers 1 to 69/.test(await text("#dBrowse .d-cdwait")), "the next song shows as it plays");
+  check(/Listen live/.test(await text("#dBrowse .d-pagetext .d-actions")), "with Listen live while it's on");
 
   check(!errors.length, "no script errors" + (errors.length ? ": " + errors.join(" | ") : ""));
   check(!violations.length, "nothing the Content-Security-Policy blocks" + (violations.length ? ": " + violations.join(" | ") : ""));

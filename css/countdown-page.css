@@ -29,6 +29,11 @@
 
 .cdp-error { margin: 1rem 0; }
 
+/* the list in Discover, where every song plays (js/countdown-page.js) */
+.cdp-play { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 1rem 0; color: var(--color-text-subtle); font-size: var(--fs-meta); }
+.cdp-play[hidden] { display: none; }
+.cdp-play .butt { text-decoration: none; }
+
 .cdp-list { list-style: none; margin: 1rem 0; padding: 0; }
 
 .cdp-row {

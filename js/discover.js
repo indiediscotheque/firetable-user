@@ -14,8 +14,9 @@
  * the song in full and what goes with it (who found it, up next, the decks,
  * the chat), for a TV or a second screen, in Discover and in Live.
  *
- * Views: Home, New, Fresh (js/discover-fresh.js), Charts, Genres, DJs, Years,
- * Recent plays, and a page for each genre, DJ, artist, year and tempo (BPM). The bot publishes the charts, new
+ * Views: Home, New, Fresh (js/discover-fresh.js), Charts (the year-end
+ * countdown its last period: js/discover-countdown.js), Genres, DJs, Years, Theme nights
+ * (js/discover-nights.js), Recent plays, and a page for each genre, DJ, artist, year and tempo (BPM). The bot publishes the charts, new
  * releases and a chat peek under discover/ (firetable-hostbot's
  * lib/discover.js); the weekly play history job publishes the library pages
  * under discover/lib/ (tools/history/library.js). Song details come from the
@@ -45,7 +46,8 @@
  * and the library's own lists, which the site shows as they were built:
  *   /music/ (the library), /music/artists/, /music/artists-a-z/<letter>/
  * The rest keep a #: #discover (Home), #discover/search/<words>,
- * #discover/bpm/<tempo>, #discover/fresh, #discover/recent, #live. Every page also answers to
+ * #discover/bpm/<tempo>, #discover/fresh, #discover/countdown[/<year>],
+ * #discover/recent, #live. Every page also answers to
  * its old #discover/... address, which becomes the real one.
  */
 
@@ -210,6 +212,8 @@ firetable.discover = (function () {
       if (view === "artist" && !r.sub) return null;
       // a genre's songs from one year: genres/<slug>/<year>
       if (view === "genres" && r.sub && /^(?:19|20)\d\d$/.test(p[3] || "")) r.year = p[3];
+    } else if (view === "countdown") {
+      r.sub = /^(?:19|20)\d\d$/.test(p[2] || "") ? p[2] : null; // a year's list; none: the latest
     } else if (view === "bpm") {
       if (!isTempo(Number(p[2]))) return null;
       r.sub = String(Number(p[2]));
@@ -503,7 +507,8 @@ firetable.discover = (function () {
     { id: "themes", label: "Theme nights", icon: "nightlife" },
     { id: "recent", label: "Recent plays", icon: "history" }
   ];
-  var VIEW_IDS = VIEWS.map(function (v) { return v.id; }).concat(["artist", "search", "bpm", "page", "list"]);
+  // (the countdown is Charts' own: its last period, not a page of the rail's)
+  var VIEW_IDS = VIEWS.map(function (v) { return v.id; }).concat(["artist", "search", "bpm", "page", "list", "countdown"]);
 
   function head(title, link, linkTo) {
     return '<div class="d-head"><h2>' + esc(title) + "</h2>" + (link ? '<a href="' + hrefTo(linkTo) + '">' + esc(link) + "</a>" : "") + "</div>";
@@ -608,7 +613,8 @@ firetable.discover = (function () {
     else if (v === "years") h = D.sub ? viewYear(D.sub) : viewYears();
     else if (v === "artist") h = viewArtist(D.sub);
     else if (v === "bpm") h = viewTempo(Number(D.sub));
-    else if (v === "themes") h = D.sub ? viewNight(D.sub) : viewNights();
+    else if (v === "themes") h = nights() ? nights().page(D.sub) : lazyWait("nights-js", D.sub ? back("discover/themes", "Theme nights") : '<div class="d-headrow"><h2>Theme nights</h2></div>');
+    else if (v === "countdown") h = countdown() ? countdown().page(D.sub) : lazyWait("countdown-page-js", chartBar("countdown"));
     else if (v === "search") h = viewSearch(D.sub || "");
     else if (v === "page") h = viewPage(D.sub);
     else if (v === "fresh") h = fresh("page");
@@ -697,6 +703,7 @@ firetable.discover = (function () {
     }
     h += fresh("shelf"); // the first plays here of new uploads
     h += "<section>" + head("Room chart · this week", "Full chart", "discover/charts") + chartList(chart, "home-chart", 5, "week") + "</section>";
+    h += countdown() ? countdown().shelf() : ""; // the latest year-end countdown's top five
     h += topDjs();
     if (rising.length) {
       var rn = D.homeMore.rising ? rising.length : 5;
@@ -742,6 +749,9 @@ firetable.discover = (function () {
       newList(tracks, D.newLayout, "new", 0, false, true);
   }
 
+  // Charts' periods; the last, the year-end countdown, is a page of its own (js/discover-countdown.js)
+  var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All time"], ["countdown", "Countdown"]];
+  function chartBar(on) { return '<div class="d-headrow"><h2>Room chart</h2>' + seg("period", "Period", PERIODS, on) + "</div>"; }
   function viewCharts() {
     var h = "";
     var period = D.chart.period;
@@ -760,7 +770,7 @@ firetable.discover = (function () {
     ((D.data.new && D.data.new.tracks) || []).forEach(function (t) { fresh[t.cid] = true; });
     var rows = all.filter(function (r) { return (!D.chartGenre || r.g === D.chartGenre) && (!D.chartNew || fresh[r.cid]); });
     setList("chart", "Room chart · " + chartTitle(period, id) + (D.chartNew ? " · new releases" : "") + (D.chartGenre ? " · " + D.chartGenre : ""), rows);
-    h += '<div class="d-headrow"><h2>Room chart</h2>' + seg("period", "Period", [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All time"]], period) + "</div>";
+    h += chartBar(period);
     var stepper = "";
     if (period !== "all") {
       var ids = Object.keys(D.data.chartIds[period] || {}).sort();
@@ -1309,36 +1319,6 @@ firetable.discover = (function () {
       ((n.djs || []).length ? " · " + n.djs.join(", ") : "")) + "</span></a>";
   }
 
-  function viewNights() {
-    var all = themes("index");
-    var h = '<div class="d-headrow"><h2>Theme nights</h2></div>';
-    if (all === undefined) return h + loading();
-    var list = nightIndex();
-    if (!list.length) return h + emptyNote("The room's theme is saved with every song from now on. Each night played under a theme shows up here, ready to play again.");
-    return h + '<p class="d-fact">Every night the room played under a theme, newest first</p><div class="d-nights">' + list.map(nightRow).join("") + "</div>";
-  }
-
-  function viewNight(id) {
-    var n = themes("night/" + id);
-    var h = back("discover/themes", "Theme nights");
-    var wait = libWaiting(n, "There's no theme night here.");
-    if (wait) return h + wait;
-    var rows = withType(n.rows);
-    setList("night", n.theme + " · " + nightDate(n), rows);
-    var time = function (ms) { return new Date(ms).toLocaleString("en-US", { hour: "numeric", minute: "2-digit" }).replace(" ", "").toLowerCase(); };
-    var fires = rows.reduce(function (a, t) { return a + (t.f || 0); }, 0);
-    h += '<div class="d-pagehead">' + mosaic(rows.slice(0, 4).map(function (t) { return t.type + "_" + t.cid; }), true) +
-      '<div class="d-pagetext"><h2>' + esc(n.theme) + '</h2><p class="d-fact">' + esc(nightDate(n, true) + " · " + time(n.from) + " to " + time(n.to) + " · " + firetable.utilities.pluralize(n.n, "song", "songs") +
-        (fires ? " · " + firetable.utilities.pluralize(fires, "fire", "fires") : "")) + "</p>" +
-      ((n.djs || []).length ? '<p class="d-fact">' + n.djs.map(function (name) { return nameLink({ uid: name, name: name }); }).join(", ") + "</p>" : "") +
-      '<div class="d-actions">' + playAllButton("night", "Play the night") + "</div></div></div>";
-    h += '<section><div class="ft-rows d-rowlist">' + rows.map(function (t, i) {
-      return row(t, "night", i, { stamp: time(t.w), dj: djShown(t.djid, t.dj),
-        right: t.f ? '<span class="d-fires" title="' + esc(firetable.utilities.pluralize(t.f, "fire", "fires")) + '">' + ms("local_fire_department") + '<span class="d-num">' + esc(t.f) + "</span></span>" : "" });
-    }).join("") + "</div></section>";
-    return h;
-  }
-
   // ─── A DJ's trading cards (cards/, drawn by js/cards.js) ────────────────
 
   var cardData = {};
@@ -1532,23 +1512,19 @@ firetable.discover = (function () {
     if (!isTempo(bpm)) return '<span class="d-tag">' + esc(bpm) + " BPM</span>";
     return '<a class="d-tag d-bpmtag" href="' + hrefTo("discover/bpm/" + bpm) + '" title="' + esc("Songs played here at " + bpm + " BPM") + '">' + esc(bpm) + " BPM</a>";
   }
-  // A tempo's page is js/discover-tempo.js, loaded the first time one's opened (js/lazy.js)
-  var tempoView = null, tempoLoading = null, tempoFailed = false;
+  // A tempo's page is js/discover-tempo.js, loaded the first time one's opened (lazyPage)
   function viewTempo(bpm) {
-    if (tempoView) return tempoView.page(bpm);
-    var h = '<div class="d-headrow"><h2>' + esc(bpm + " BPM") + "</h2></div>";
-    if (tempoFailed) { tempoFailed = false; return h + failNote("Couldn't load the tempo pages. Check your connection and try again."); } // the next draw asks again
-    tempoLoading = tempoLoading || ftLazy.own("tempo-js", "js/discover-tempo.js").then(function () {
-      tempoView = firetable.discoverTempo({ esc: esc, ms: ms, n: n, hrefTo: hrefTo, db: db, quiet: quiet, state: function () { return D; }, render: renderBrowse,
+    var t = lazyPage("tempo-js", "js/discover-tempo.js", function () {
+      return firetable.discoverTempo({ esc: esc, ms: ms, n: n, hrefTo: hrefTo, db: db, quiet: quiet, state: function () { return D; }, render: renderBrowse,
         loading: loading, emptyNote: emptyNote, setList: setList, mosaic: mosaic, playAllButton: playAllButton, head: head, rankedRows: rankedRows,
         row: row, djShown: djShown, isTempo: isTempo, BPM_MIN: BPM_MIN, BPM_MAX: BPM_MAX });
-    }, function (err) { tempoLoading = null; tempoFailed = true; quiet(err); }).then(function () { if (D.view === "bpm") renderBrowse(); });
-    return h + loading();
+    });
+    return t ? t.page(bpm) : lazyWait("tempo-js", '<div class="d-headrow"><h2>' + esc(bpm + " BPM") + "</h2></div>");
   }
 
   function renderRail() {
     document.querySelectorAll("#dNav [data-view]").forEach(function (b) {
-      var on = b.getAttribute("data-view") === D.view;
+      var on = b.getAttribute("data-view") === (D.view === "countdown" ? "charts" : D.view); // the countdown is Charts' own
       b.classList.toggle("on", on);
       if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
@@ -1938,15 +1914,39 @@ firetable.discover = (function () {
   });
   function renderTabs() { tabBar.render(); }
   // Fresh, the first plays here of new uploads: js/discover-fresh.js, loaded the first time
-  // Home or Fresh is drawn (js/lazy.js). part is "page" or "shelf"; until it's here, rows loading
-  var freshPage = null, freshAsked = null;
+  // Home or Fresh is drawn (lazyPage). part is "page" or "shelf"; until it's here, rows loading
   function fresh(part) {
-    if (freshPage) return freshPage[part]();
-    freshAsked = freshAsked || ftLazy.own("fresh-js", "js/discover-fresh.js").then(function () {
-      freshPage = firetable.discoverFresh({ card: card, loading: loading, emptyNote: emptyNote, head: head, djShown: djShown, setList: setList, state: function () { return D; }, render: renderBrowse });
-      freshPage.changed();
-    }, function (err) { freshAsked = null; quiet(err); }); // the next draw asks again
-    return part === "page" ? '<div class="d-headrow"><h2>Fresh</h2></div>' + loading() : "<section>" + loading() + "</section>";
+    var f = lazyPage("fresh-js", "js/discover-fresh.js", function () {
+      return firetable.discoverFresh({ card: card, loading: loading, emptyNote: emptyNote, head: head, djShown: djShown, setList: setList, state: function () { return D; }, render: renderBrowse });
+    });
+    return f ? f[part]() : part === "page" ? lazyWait("fresh-js", '<div class="d-headrow"><h2>Fresh</h2></div>') : "<section>" + loading() + "</section>";
+  }
+
+  // Pages in scripts of their own, loaded the first time one's drawn (js/lazy.js): Fresh, a
+  // tempo's page, Theme nights (js/discover-nights.js) and the countdown (js/discover-countdown.js).
+  // Null until it's here; Discover's page is drawn again then
+  var lazyMade = {}, lazyAsked = {}, lazyFailed = {};
+  function lazyPage(meta, src, make) {
+    if (lazyMade[meta]) return lazyMade[meta];
+    lazyAsked[meta] = lazyAsked[meta] || ftLazy.own(meta, src).then(function () { lazyMade[meta] = make(); }, function (err) { lazyAsked[meta] = null; lazyFailed[meta] = true; quiet(err); }).then(function () { if (D.mode === "discover") renderBrowse(); });
+    return null;
+  }
+  /** Its page meanwhile: rows loading under its heading, or what failed, with Try again (the next draw asks again). */
+  function lazyWait(meta, top) {
+    if (!lazyFailed[meta]) return top + loading();
+    lazyFailed[meta] = false;
+    return top + failNote("Couldn't load this page. Check your connection and try again.");
+  }
+  function nights() {
+    return lazyPage("nights-js", "js/discover-nights.js", function () {
+      return firetable.discoverNights({ esc: esc, ms: ms, back: back, loading: loading, emptyNote: emptyNote, libWaiting: libWaiting, withType: withType, setList: setList, mosaic: mosaic, playAllButton: playAllButton, nameLink: nameLink, row: row, djShown: djShown, fireBadge: fireBadge, themes: themes, nightIndex: nightIndex, nightRow: nightRow, nightDate: nightDate });
+    });
+  }
+  function countdown() {
+    return lazyPage("countdown-page-js", "js/discover-countdown.js", function () {
+      return firetable.discoverCountdown({ esc: esc, ms: ms, n: n, hrefTo: hrefTo, db: db, quiet: quiet, loading: loading, emptyNote: emptyNote, failNote: failNote, factChips: factChips,
+        mosaic: mosaic, playAllButton: playAllButton, head: head, row: row, djShown: djShown, setList: setList, chartBar: chartBar, state: function () { return D; }, render: renderBrowse });
+    });
   }
 
   // Someone's shared playlist (#discover/list/<uid>.<listId>): js/discover-list.js, loaded the first time one's opened
@@ -2682,6 +2682,7 @@ firetable.discover = (function () {
     else if (v === "list") name = listPage ? listPage.title() : "";
     else if (v === "years" && D.sub) name = "The best songs of " + D.sub;
     else if (v === "bpm") name = D.sub + " BPM songs";
+    else if (v === "countdown") name = countdown() ? countdown().title(D.sub) : "";
     else if (v === "search") name = D.sub ? "Search: " + D.sub : "Search";
     else if (v === "charts") name = "Charts";
     else if (v === "new") name = "New releases";
@@ -2997,7 +2998,9 @@ firetable.discover = (function () {
     if ((b = t.closest(".d-chip[data-new]"))) { D.newFilter = b.getAttribute("data-new"); return renderBrowse(); }
     // Home's links into New pick its filter, then the address takes them there
     if ((b = t.closest("a[data-newfilter]"))) D.newFilter = b.getAttribute("data-newfilter");
-    if ((b = t.closest("[data-period]"))) { D.chart = { period: b.getAttribute("data-period"), id: null }; renderBrowse(); return writeAddress(); }
+    // the countdown is a page of its own: to it, and from it to Charts' other periods
+    if ((b = t.closest("[data-period]")) && (b.getAttribute("data-period") === "countdown" || D.view === "countdown")) return goTo(b.getAttribute("data-period") === "countdown" ? "discover/countdown" : "discover/charts/" + b.getAttribute("data-period"));
+    if (b) { D.chart = { period: b.getAttribute("data-period"), id: null }; renderBrowse(); return writeAddress(); }
     if ((b = t.closest(".d-chip[data-gtab]"))) { D.genreTab = b.getAttribute("data-gtab"); return renderBrowse(); }
     if ((b = t.closest(".d-chip[data-djtab]"))) { D.djTab = b.getAttribute("data-djtab"); return renderBrowse(); }
     if ((b = t.closest(".d-showall"))) {

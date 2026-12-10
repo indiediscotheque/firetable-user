@@ -173,8 +173,23 @@ export function livedIn(now, people) {
     playlists: Object.fromEntries(Object.values(people).map((p) => [p.uid, playlists])),
     tagUpdate: { cid: song.cid, adamData: { track_name: song.title, artist: song.artist, playcount: 67 } },
     // caps: what the bot can do (its Spotify keys work: the import offers Spotify)
-    discover: withArt(Object.assign(discover(now), { new: thisWeek(discover(now).new), lib: library(now), caps: { spotify: true } }))
+    discover: withArt(Object.assign(discover(now), { new: thisWeek(discover(now).new), lib: library(now), caps: { spotify: true } })),
+    countdown: countdownYears()
   });
+  /**
+   * The year-end countdown (firetable-hostbot lib/countdown.js): last year's list, counted down live and
+   * over, and the year before's, worked out afterwards (Discover's #discover/countdown, js/discover-countdown.js).
+   */
+  function countdownYears() {
+    const songs = [["Cut Copy", "Lights & Music"], ["Kartell", "Riviera"], ["Poolside", "Harvest Moon"], ["Breakbot", "Baby I'm Yours"], ["Moods", "Wildflower"],
+      ["Glider", "Night Drive"], ["Satin Jackets", "You Make Me Feel Good"], ["Kraak & Smaak", "Squeeze Me"], ["Tame Impala", "Let It Happen"], ["Phoenix", "1901"]];
+    const last = new Date(now).getFullYear() - 1;
+    const year = (y, backfilled) => Object.assign(Object.fromEntries(songs.map(([a, t], i) => [i + 1, {
+      rank: i + 1, s: "s" + i, a, t, type: 1, cid: VIDS[i % VIDS.length], djs: 40 - i * 3, years: 9 - (i % 4), y0: 2016, plays: 120 - i * 9,
+      why: "Played by " + (40 - i * 3) + " DJs over " + (9 - (i % 4)) + " years", ...(backfilled ? { first: true } : { move: i % 3 === 2 ? "new" : (i % 3) - 1 || 2, last: i + 2, fd: i % 2 ? "dj1" : "dj2" })
+    }])), backfilled ? { about: { backfilled: true, at: now, size: songs.length } } : {});
+    return { years: { [last]: year(last, false), [last - 1]: year(last - 1, true) } };
+  }
     /** A full week of new releases from the last few days (Home leads with them from six), before the seed's own. */
   function thisWeek(feed) {
     const day = new Date(now - 3 * DAY);
