@@ -107,13 +107,19 @@ firetable.npRelease = (function () {
     var key = String(type || 1) + cid;
     el.dataset.release = key;
     into(el, null);
-    var db = ftapi.db();
-    var read = function (id) { return db.ref("releaseInfo/" + id).once("value").then(function (s) { return s.val(); }); };
-    db.ref("globalTracks/" + key + "/song").once("value").then(function (s) {
-      return read(s.val() || "u" + key);
-    }).then(function (info) {
-      if (el.dataset.release === key) into(el, shownOf(info));
-    }).catch(function () { /* nothing to show: the line stays away */ });
+    return recordFor(type, cid).then(function (got) {
+      if (el.dataset.release === key) into(el, shownOf(got.info));
+      return got;
+    }, function () { return null; /* nothing to show: the line stays away */ });
+  }
+
+  /** A song's saved record and its key there: the play history's song, else "u" and the upload. */
+  function recordFor(type, cid) {
+    var key = String(type || 1) + cid, db = ftapi.db();
+    return db.ref("globalTracks/" + key + "/song").once("value").then(function (s) {
+      var id = s.val() || "u" + key;
+      return db.ref("releaseInfo/" + id).once("value").then(function (r) { return { id: id, info: r.val() }; });
+    });
   }
 
   var resizing = null;
@@ -122,5 +128,5 @@ firetable.npRelease = (function () {
     resizing = setTimeout(fit, 150);
   });
 
-  return { render: render, fit: fit, forSong: forSong };
+  return { render: render, fit: fit, forSong: forSong, recordFor: recordFor, shownOf: shownOf, whole: whole, FIELDS: FIELDS };
 })();

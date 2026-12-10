@@ -1,0 +1,70 @@
+/* A song's original release in its sheet, and a mod's editor for it
+   (js/release-edit.js): the line as on the stage, then a quiet text button;
+   the form is a two-column grid of labelled fields, each with what the
+   lookup found under it, the album and label across the whole width. */
+
+.d-sheetrel { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pad1) var(--pad3); }
+.d-sheetrel:empty { display: none; }
+
+/* the line, in the sheet's own colours (on the stage it's white over the song's) */
+.d-sheetrel .d-sheetrelline {
+    flex: 1 1 16rem;
+    min-width: 0;
+    margin: 0;
+    color: var(--color-text);
+    text-shadow: none;
+}
+.d-sheetrel .np-rel-sep { color: var(--color-text-subtle); }
+.d-sheetrel .np-rel-cat { color: var(--color-text-subtle); }
+
+.d-relEdit {
+    height: auto;
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--color-accent);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    text-decoration: underline transparent;
+    text-underline-offset: 3px;
+}
+.d-relEdit:hover { text-decoration-color: currentColor; }
+
+.d-relForm {
+    flex-basis: 100%;
+    padding: var(--pad3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-text-light) 4%, transparent);
+}
+
+.d-relGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad3); margin: 0; }
+.d-relField { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.d-rel-alb, .d-rel-l { grid-column: 1 / -1; }
+.d-relField label { font-size: var(--fs-label); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-subtle); }
+.d-relField input { width: 100%; min-width: 0; }
+.d-rel-cc input { text-transform: uppercase; }
+
+.d-relFound { margin: 0; font-size: var(--fs-meta); color: var(--color-text-subtle); overflow-wrap: anywhere; }
+.d-relUse {
+    height: auto;
+    margin-left: 0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--color-accent);
+    font-size: inherit;
+    font-weight: 600;
+}
+.d-relUse:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+.d-relNote { grid-column: 1 / -1; margin: 0; font-size: var(--fs-meta); color: var(--color-text-subtle); }
+.d-relErr { grid-column: 1 / -1; margin: 0; font-size: var(--fs-body); color: var(--color-danger); }
+.d-relErr[hidden] { display: none; }
+.d-relActions { grid-column: 1 / -1; display: flex; gap: var(--pad2); }
+
+@media only screen and (max-width: 30rem) {
+    .d-relGrid { grid-template-columns: minmax(0, 1fr); }
+}

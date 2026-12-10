@@ -126,6 +126,30 @@ try {
   await shot("2b-full-release", "#pv-full");
   await page.evaluate(() => firetable.discover.closeFull());
 
+  console.log("-- a song's sheet: its release for everyone, and a mod's editor");
+  const was = await page.evaluate(() => { const w = { uid: ftapi.uid, mod: ftapi.isMod }; ftapi.isMod = true; ftapi.uid = ftapi.uid || "smokeMod"; return w; });
+  await page.click("#pv-title .d-sheetlink");
+  await page.waitForSelector("#dSheetRelLine:not([hidden])", { timeout: 15000 }).catch(() => {});
+  check(/In Ghost Colours/.test(await text("#dSheetRelLine")), "the sheet shows the release: " + await text("#dSheetRelLine"));
+  await page.waitForSelector("#dSheetRelEdit:not([hidden])", { timeout: 5000 }).catch(() => {});
+  await page.click("#dSheetRelEdit");
+  check(await page.$eval("#dRel-cat", (e) => e.value) === "MODCD050X" && /Found: MODCD050/.test(await text(".d-rel-cat .d-relFound")), "its editor: the correction in the field, what was found under it");
+  await shot("2c-sheet-editor", "#dSheetBox");
+  await page.fill("#dRel-y", "08");
+  await page.click(".d-relActions button[type=submit]");
+  check(/four figures/.test(await text("#dSheetRelErr")), "a year that isn't one is caught: " + await text("#dSheetRelErr"));
+  await page.fill("#dRel-y", "2008");
+  await page.fill("#dRel-cc", "gb");
+  await page.click(".d-rel-cat .d-relUse");
+  await page.click(".d-relActions button[type=submit]");
+  await page.waitForSelector("#dSheetRelForm[hidden]", { timeout: 10000 }).catch(() => {});
+  const fix = await page.evaluate((id) => ftapi.db().ref("releaseInfo/" + id + "/fix").once("value").then((s) => s.val()), songId);
+  check(fix && fix.y === 2008 && fix.cc === "GB" && !("cat" in fix) && fix.by && fix.at, "saved as corrections: only what differs from what was found, with who and when: " + JSON.stringify(fix));
+  await page.waitForFunction(() => /2008/.test((document.getElementById("dSheetRelLine") || {}).textContent || ""), null, { timeout: 10000 }).catch(() => {});
+  check(/2008/.test(await text("#dSheetRelLine")) && /MODCD050(?!X)/.test(await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label"))), "the line shows it at once: " + await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label")));
+  await shot("2c-sheet-release", "#dSheetBox");
+  await page.evaluate((w) => { ftapi.isMod = w.mod; ftapi.uid = w.uid; document.getElementById("dSheetBox").close(); }, was);
+
   console.log("-- the show: each song's card");
   await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 37 }));
   await put("/songToPlay", cdSong(37));
