@@ -406,7 +406,10 @@ firetable.ui.setupRoomEvents = function () {
       roomText("track", displayTitle);
       roomText("artist", displayArtist);
       var songLink = document.getElementById("songlink");
-      if (songLink) songLink.setAttribute("href", data.url);
+      // SoundCloud's page (or its player page when the bot had none), as YouTube's watch page
+      var songHref = data.url || (data.cid && data.cid != 0 ? firetable.utilities.trackPageUrl(data) : "");
+      if (songLink && songHref) songLink.setAttribute("href", songHref);
+      else if (songLink) songLink.removeAttribute("href");
       setNowPlayingAlbumArt(displayImage, true);
     });
 

@@ -3375,6 +3375,16 @@ try {
   const sc = await page.$eval("#sc-widget", (f) => ({ src: f.getAttribute("src") || "", widget: !!firetable.scwidget }));
   check(sc.widget && /^https:\/\/w\.soundcloud\.com\/player\/\?url=https%3A%2F%2Fapi\.soundcloud\.com%2Ftracks%2F13158665&/.test(sc.src) && /auto_play=true/.test(sc.src),
     "the first SoundCloud song makes SoundCloud's player, pointed straight at that track (" + sc.src.slice(0, 120) + ")");
+  // the Open icon goes to SoundCloud as it goes to YouTube: the song's page, or SoundCloud's player page when the bot had none
+  await page.waitForFunction(() => document.getElementById("songlink").getAttribute("href") === "https://soundcloud.com/forss/flickermood", null, { timeout: 5000 }).catch(() => {});
+  const scPage = await page.$eval("#songlink", (a) => a.getAttribute("href"));
+  await put("/songToPlay", Object.assign({}, youtubeSong, { type: 2, cid: "13158665", title: "Smoke SC", started: Date.now(), url: null, image: SITE + "icons/icon-512.png" }));
+  await page.waitForFunction(() => /^https:\/\/w\.soundcloud\.com\/player\//.test(document.getElementById("songlink").getAttribute("href") || ""), null, { timeout: 5000 }).catch(() => {});
+  const scPlayerPage = await page.$eval("#songlink", (a) => a.getAttribute("href"));
+  check(scPage === "https://soundcloud.com/forss/flickermood" && /tracks%2F13158665$/.test(scPlayerPage || ""),
+    "a SoundCloud song's Open icon goes to SoundCloud: its page, or its player page without one (" + scPage + " | " + scPlayerPage + ")");
+  await put("/songToPlay", Object.assign({}, youtubeSong, { type: 2, cid: "13158665", title: "Smoke SC", started: Date.now(),
+    url: "https://soundcloud.com/forss/flickermood", image: SITE + "icons/icon-512.png" }));
   // the full-screen player grows the screen without resizing the window: the cover's canvas grows with it
   const scFull = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
