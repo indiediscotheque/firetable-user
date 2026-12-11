@@ -126,6 +126,8 @@ firetable.init = function () {
   /** User successfully logged in */
   ftapi.events.on("loggedIn", function (data) {
     firetable.actions.loggedIn(data);
+    // your listening, kept for you alone (Charts › You): js/listen-log.js
+    ftLazy.own("listen-js", "js/listen-log.js").then(function () { firetable.listenLog.begin(); }, function () { /* offline: the next sign-in tries again */ });
   });
 
   /** User logged out */

@@ -116,6 +116,9 @@ const FEATURES = [
   { row: "SE-*", name: "Settings", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#densityPicker" },
   { row: "TB-10", name: "Light mode (Settings: Look)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#lookPicker" },
   { row: "SE-20", name: "Post my rookie card on social media (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#shareRookieToggle" },
+  // your listening stats, kept for you alone (js/listen-log.js adds both once you're signed in; December 2026)
+  { row: "SE-21", name: "Keep my listening stats (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#listenToggle" },
+  { row: "SE-21", name: "Clear my listening history (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#listenClear" },
   { row: "MO-05", name: "Mod tools: everyone's avatar style (supermods)", who: ["mod"], via: [...account, '#nav-accountMenu [data-acct="mod-tab"]'], target: "#mo-avatarStyle" },
   { row: "MO-01", name: "Mod tools: suspend a user (supermods)", who: ["mod"], via: [...account, '#nav-accountMenu [data-acct="mod-tab"]'], target: "#supercopSearch" },
 
@@ -233,6 +236,10 @@ const FEATURES = [
   { row: "DI-01", name: "Home", who: ALL, mode: "discover", target: "#dBrowse .ft-cards .pvbar" },
   { row: "DI-02", name: "New", who: ALL, mode: "discover", via: pages("new"), hash: "#discover/new", target: "#dBrowse .pvbar" },
   { row: "DI-03", name: "Charts", who: ALL, mode: "discover", via: pages("charts"), hash: "#discover/charts", target: "#dBrowse .pvbar" },
+  // the week in numbers above the week's chart, and your own week (js/discover-stats.js, December 2026): no page of their own
+  { row: "DI-31", name: "Charts: the week in numbers, More from this week", who: ALL, mode: "discover", via: pages("charts"), hash: "#discover/charts", target: "#dBrowse .st-more > summary" },
+  { row: "DI-31", name: "Charts › You: join (visitors)", who: ["visitor"], mode: "discover", via: [...pages("charts"), '#dBrowse .d-segbtn[data-period="you"]'], hash: "#discover/charts/you", target: "#dBrowse [data-stjoin]" },
+  { row: "DI-31", name: "Charts › You: your week, earlier weeks", who: IN, mode: "discover", via: [...pages("charts"), '#dBrowse .d-segbtn[data-period="you"]'], hash: "#discover/charts/you", target: '#dBrowse [data-step="-1"]' },
   // Genres opens on its grid; the sound map is behind Grid | Map (the owner, November 25, 2026)
   { row: "DI-04", name: "Genres (its grid)", who: ALL, mode: "discover", via: pages("genres"), hash: "#discover/genres", target: "#dBrowse .d-gcard" },
   { row: "DI-26", name: "Genres: the sound map (Map)", who: ALL, mode: "discover", via: [...pages("genres"), '#dBrowse .d-segbtn[data-gview="map"]'], hash: "#discover/genres", target: "#dBrowse .d-mapg" },

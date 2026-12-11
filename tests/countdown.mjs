@@ -245,7 +245,7 @@ try {
   check(dc.years === "2026*,2019", "every year, the one shown lit: " + dc.years);
   check(/^Count it down\|Save all\|From number one\|How the list is made$/.test(dc.acts), "play it counted down or from number one, save it all, and how it's made: " + dc.acts);
   check(/^The Indie Discotheque 100 · 2026/.test(dc.tab) && dc.nav, "its name in the tab; it's Charts' own, Charts lit in the rail: " + dc.tab);
-  check(dc.period === "Week,Month,Year,All time,Countdown*", "Charts' last period: " + dc.period);
+  check(dc.period === "Week,Month,Year,All time,You,Countdown*", "Charts' last period: " + dc.period);
   await shot("9-discover-countdown", "#dBrowse");
   await page.click("#dBrowse .d-cdlist .hist-entry .d-play");
   await page.waitForFunction(() => firetable.discover.state().playing, null, { timeout: 10000 }).catch(() => {});

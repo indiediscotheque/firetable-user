@@ -4519,7 +4519,7 @@ try {
     return out;
   });
   check(ties.ranks === "=1,=1,#3" && ties.note, "songs with the same plays share a rank, and the chart says so (" + JSON.stringify(ties) + ")");
-  check(ties.period === "Week*,Month,Year,All time,Countdown" && !ties.chips && ties.which === "All songs|New releases only" && ties.acts === "Play the chart|Save as playlist|Share" && /^dj1 · /.test(ties.first),
+  check(ties.period === "Week*,Month,Year,All time,You,Countdown" && !ties.chips && ties.which === "All songs|New releases only" && ties.acts === "Play the chart|Save as playlist|Share" && /^dj1 · /.test(ties.first),
     "the chart's period is one control, genre and new releases are drop-downs, with Play the chart, Save as playlist and Share, and who played each first (" + JSON.stringify(ties) + ")");
   check(ties.kept === "true|true", "a period or drop-down pressed from the keyboard keeps the focus when the chart is drawn again (" + ties.kept + ")");
   await put("/discover/chartIds/week/2026-W46", null);
@@ -4528,6 +4528,10 @@ try {
 
   console.log("-- Discover: share a chart as a link, an image or an embed");
   await dPage.evaluate(async () => { location.hash = "#discover/charts"; await new Promise((r) => setTimeout(r, 400)); });
+  await dPage.waitForSelector("#dBrowse .st-band .st-big", { timeout: 15000 }).catch(() => {}); // the week in numbers in place above the chart
+  // Share is under the week in numbers: in view first (a menu closes when the page scrolls under it)
+  const shareInView = () => dPage.evaluate(async () => { document.querySelector("#dBrowse .d-share").scrollIntoView({ block: "center", behavior: "instant" }); await new Promise((r) => setTimeout(r, 300)); });
+  await shareInView();
   await dPage.click("#dBrowse .d-share");
   const shareItems = await dPage.$$eval("#dMenu .d-menuitem span", (els) => els.map((e) => e.textContent).join("|"));
   // the picture is drawn by js/chart-image.js, loaded the first time one is made, not with the page
@@ -4540,6 +4544,7 @@ try {
     "Save as an image makes a 1080 × 1350 picture of the chart (" + (download ? download.suggestedFilename() + ", " + (png ? png.length : 0) + " bytes" : "no download") + ")");
   check(!imageBefore && await imageScript() && /^room-chart-2026-W45\.png$/.test(download ? download.suggestedFilename() : ""),
     "the picture's script loads the first time one is made, not with the page, and names the file after the chart (" + (download ? download.suggestedFilename() : "no download") + ")");
+  await shareInView();
   await dPage.click("#dBrowse .d-share");
   await dPage.click('#dMenu [data-share="embed"]');
   await dPage.waitForSelector("#dEmbedBox[open] textarea", { timeout: 15000 }).catch(() => {}); // js/chart-embed.js, loaded the first time
@@ -4561,6 +4566,129 @@ try {
   await embed.close();
   check(shown.rows === "Song,Song,First Single" && /^Week 45/.test(shown.head || "") && shown.links && shown.type === "Inter tabular-nums,Inter tabular-nums",
     "the embed shows the latest week's chart, every link opening the room, its numbers in Inter with equal-width digits (" + JSON.stringify(shown) + ")");
+
+  console.log("-- Discover: the week in numbers above the week's chart, and Charts › You");
+  // never part of the page as sent: loaded the first time Charts' week is drawn
+  const statsLoadedFirst = await dPage.evaluate(async () => /<(script|link)[^>]+(discover-stats\.js|stats-draw\.js|stats\.css)/.test(await (await fetch("/")).text()));
+  await dPage.evaluate(async () => { location.hash = "#discover/charts"; });
+  await dPage.waitForSelector("#dBrowse .st-band .st-big", { timeout: 15000 }).catch(() => {});
+  const band = await dPage.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = (sel) => document.querySelector(sel);
+    const out = {
+      big: (q("#dBrowse .st-band .st-big") || {}).textContent, delta: (q("#dBrowse .st-hero .st-delta .sr-only") || {}).textContent,
+      tiles: [...document.querySelectorAll("#dBrowse .st-band > .st-tiles .st-tlabel")].map((e) => e.textContent).join("|"),
+      days: document.querySelectorAll("#dBrowse .st-days .st-day").length, prevBars: document.querySelectorAll("#dBrowse .st-days .st-bar.st-prev").length,
+      avgTicks: document.querySelectorAll("#dBrowse .st-days .st-avg").length, tip: (q("#dBrowse .st-days .st-day") || { dataset: {} }).dataset.tip,
+      fact: (q("#dBrowse .d-headrow .d-fact") || {}).textContent, chartRows: document.querySelectorAll("#dBrowse .ft-rows .pvbar").length,
+      css: !!document.getElementById("stats-css")
+    };
+    // the week before switches off and on, and stays as it was left
+    q('#dBrowse [data-stshow="prev"]').click();
+    await wait(100);
+    out.prevOff = document.querySelectorAll("#dBrowse .st-days .st-bar.st-prev").length + "|" + q('#dBrowse [data-stshow="prev"]').getAttribute("aria-pressed");
+    q('#dBrowse [data-stshow="prev"]').click();
+    await wait(100);
+    // pointing at a day shows its numbers
+    q("#dBrowse .st-days .st-day").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    out.tipShown = (q("#stTip") && !q("#stTip").hidden) ? q("#stTip").textContent : "none";
+    // More from this week: top artists and DJs, the clock, the genres, the facts
+    out.moreClosed = !q("#dBrowse .st-more").open && !q("#dBrowse .st-ranks");
+    q("#dBrowse .st-more > summary").click();
+    await wait(300);
+    out.artists = [...document.querySelectorAll("#dBrowse .st-ranks .st-rname")].map((e) => e.textContent + (e.href ? "@" + new URL(e.href).pathname : "")).join(",");
+    out.hours = document.querySelectorAll("#dBrowse .st-clocksvg .st-hour").length;
+    out.clockTable = document.querySelectorAll("#dBrowse .st-clock table.sr-only tbody tr").length;
+    out.weeks = document.querySelectorAll("#dBrowse .st-stack .st-scol").length;
+    out.legend = [...document.querySelectorAll("#dBrowse .st-glegend .st-key")].map((e) => e.textContent).join("|");
+    q('#dBrowse [data-stgenre="Nu-Disco"]').click();
+    await wait(100);
+    out.dimmed = document.querySelectorAll("#dBrowse .st-stack .st-seg.st-dim").length;
+    out.genreLink = (q('#dBrowse .st-pickrow a[href*="genres/nu-disco"]') || {}).textContent;
+    out.facts = [...document.querySelectorAll("#dBrowse .st-more > .st-tiles .st-tlabel")].map((e) => e.textContent).join("|");
+    out.kept = localStorage.getItem("ft-stats-more");
+    q("#dBrowse .st-more > summary").click();
+    await wait(200);
+    localStorage.removeItem("ft-stats-more");
+    return out;
+  });
+  check(!statsLoadedFirst && band.css, "the stats' scripts and stylesheet aren't in the page as sent; they load when Charts' week is drawn (" + statsLoadedFirst + ")");
+  check(band.big === "40" && /25% more than the week before/.test(band.delta || "") && band.tiles === "Songs|Artists|DJs|Fires" && band.chartRows === 3,
+    "above the chart: the week's plays against the week before, the numbers as tiles, and the chart's songs still under it (" + JSON.stringify(band) + ")");
+  check(band.days === 7 && band.prevBars === 7 && band.avgTicks === 7 && /^Monday: 10 plays · week before 5 · average 5$/.test(band.tip || "") && /^Monday: 10 plays/.test(band.tipShown),
+    "each day as bars, the week before beside it and the average as a tick, each saying its numbers when pointed at (" + JSON.stringify(band) + ")");
+  check(band.prevOff === "0|false" && !/plays by/.test(band.fact || ""), "the week before switches off; the chart's line doesn't repeat the plays (" + JSON.stringify(band) + ")");
+  check(band.moreClosed && /^Top@\/music\/artists\/top\/,Next@\/music\/artists\/next\/,dj1/.test(band.artists) && band.hours === 24 && band.clockTable === 24,
+    "More from this week opens on the top artists (their pages) and DJs, and the hours as a clock with a table for screen readers (" + JSON.stringify(band) + ")");
+  check(band.weeks === 2 && band.legend === "Nu-Disco|Synthpop|Other" && band.dimmed >= 2 && /Nu-Disco in the library/.test(band.genreLink || "") && band.kept === "true",
+    "the genres week by week: picking one lights it and links to it, and More stays open as it was left (" + JSON.stringify(band) + ")");
+  check(band.facts === "Played to the end|First plays here|Plays a day|Busiest day", "a few facts under it (" + band.facts + ")");
+
+  const youPage = await dPage.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = {};
+    document.querySelector('#dBrowse [data-period="you"]').click();
+    await wait(300);
+    out.visitor = { hash: location.hash, join: !!document.querySelector("#dBrowse [data-stjoin]"), on: (document.querySelector('#dBrowse [data-period="you"]') || {}).getAttribute("aria-pressed") };
+    // a member, with what they heard this week (js/listen-log.js keeps it)
+    const realUid = ftapi.uid;
+    ftapi.uid = "smokeYou";
+    const now = Date.now(), day = (ms) => { const d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    const wk = firetable.discoverStats.weekId(now);
+    const heard = (k, a, t, src, dj, ago) => ({ k, a, t, w: now - ago, h: 200, d: 240, src, dj });
+    await ftapi.db().ref("listens/smokeYou/" + day(now)).set({
+      p1: heard("1chart00001", "Top", "Song", "live", "dj1", 60000), p2: heard("1chart00001", "Top", "Song", "discover", null, 120000), p3: heard("1chart00002", "Next", "Song", "live", "dj2", 180000) });
+    await ftapi.db().ref("listenWeeks/smokeYou/" + wk).set({ n: 3, s: 600 });
+    await ftapi.db().ref("listenWeeks/smokeYou/2020-W01").set({ n: 2, s: 400, d: { 0: 2 }, h: { 9: 2 } });
+    firetable.discover.testSignedIn(true);
+    await wait(800);
+    const q = (sel) => document.querySelector(sel);
+    out.member = { big: (q("#dBrowse .st-you .st-big") || {}).textContent, songs: [...document.querySelectorAll("#dBrowse .st-songs .hist-track-title")].map((e) => e.textContent).join(","),
+      play: !!q("#dBrowse .st-songs .pvbar .d-play"), artists: [...document.querySelectorAll("#dBrowse .st-you .st-ranks:not(.st-songs) .st-rname")].map((e) => e.textContent).join(","),
+      split: [...document.querySelectorAll("#dBrowse .st-you .st-tile")].map((e) => e.textContent).join("|"), clock: document.querySelectorAll("#dBrowse .st-you .st-hour").length,
+      private: /only you can see this/.test((q("#dBrowse .d-headrow .d-fact") || {}).textContent || ""), earlier: !(q('#dBrowse [data-step="-1"]') || {}).disabled };
+    // picking a day shows its songs; a day with none, none
+    const todayIx = (new Date(now).getDay() + 6) % 7, other = (todayIx + 1) % 7;
+    q('#dBrowse [data-stday="' + other + '"]').click();
+    await wait(200);
+    out.member.otherDay = document.querySelectorAll("#dBrowse .st-songs .pvbar").length + "|" + (q("#dBrowse .st-pickrow b") || {}).textContent;
+    q('#dBrowse [data-stday="all"]').click();
+    await wait(200);
+    out.member.allAgain = document.querySelectorAll("#dBrowse .st-songs .pvbar").length;
+    await ftapi.db().ref("listens/smokeYou").remove();
+    await ftapi.db().ref("listenWeeks/smokeYou").remove();
+    firetable.discover.testSignedIn(false);
+    ftapi.uid = realUid;
+    location.hash = "#discover/charts/week"; // (the room's week again: Charts keeps the period it was on)
+    await wait(200);
+    return out;
+  });
+  check(/^#discover\/charts\/you(\/\d{4}-W\d\d)?$/.test(youPage.visitor.hash) && youPage.visitor.join && youPage.visitor.on === "true", "Charts › You asks a visitor to join (" + JSON.stringify(youPage.visitor) + ")");
+  check(youPage.member.big === "3" && youPage.member.songs === "Song,Song" && youPage.member.play && youPage.member.artists === "Top,Next,dj1,dj2" && youPage.member.clock === 24 && youPage.member.private && youPage.member.earlier,
+    "a member's week: songs heard, top songs (they play here), artists and DJs, hours, only theirs, earlier weeks a step back (" + JSON.stringify(youPage.member) + ")");
+  check(/67% · 33%/.test(youPage.member.split) && youPage.member.otherDay.startsWith("0|") && youPage.member.allAgain === 2, "Live against Discover, and picking a day shows that day's songs (" + JSON.stringify(youPage.member) + ")");
+
+  const logged = await dPage.evaluate(async () => {
+    // what a member hears is kept once 30 seconds have sounded, for them alone (js/listen-log.js)
+    await ftLazy.own("listen-js", "js/listen-log.js");
+    const L = firetable.listenLog, S = L._state(), realUid = ftapi.uid, realHearing = firetable.lastfm._hearing;
+    ftapi.uid = "smokeLog";
+    S.uid = "smokeLog"; S.on = true; S.known = true; S.cur = null;
+    firetable.lastfm._hearing = () => ({ key: "live:1:abcdefghijk", source: "live", cid: "abcdefghijk", type: 1, artist: "Heard &amp; Seen", title: "Kept Song", duration: 200 });
+    for (let i = 0; i < 6; i++) { S.last = Date.now() - 8000; L._tick(); }
+    await new Promise((r) => setTimeout(r, 500));
+    const days = (await ftapi.db().ref("listens/smokeLog").once("value")).val() || {};
+    const entries = Object.keys(days).filter((k) => k !== "off").flatMap((d) => Object.values(days[d]));
+    const weeks = (await ftapi.db().ref("listenWeeks/smokeLog").once("value")).val() || {};
+    firetable.lastfm._hearing = realHearing;
+    S.uid = null; S.cur = null; ftapi.uid = realUid;
+    await ftapi.db().ref("listens/smokeLog").remove();
+    await ftapi.db().ref("listenWeeks/smokeLog").remove();
+    const w = Object.values(weeks)[0] || {};
+    return { n: entries.length, e: entries[0] || {}, week: { n: w.n, s: w.s, d: Object.values(w.d || {}).reduce((a, b) => a + b, 0) } };
+  });
+  check(logged.n === 1 && logged.e.k === "1abcdefghijk" && logged.e.a === "Heard & Seen" && logged.e.src === "live" && logged.e.h >= 30 && logged.week.n === 1 && logged.week.d === 1 && logged.week.s >= 30,
+    "a song heard for 30 seconds is kept once, with its week's sums (" + JSON.stringify(logged) + ")");
 
   console.log("-- Discover: one search for both sides");
   const search = await dPage.evaluate(async () => {

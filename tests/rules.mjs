@@ -373,6 +373,45 @@ try {
     box.checked = true;
     box.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  // your listening stats (js/listen-log.js, loaded once signed in): a song heard for 30 seconds, kept for you alone
+  await step(fan, "listening: a song heard is kept (listens/<uid>/<day>) with its week's sums (listenWeeks), and its time brought up to date", async () => {
+    const wait = async (fn) => { for (let i = 0; i < 60 && !fn(); i++) await new Promise((r) => setTimeout(r, 100)); return fn(); };
+    if (!(await wait(() => firetable.listenLog && document.getElementById("listenToggle")))) throw new Error("the listening log didn't start");
+    const L = firetable.listenLog, S = L._state(), hearing = firetable.lastfm._hearing;
+    await wait(() => S.known);
+    firetable.lastfm._hearing = () => ({ key: "live:1:rulesSong01", source: "live", cid: "rulesSong01", type: 1, artist: "Rules", title: "Heard", duration: 200 });
+    for (let i = 0; i < 6; i++) { S.last = Date.now() - 8000; L._tick(); }
+    for (let i = 0; i < 9; i++) { S.last = Date.now() - 8000; L._tick(); } // a minute more: the time heard is brought up to date
+    firetable.lastfm._hearing = hearing;
+    await new Promise((r) => setTimeout(r, 500));
+    const days = (await ftapi.db().ref("listens/" + ftapi.uid).once("value")).val() || {};
+    const weeks = (await ftapi.db().ref("listenWeeks/" + ftapi.uid).once("value")).val() || {};
+    const kept = Object.keys(days).filter((k) => k !== "off").flatMap((d) => Object.values(days[d]));
+    if (kept.length !== 1 || kept[0].h < 90 || !Object.keys(weeks).length) throw new Error("kept " + JSON.stringify({ days, weeks }));
+  });
+  await step(fan, "listening: Settings › Privacy switches it off and on (listens/<uid>/off), and clears it", async () => {
+    const box = document.getElementById("listenToggle");
+    box.checked = false;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 400));
+    if ((await ftapi.db().ref("listens/" + ftapi.uid + "/off").once("value")).val() !== true) throw new Error("not off");
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 400));
+    document.getElementById("listenClear").click();
+    document.getElementById("listenClear").click();
+    await new Promise((r) => setTimeout(r, 600));
+    const left = [(await ftapi.db().ref("listens/" + ftapi.uid).once("value")).val(), (await ftapi.db().ref("listenWeeks/" + ftapi.uid).once("value")).val()];
+    if (left[0] || left[1]) throw new Error("left " + JSON.stringify(left));
+  });
+  await step(fan, "listening: Charts › You reads your own week", async () => {
+    location.hash = "#discover/charts/you";
+    for (let i = 0; i < 60 && !document.querySelector('#dBrowse [data-step="-1"]'); i++) await new Promise((r) => setTimeout(r, 100));
+    if (!document.querySelector('#dBrowse [data-step="-1"]')) throw new Error("no week: " + document.getElementById("dBrowse").textContent.slice(0, 200));
+    location.hash = "#live";
+  });
+  await refused(fan, "read someone else's listening", (mod) => ftOutcome(ftapi.db().ref("listens/" + mod).once("value")), MOD);
+  await refused(fan, "write someone else's week", (mod) => ftOutcome(ftapi.db().ref("listenWeeks/" + mod + "/2026-W50").set({ n: 1, s: 1 })), MOD);
   await refused(fan, "want your own card", () => ftOutcome(firetable.cardOffer.want("card1", true)));
   await refused(fan, "offer a card that isn't yours", (mod) => ftOutcome(firetable.cardOffer.offer("card3", "card2", mod)), MOD);
   await refused(fan, "accept your own offer", async () => ftOutcome(firetable.cardTrades.answer(await ftOpenOffer("from"), "accepted")));
