@@ -116,7 +116,7 @@ export async function rookiePost(ctx, { prepare, newPost }) {
     hook: `Welcome to the decks, ${e.name}! Their first song in ${ctx.room} was "${e.title}" by ${e.artist}, and it printed their rookie card.`,
     facts: ["A DJ's first card here is their rookie card: gold, with an RC shield, and printed only once."],
     prompt: "Say hi, and tell them what to play next.", cta: "Take a turn on the decks", link: ctx.site,
-    tags: tagsFor(["DJ", "MusicCommunity"], []), topic: "MusicCommunity", sound: { title: e.title, artist: e.artist },
+    tags: tagsFor(["DJ", "MusicCommunity"]), topic: "MusicCommunity", sound: { title: e.title, artist: e.artist },
     media: { image: base + "-feed.jpg", story: base + "-story.jpg", video: null }, targets: "image", color: GOLD
   });
 }

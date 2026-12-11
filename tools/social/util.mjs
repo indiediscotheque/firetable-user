@@ -87,12 +87,6 @@ export function plain(s) {
     .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-/** "Post-Punk & Darkwave" → ["postpunk", "darkwave"]; "Nu-Disco" → ["nudisco"]. */
-export function genreTags(genre) {
-  return String(genre || "").split(/\s*(?:&|\/|,|\band\b)\s*/i).map((g) => g.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ""))
-    .filter((g) => g.length > 1 && g.length < 30);
-}
-
 /** Grapheme count (what Bluesky and Threads count). */
 export function graphemes(s) {
   return [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(String(s))].length;

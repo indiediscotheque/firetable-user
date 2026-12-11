@@ -22,7 +22,7 @@ import { words, headline, rounded, shadow, rankBadge, header, footer, tag } from
 import { frameOf, gridOf, stack, finish } from "./render.mjs";
 import { http, artists, clip, plural, num, isoWeek } from "./util.mjs";
 import { wasPosted, markPosted } from "./state.mjs";
-import { roomGenre, tagsFor } from "./keywords.mjs";
+import { tagsFor } from "./keywords.mjs";
 
 const LETTERS = ["A", "B"];
 // the poll stays open until just before Monday's chart
@@ -111,7 +111,7 @@ export async function versusPost(ctx, { prepare, newPost }) {
     facts: [lead ? `"${a.t}" is ahead by ${plural(lead, "play", "plays")} in ${ctx.room}, with the week still running.` : `They're level on ${plural(a.plays, "play", "plays")} each in ${ctx.room}, with the week still running.`,
       `A: ${a.a} - ${a.t}\nB: ${b.a} - ${b.t}`, "The room's plays decide. The chart is out Monday."],
     poll: { week: wk, hours: OPEN_HOURS, songs: pair.map((r) => ({ cid: r.cid, a: r.a, t: r.t })), vote: "Vote for the one you'd play.", reply: "A or B? Tell us below." },
-    cta: "Hear both, live", link: ctx.site + "music/charts/", tags: tagsFor(["MusicChart", "ThisOrThat", "NewMusic"], pair.map((r) => roomGenre(r.g))), topic: "MusicChart",
+    cta: "Hear both, live", link: ctx.site + "music/charts/", tags: tagsFor(["MusicChart", "ThisOrThat", "NewMusic"]), topic: "MusicChart",
     media: { image: base + "-feed.jpg", story: base + "-story.jpg", video: null }, targets: "poll"
   });
 }

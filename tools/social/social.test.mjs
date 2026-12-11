@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, existsSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { isoWeek, plain, genreTags, clip, graphemes, dayRange, zoned, artists, artistSlug, HttpError, redact, http, netError } from "./util.mjs";
+import { isoWeek, plain, clip, graphemes, dayRange, zoned, artists, artistSlug, HttpError, redact, http, netError } from "./util.mjs";
 import { caption, linkFor, blueskyFacets, youtubeTitle, hashtags } from "./captions.mjs";
-import { roomGenre, tagsFor, GENRES } from "./keywords.mjs";
+import { tagsFor } from "./keywords.mjs";
 import { kit } from "./platforms/studio.mjs";
 import { songOf, newPost, KINDS, AUTO } from "./content.mjs";
 import { rookiePost, ribbon, ROOKIE_DAYS } from "./rookie.mjs";
@@ -39,7 +39,6 @@ test("weeks, words and dates", () => {
   assert.equal(isoWeek("2021-01-04"), "2021-W01");
   assert.equal(plain("Starting From Zero (feat. Michael McDonald)"), "starting from zero");
   assert.equal(plain("Café Del Mar (Radio Edit)"), "cafe del mar");
-  assert.deepEqual(genreTags("Post-Punk & Darkwave"), ["postpunk", "darkwave"]);
   assert.deepEqual(artists("Breakbot & Irfane"), ["Breakbot", "Irfane"]);
   assert.equal(artistSlug("Röyksopp"), "royksopp");
   assert.equal(clip("hello wonderful world", 12), "hello…");
@@ -79,14 +78,9 @@ test("each platform's words fit its limits and lead with the keywords", () => {
   for (const name of ["instagram", "threads", "bluesky"]) assert.ok(!/found by|played by|brought it/i.test(caption(p, name)));
 });
 
-test("genre keywords", () => {
-  assert.equal(roomGenre(null, [], ["Nu-Disco"]), "Nu-Disco");
-  assert.equal(roomGenre("Soundtrack", "Dance"), "EDM");
-  assert.equal(roomGenre("nu-disco"), "Nu-Disco");
-  assert.equal(roomGenre("Soundtrack"), null);
-  assert.deepEqual(tagsFor(["NewMusic", "NewRelease"], ["French House"]).slice(0, 5), ["NewMusic", "FrenchHouse", "NewRelease", "FrenchTouch", "HouseMusic"]);
-  assert.deepEqual(tagsFor(["MusicChart", "Top10"], ["House", "Psych"]).slice(0, 4), ["MusicChart", "HouseMusic", "Psychedelic", "Top10"]);
-  assert.ok(Object.values(GENRES).every((g) => g.tags.every((t) => /^[A-Z0-9][A-Za-z0-9]*$/.test(t))), "tags are CamelCase");
+test("hashtags say what the post is, never a genre", () => {
+  assert.deepEqual(tagsFor(["NewMusicFriday", "NewMusic", "NewReleases"]), ["NewMusicFriday", "NewMusic", "NewReleases", "IndieDiscotheque"]);
+  assert.deepEqual(tagsFor(["MusicChart", "musicchart", "", "Top10"]), ["MusicChart", "Top10", "IndieDiscotheque"], "repeats and blanks dropped");
 });
 
 test("links say which platform sent the visit", () => {
@@ -270,20 +264,21 @@ test("the next post is written the way that has done best, and nothing is writte
 test("a hook is only written a way that's true for the song, and always names it", () => {
   const ctx = { state: { results: {} }, now: NOW };
   const song = { a: "Justice", t: "Neverender", cid: "abc", rel: "2026-12-04", plays: 0 };
-  assert.deepEqual(Object.entries(HOOKS.fresh({ t: song, g: "French house", like: [], now: NOW })).filter(([, v]) => v).map(([k]) => k), ["keyword"], "nobody has played it yet: no plays to open on");
-  const played = HOOKS.fresh({ t: { ...song, plays: 6 }, g: "French house", like: ["Breakbot", "Daft Punk", "SebastiAn"], now: NOW });
-  assert.equal(played.stat, "6 plays in its first 3 days here: Justice, \"Neverender\" (new French house)");
-  assert.equal(played.like, "For fans of Breakbot and Daft Punk: Justice, \"Neverender\" (new French house)");
+  assert.deepEqual(Object.entries(HOOKS.fresh({ t: song, like: [], now: NOW })).filter(([, v]) => v).map(([k]) => k), ["keyword"], "nobody has played it yet: no plays to open on");
+  const played = HOOKS.fresh({ t: { ...song, plays: 6 }, like: ["Breakbot", "Daft Punk", "SebastiAn"], now: NOW });
+  assert.equal(played.stat, "6 plays in its first 3 days here: Justice, \"Neverender\"");
+  assert.equal(played.like, "For fans of Breakbot and Daft Punk: Justice, \"Neverender\"");
   for (const text of Object.values(played)) assert.ok(text.includes("Justice") && text.includes("Neverender"), text);
-  assert.equal(HOOKS.fresh({ t: { ...song, plays: 6, rel: "2026-10-01" }, g: "", like: [], now: NOW }).stat, null, "an old release's plays aren't its first days");
-  assert.equal(HOOKS.onthisday({ t: { ...song, plays: 4 }, g: "", room: "the room", ago: 1 }).stat, null);
-  assert.match(HOOKS.onthisday({ t: { ...song, plays: 142 }, g: "electro", room: "Indie Discotheque", ago: 14 }).stat, /^142 plays and still going: Justice's "Neverender" first played in Indie Discotheque 14 years ago today \(electro\)$/);
+  assert.equal(HOOKS.fresh({ t: { ...song, plays: 6, rel: "2026-10-01" }, like: [], now: NOW }).stat, null, "an old release's plays aren't its first days");
+  assert.equal(HOOKS.onthisday({ t: { ...song, plays: 4 }, room: "the room", ago: 1 }).stat, null);
+  assert.match(HOOKS.onthisday({ t: { ...song, plays: 142 }, room: "Indie Discotheque", ago: 14 }).stat, /^142 plays and still going: Justice's "Neverender" first played in Indie Discotheque 14 years ago today$/);
   const rows = [{ a: "A", t: "One", mv: "new" }, { a: "B", t: "Two", mv: 2 }, { a: "C", t: "Three", mv: "new" }, { a: "D", t: "Four", mv: "new" }];
-  const chart = HOOKS.chart({ rows, top: rows[0], words: "house", room: "the room" });
-  assert.equal(chart["new"], "3 new songs in this week's top 4 house songs, by plays in the room");
-  assert.equal(HOOKS.chart({ rows: rows.slice(0, 2), top: rows[0], words: "house", room: "the room" })["new"], null);
+  for (const k of ["fresh", "fires", "onthisday", "chart"]) for (const text of Object.values(HOOKS[k]({ t: { ...song, plays: 12, fires: 3 }, like: ["Breakbot", "Daft Punk"], now: NOW, room: "the room", ago: 2, rows, top: rows[0] })).filter(Boolean)) assert.doesNotMatch(text, /house|funk|downtempo|undefined/i, text);
+  const chart = HOOKS.chart({ rows, top: rows[0], room: "the room" });
+  assert.equal(chart["new"], "3 new songs in this week's top 4, by plays in the room");
+  assert.equal(HOOKS.chart({ rows: rows.slice(0, 2), top: rows[0], room: "the room" })["new"], null);
   // the way it was written is kept, so its results count for that way
-  const h = hookFor(ctx, "fresh", { t: { ...song, plays: 6 }, g: "house", like: [], now: NOW }, "fresh:1_abc");
+  const h = hookFor(ctx, "fresh", { t: { ...song, plays: 6 }, like: [], now: NOW }, "fresh:1_abc");
   assert.ok(["keyword", "stat"].includes(h.way) && h.text.includes("Neverender"));
   const p = promptFor(ctx, "song", "fresh:1_abc");
   assert.ok(PROMPTS.song[p.way].includes(p.text));
@@ -325,7 +320,7 @@ test("the week's numbers go to the private channel once, on Monday", async () =>
   const text = report(state, { now: monday, tz: "America/Chicago" });
   assert.match(text, /^📈 The week on social, Nov 30–Dec 6: 4 post\(s\)/);
   assert.match(text, /1\. Post 1 \(100\)\n {3}bluesky: 9 likes https:\/\/bsky\.app\/p\/1/);
-  assert.match(text, /hook \(fresh\): opens on one of the room's numbers 83 over 2 · opens on the genre and the artist 17 over 2/);
+  assert.match(text, /hook \(fresh\): opens on one of the room's numbers 83 over 2 · opens on the artist and the song 17 over 2/);
   assert.equal(report(emptyState(), { now: monday }), null, "nothing read back yet: nothing to say");
   const sent = [];
   const send = async (url, o) => { sent.push([url, JSON.parse(o.body)]); return {}; };
