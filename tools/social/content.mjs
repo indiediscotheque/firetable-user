@@ -238,7 +238,8 @@ export async function listMedia(ctx, base, o) {
   const looks = [];
   for (const r of o.rows) looks.push({ r, p: await prepare(ctx, r) });
   const genres = [];
-  for (const l of looks.slice(0, 5)) genres.push((await genreOf(ctx, l.r, l.p.info)).genre);
+  // a list that doesn't name genres (New Music Friday) skips the lookups
+  if (o.genres !== false) for (const l of looks.slice(0, 5)) genres.push((await genreOf(ctx, l.r, l.p.info)).genre);
   const covers = looks.slice(0, 4).map((l) => l.p.cover);
   const save = async (name, jpg) => { writeFileSync(join(ctx.out, name), jpg); return name; };
   // a ranked list wears each song's place on its cover's corner; a carousel's slides say where they are in it
@@ -325,18 +326,18 @@ export async function newweek(ctx) {
   const range = dayRange(ctx.now - 6 * DAY, ctx.now, ctx.tz);
   console.log(`New Music Friday: ${rows.length} songs`);
   const m = await listMedia(ctx, "nmf-" + week.toLowerCase(), {
-    rows, kicker: "New Music Friday", hook: "title", title: `${rows.length} new songs this week`, listTitle: "New this week", sub: range, ranked: false,
+    rows, kicker: "New Music Friday", hook: "title", genres: false, title: `${rows.length} new songs this week`, listTitle: "New this week", sub: range, ranked: false,
     note: (r) => "Out " + releaseDay(r.rel), meta: (r) => ["Out " + releaseDay(r.rel), r.plays ? plural(r.plays, "play", "plays") + " in the room" : ""]
   });
   // they've had their moment: the daily spotlight moves on to newer ones
   for (const r of rows) { markPosted(ctx.state, "fresh:" + songKey(r)); markPosted(ctx.state, songOf(r), { as: "newweek:" + week }); }
-  const g = topGenres(m.genres);
+  // just new songs: a genre guessed from the first few rarely fits the week's mix
   return newPost(ctx, "newweek", "newweek:" + week, {
-    emoji: "🆕", title: `New Music Friday: ${rows.length} new ${genreWords(g)} songs`,
-    hook: `New Music Friday: ${rows.length} new ${genreWords(g)} songs we played this week`,
+    emoji: "🆕", title: `New Music Friday: ${rows.length} new songs`,
+    hook: `New Music Friday: ${rows.length} new songs we played this week`,
     facts: [rows.slice(0, 6).map((r) => `· ${r.a} - ${r.t}`).join("\n")], ...asked(ctx, "list", "newweek:" + week),
-    link: ctx.site + "music/new/", tags: tagsFor(["NewMusicFriday", "NewMusic"], g), topic: "NewMusicFriday",
-    searchTitle: `New Music Friday: new ${genreWords(g, "indie & dance").replace(" and ", " & ")} songs (${range})`,
+    link: ctx.site + "music/new/", tags: tagsFor(["NewMusicFriday", "NewMusic", "NewReleases"], []), topic: "NewMusicFriday",
+    searchTitle: `New Music Friday: ${rows.length} new songs (${range})`,
     sound: { title: rows[0].t, artist: rows[0].a }, mentions: m.mentions, media: m.media, targets: "list"
   });
 }
