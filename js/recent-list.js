@@ -88,7 +88,7 @@ firetable.recent = (function () {
     link.querySelector(".hist-track-title").textContent = title;
     link.querySelector(".hist-track-artist").textContent = artist;
     var platform = data.type == MEDIA_SOUNDCLOUD ? "SoundCloud" : "YouTube";
-    set(row.querySelector(".tracklink-btn"), { href: data.url || "", title: "Open on " + platform, "aria-label": "Open on " + platform });
+    set(row.querySelector(".tracklink-btn"), { href: data.url || (data.cid ? firetable.utilities.trackPageUrl(data) : ""), title: "Open on " + platform, "aria-label": "Open on " + platform });
     var dj = row.querySelector(".histdj");
     if (dj) dj.textContent = data.dj;
     var face = row.querySelector(".pv-dj-avatar");

@@ -134,7 +134,8 @@ firetable.discover = (function () {
   function linkOf(t) {
     t = firetable.discoverPlay.as(t);
     if (t.url) return t.url;
-    return Number(t.type || 1) === MEDIA_YOUTUBE ? "https://www.youtube.com/watch?v=" + encodeURIComponent(t.cid) : "";
+    // a SoundCloud song without its page saved opens on SoundCloud's player page, as a YouTube one opens on YouTube
+    return t.cid ? firetable.utilities.trackPageUrl({ type: t.type || MEDIA_YOUTUBE, cid: t.cid }) : "";
   }
   /** Is this member's name hidden from visitors? */
   function nameHidden(uid) {

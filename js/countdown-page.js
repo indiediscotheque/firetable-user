@@ -63,8 +63,11 @@
   }
 
   function link(row) {
-    if (Number(row.type) === 1 && row.cid) return "https://www.youtube.com/watch?v=" + encodeURIComponent(row.cid);
-    return null;
+    if (!row.cid) return null;
+    if (Number(row.type) === 1) return "https://www.youtube.com/watch?v=" + encodeURIComponent(row.cid);
+    // SoundCloud: its page when saved with the song, else its player page (as js/helpers.js trackPageUrl)
+    if (/^https:\/\/(?:www\.|m\.)?soundcloud\.com\/[^\s"'<>]+$/i.test(String(row.url || ""))) return row.url;
+    return "https://w.soundcloud.com/player/?visual=true&url=" + encodeURIComponent("https://api.soundcloud.com/tracks/" + row.cid);
   }
 
   function rowHtml(row, first) {

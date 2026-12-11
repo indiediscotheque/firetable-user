@@ -192,10 +192,14 @@ try {
   console.log("-- the list's page");
   const rows = {};
   for (let r = 1; r <= 100; r++) rows[r] = { rank: r, s: "s" + r, a: "Artist " + r, t: "Song " + r, type: 1, cid: "dQw4w9WgXcQ", why: "Played by " + (120 - r) + " DJs over 9 years", move: r % 4 ? 3 : "new", last: r + 3 };
+  rows[2] = Object.assign({}, rows[2], { type: 2, cid: "13158665" }); // a SoundCloud song links to SoundCloud, as a YouTube one to YouTube
   await put("/countdown/years/2026", rows);
   await openPage(page, SITE + "countdown/");
   await page.waitForSelector("#cdp-list .cdp-row", { timeout: 20000 }).catch(() => {});
   check(await page.$$eval("#cdp-list .cdp-row", (r) => r.length) === 100, "all 100, number one first");
+  const links = await page.$$eval("#cdp-list .cdp-row", (r) => r.slice(0, 2).map((li) => (li.querySelector(".cdp-song a") || {}).href || ""));
+  check(/youtube\.com\/watch\?v=dQw4w9WgXcQ$/.test(links[0]) && /^https:\/\/w\.soundcloud\.com\/player\/.*tracks%2F13158665$/.test(links[1]),
+    "a YouTube song opens on YouTube and a SoundCloud one on SoundCloud (" + links.join(" | ") + ")");
   check(/^1Artist 1|Song 1/.test(await text("#cdp-list .cdp-row")), "number one leads");
   check(await text("#cdp-status") === "The 2026 list.", "it says which year");
   await shot("7-page", null);
