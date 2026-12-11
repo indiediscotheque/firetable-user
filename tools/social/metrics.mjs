@@ -145,7 +145,7 @@ function waysAhead(results, now) {
  * The week in words: its posts, best first, with what each got, and which
  * ways of writing are ahead. Null when nothing has been read yet.
  */
-export function report(state, { now = Date.now(), tz = "America/Chicago" } = {}) {
+export function report(state, { now = Date.now(), tz = "America/Detroit" } = {}) {
   const results = state.results || {};
   const sc = scores(results, now);
   const week = Object.entries(results).filter(([, r]) => now - r.at < 8 * DAY && Object.keys(r.m || {}).length)
@@ -160,7 +160,7 @@ export function report(state, { now = Date.now(), tz = "America/Chicago" } = {})
 
 /** Monday morning, once a week: the report to the private channel and the run's summary. */
 export async function weekly(state, { env = process.env, now = Date.now(), log = console.log, send = http } = {}) {
-  const tz = env.TZ || "America/Chicago", z = zoned(now, tz), week = isoWeek(z.date);
+  const tz = env.TZ || "America/Detroit", z = zoned(now, tz), week = isoWeek(z.date);
   state.last = state.last || {};
   if (z.wd !== 1 || z.h < 10 || state.last.report === week) return null;
   const text = report(state, { now, tz });

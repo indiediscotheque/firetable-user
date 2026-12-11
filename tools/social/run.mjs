@@ -38,7 +38,7 @@
 // "threads=3/15/3,pinterest=0" (a day / a week / hours apart; 0 turns one off).
 //
 // Settings (environment, all optional):
-//   TZ                     the room's time zone for the schedule (default America/Chicago)
+//   TZ                     the room's time zone for the schedule (default America/Detroit)
 //   SOCIAL_SPOTLIGHT_HOUR  when the day's song goes out (default 18)
 //   SOCIAL_FRESH_DAYS      only releases out in the last N days (default 14)
 //   SOCIAL_SKIP            kind:platform pairs to leave out, e.g. fresh:threads (default none)
@@ -149,7 +149,7 @@ export function withinBudget(state, name, now, e = env) {
   const sent = (state.sent || []).filter((s) => s.p === name);
   const last = Math.max(0, ...sent.map((s) => s.at));
   // a day is the room's calendar day (a run a few minutes early tomorrow still counts as tomorrow)
-  const tz = e.TZ || "America/Chicago";
+  const tz = e.TZ || "America/Detroit";
   const date = zoned(now, tz).date;
   return sent.filter((s) => zoned(s.at, tz).date === date).length < day && sent.filter((s) => now - s.at < 7 * 24 * HOUR).length < week && now - last >= gap * HOUR;
 }
@@ -164,7 +164,7 @@ export function targetsFor(post, e = env) {
 }
 
 function context(data, state, out) {
-  const tz = env.TZ || "America/Chicago";
+  const tz = env.TZ || "America/Detroit";
   const now = Date.now();
   const site = data.site;
   return {

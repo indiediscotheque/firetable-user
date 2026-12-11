@@ -3,7 +3,7 @@
 # late or gets skipped; that schedule stays as a backup. Each run checks what's due, draws it,
 # puts the files on the site under social/ and posts them, within each
 # platform's budget (a few a day at most; tools/social/run.mjs). In the room's
-# time zone (TZ, default America/Chicago):
+# time zone (TZ, default America/Detroit):
 #   chart      Monday 9:00      the week's top 10: carousel and countdown video
 #   rising     Wednesday 9:00   what's climbing: carousel
 #   newweek    Friday 9:00      New Music Friday: the week's new releases
@@ -95,7 +95,7 @@ jobs:
       PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
       # settings (repository variables)
-      TZ: ${{ vars.TZ || 'America/Chicago' }}
+      TZ: ${{ vars.TZ || 'America/Detroit' }}
       SOCIAL_SPOTLIGHT_HOUR: ${{ vars.SOCIAL_SPOTLIGHT_HOUR }}
       SOCIAL_FRESH_DAYS: ${{ vars.SOCIAL_FRESH_DAYS }}
       SOCIAL_BUDGET: ${{ vars.SOCIAL_BUDGET }}
