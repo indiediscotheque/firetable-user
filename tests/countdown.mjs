@@ -118,6 +118,19 @@ try {
     return { count: y("playStats"), first: y("firstPlay"), last: y("lastPlay") };
   });
   check(hist.count < hist.first && hist.first === hist.last, "the play count on its own line, first and last played sharing the next: " + JSON.stringify(hist));
+  const ol = await page.evaluate(async () => {
+    const uid = ftapi.uid;
+    ftapi.uid = uid || "olTester";
+    firetable.ol.toggle();
+    for (let i = 0; i < 60 && !document.body.classList.contains("ol-skin"); i++) await new Promise((r) => setTimeout(r, 100));
+    const rel = getComputedStyle(document.getElementById("npRelease")), artist = document.getElementById("artist").getBoundingClientRect();
+    const out = { on: document.body.classList.contains("ol-skin"), color: rel.color, shadow: rel.textShadow, below: document.getElementById("npRelease").getBoundingClientRect().top >= artist.bottom - 1 };
+    firetable.ol.toggle();
+    for (let i = 0; i < 60 && document.body.classList.contains("ol-skin"); i++) await new Promise((r) => setTimeout(r, 100));
+    ftapi.uid = uid;
+    return out;
+  });
+  check(ol.on && ol.color !== "rgb(255, 255, 255)" && ol.shadow === "none" && ol.below, "Email View: the release line is the message's own text, under the artist: " + JSON.stringify(ol));
   const songId = await page.evaluate((cid) => ftapi.db().ref("globalTracks/1" + cid + "/song").once("value").then((s) => s.val() || "u1" + cid), youtubeSong(now).cid);
   await put("/releaseInfo/" + songId, { y: 2007, alb: "In Ghost Colours", l: "Modular Recordings", cat: "MODCD050", cc: "AU", fix: { cat: "MODCD050X" } });
   await page.evaluate(() => firetable.discover.openFull());

@@ -1039,7 +1039,13 @@ html body.ol-skin #npText :is(#track, #artist) {
 }
 html body.ol-skin #npText #artist a { color: inherit; }
 html body.ol-skin #npText :is(#track, #artist).skel { color: var(--ol-fg3); text-decoration: none; animation: none; background: none; }
-html body.ol-skin #plays { display: block; margin: 8px 0 0; padding: 0; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); text-shadow: none; }
+/* the song's original release (js/np-release.js): a plain line of the message, in its secondary text */
+html body.ol-skin #npText .np-release { margin: 0; padding: 0; color: var(--ol-fg2); font: 400 14px/20px var(--ol-font); letter-spacing: 0; text-shadow: none; }
+html body.ol-skin #npText .np-release :is(.np-rel-sep, .np-rel-cat) { color: var(--ol-fg3); text-shadow: none; }
+html body.ol-skin #npText .np-rel-cat { font: inherit; letter-spacing: 0; }
+/* the play count on its line, first and last played sharing the next (as on the stage) */
+html body.ol-skin #plays { display: flex; flex-wrap: wrap; align-items: baseline; margin: 8px 0 0; padding: 0; color: var(--ol-fg1); font: 400 14px/20px var(--ol-font); text-shadow: none; }
+html body.ol-skin #plays #playStats { flex-basis: 100%; }
 html body.ol-skin #plays :is(div, span) { color: inherit; font: inherit; opacity: 1; text-shadow: none; }
 html body.ol-skin #plays > div:empty { display: none; }
 html body.ol-skin #prgbar { display: none; }
