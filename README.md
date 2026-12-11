@@ -254,7 +254,7 @@ Every New Year's Eve the room counts down **The Indie Discotheque 100**, the son
 ## social posting
 `.github/workflows/social.yml` runs every hour (`tools/social/`). The room's bot starts it at 17 minutes past each hour ([firetable-hostbot](https://github.com/indiediscotheque/firetable-hostbot), README "social posting", with its `SOCIAL_GITHUB_TOKEN`), since GitHub's own schedules run late or get skipped. The workflow's schedule stays on as a backup; an extra run finds nothing new to post. It works out what's due, draws it, puts the files on the site under `social/` and posts them, keeping to each platform's budget. The research behind the formats, the budgets, the keywords and the design is in the social audit (linked from the pull request that added it).
 
-**The week** (the room's time zone, the `TZ` repository variable, default `America/Chicago`). Weekly posts go out on weekday mornings, when the feeds are busiest; the day's song goes out in the evening, when the video apps are:
+**The week** (the room's time zone, the `TZ` repository variable, default `America/Detroit`). Weekly posts go out on weekday mornings, when the feeds are busiest; the day's song goes out in the evening, when the video apps are:
 
 | kind | when | what |
 |---|---|---|
