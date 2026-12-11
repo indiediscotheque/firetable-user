@@ -150,7 +150,7 @@ async function one(ctx, h, info, rows) {
   const t = rows[0];
   const post = await h.songPost(ctx, "countdown", postId(info, "one"), { ...t, a: t.a, t: t.t }, {
     emoji: "🏆", kicker: `Number one · ${info.name}`, tags: TAGS, prompts: "list",
-    meta: () => [info.name, String(info.year), t.why || ""],
+    meta: [info.name, String(info.year), t.why || ""],
     facts: () => [t.why ? t.why + "." : "", "Every DJ who ever played a song here was one vote.", `See the whole list: ${ctx.site}countdown/`],
     hookData: { info }, searchTitle: () => `Number one in ${info.name} ${info.year}: ${t.a} - ${t.t}`, fallback: "countdown/"
   });

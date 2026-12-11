@@ -1,6 +1,6 @@
 // What the posts need to know about a song that the room doesn't keep: its
 // real album cover (square, full size), a 30-second preview to play under
-// the video, its genre, and the artist's own social accounts (to tag them).
+// the video, and the artist's own social accounts (to tag them).
 //
 //   covers and previews: Apple's catalog (the iTunes Search API, no key), then
 //                        Deezer's (no key); the YouTube thumbnail as a last resort
@@ -51,7 +51,6 @@ async function apple(want, country) {
     preview: best.previewUrl || null,
     url: best.trackViewUrl ? best.trackViewUrl.replace(/[?&]uo=\d+/, "") : null,
     album: best.collectionName || null,
-    genre: best.primaryGenreName || null,
     released: best.releaseDate ? best.releaseDate.slice(0, 10) : null,
     explicit: best.trackExplicitness === "explicit"
   };
@@ -72,7 +71,6 @@ async function deezer(want) {
     preview: best.preview || null,
     url: best.link || null,
     album: best.album && best.album.title || null,
-    genre: null,
     released: null,
     explicit: !!best.explicit_lyrics
   };

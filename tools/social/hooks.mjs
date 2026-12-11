@@ -1,9 +1,10 @@
 // A post's first line and its last, each written one of a few ways.
 //
 // The first line (the hook) is what a feed shows before "more", and what
-// search reads first. Every way of writing it still names the artist, the
-// song and the genre; what changes is what it opens on:
-//   keyword   the genre and the artist ("New indie rock from …")
+// search reads first. Every way of writing it still names the artist and
+// the song (never a genre: the room's tags too often miss); what changes is
+// what it opens on:
+//   keyword   the artist and the song ("New from …")
 //   stat      one of the room's own numbers, when it has one worth saying
 //             ("6 plays in its first 4 days here: …"). Real people played
 //             these songs: no other account has these numbers
@@ -21,7 +22,7 @@
 // Never deployed (tools/).
 
 import { choose, pick } from "./learn.mjs";
-import { plural, releaseDay } from "./util.mjs";
+import { plural } from "./util.mjs";
 
 const DAY = 86400000;
 const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
@@ -30,26 +31,26 @@ const fans = (like) => like.slice(0, 2).join(" and ");
 
 /** Each kind's ways of opening, as {way: words}; a way that isn't true for this post is left out (null). */
 export const HOOKS = {
-  fresh({ t, g, like, now }) {
+  fresh({ t, like, now }) {
     const days = Math.max(1, Math.round((now - Date.parse(String(t.rel) + "T12:00:00Z")) / DAY));
     return {
-      keyword: pick([`New ${g || "music"} from ${t.a}: "${t.t}"`, `${g ? cap(g) + " new release" : "New release"}: ${t.a}, "${t.t}"`, `${t.a} is back with "${t.t}"${g ? `, new ${g}` : ""}`], t.cid),
-      stat: (t.plays || 0) >= 2 && days <= 21 ? `${plural(t.plays, "play", "plays")} in its first ${plural(days, "day", "days")} here: ${t.a}, "${t.t}"${g ? ` (new ${g})` : ""}` : null,
-      like: like.length >= 2 ? `For fans of ${fans(like)}: ${t.a}, "${t.t}"${g ? ` (new ${g})` : ""}` : null
+      keyword: pick([`New music from ${t.a}: "${t.t}"`, `New release: ${t.a}, "${t.t}"`, `${t.a} is back with "${t.t}"`], t.cid),
+      stat: (t.plays || 0) >= 2 && days <= 21 ? `${plural(t.plays, "play", "plays")} in its first ${plural(days, "day", "days")} here: ${t.a}, "${t.t}"` : null,
+      like: like.length >= 2 ? `For fans of ${fans(like)}: ${t.a}, "${t.t}"` : null
     };
   },
-  fires({ t, g, like }) {
+  fires({ t, like }) {
     return {
-      keyword: `The song the room loved most this week: ${t.a}, "${t.t}"${g ? ` (${g})` : ""}`,
-      stat: `${plural(t.fires, "fire", "fires")} from listeners this week, more than any other song: ${t.a}, "${t.t}"${g ? ` (${g})` : ""}`,
-      like: like.length >= 2 ? `For fans of ${fans(like)}: ${t.a}, "${t.t}", the room's favourite this week${g ? ` (${g})` : ""}` : null
+      keyword: `The song the room loved most this week: ${t.a}, "${t.t}"`,
+      stat: `${plural(t.fires, "fire", "fires")} from listeners this week, more than any other song: ${t.a}, "${t.t}"`,
+      like: like.length >= 2 ? `For fans of ${fans(like)}: ${t.a}, "${t.t}", the room's favourite this week` : null
     };
   },
-  onthisday({ t, g, room, ago }) {
+  onthisday({ t, room, ago }) {
     const years = ago === 1 ? "a year" : ago + " years";
     return {
-      keyword: `${cap(years)} ago today, ${t.a}'s "${t.t}" first played in ${room}${g ? ` (${g})` : ""}`,
-      stat: (t.plays || 0) >= 10 ? `${plural(t.plays, "play", "plays")} and still going: ${t.a}'s "${t.t}" first played in ${room} ${years} ago today${g ? ` (${g})` : ""}` : null
+      keyword: `${cap(years)} ago today, ${t.a}'s "${t.t}" first played in ${room}`,
+      stat: (t.plays || 0) >= 10 ? `${plural(t.plays, "play", "plays")} and still going: ${t.a}'s "${t.t}" first played in ${room} ${years} ago today` : null
     };
   },
   countdown({ t, info }) {
@@ -58,12 +59,12 @@ export const HOOKS = {
       keyword: `The song our DJs have loved most: ${t.a}, "${t.t}", number one in ${info.name}`
     };
   },
-  chart({ rows, top, words, room }) {
+  chart({ rows, top, room }) {
     const fresh = rows.filter((r) => r.mv === "new").length;
     return {
-      keyword: `This week's top ${rows.length} ${words} songs, by plays in ${room}`,
-      one: `${top.a}'s "${top.t}" is number one in ${room} this week: the top ${rows.length} ${words} songs, by plays`,
-      "new": fresh >= 3 && fresh < rows.length ? `${fresh} new songs in this week's top ${rows.length} ${words} songs, by plays in ${room}` : null
+      keyword: `This week's top ${rows.length} songs, by plays in ${room}`,
+      one: `${top.a}'s "${top.t}" is number one in ${room} this week: the top ${rows.length} songs, by plays`,
+      "new": fresh >= 3 && fresh < rows.length ? `${fresh} new songs in this week's top ${rows.length}, by plays in ${room}` : null
     };
   }
 };

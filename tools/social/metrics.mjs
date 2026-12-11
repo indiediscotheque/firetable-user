@@ -124,7 +124,7 @@ export async function measure(state, { env = process.env, now = Date.now(), log 
 
 const NAMES = { reach: "reached", views: "views", shares: "sends and reposts", saves: "saves", comments: "comments", likes: "likes" };
 const WAYS = {
-  keyword: "opens on the genre and the artist", stat: "opens on one of the room's numbers", like: "opens on \"for fans of\"", one: "opens on the number one", "new": "opens on the new entries",
+  keyword: "opens on the artist and the song", stat: "opens on one of the room's numbers", like: "opens on \"for fans of\"", one: "opens on the number one", "new": "opens on the new entries",
   question: "asks which one", save: "asks for a save", send: "asks for a send", ask: "asks a question"
 };
 const line = (m) => Object.keys(NAMES).filter((k) => m[k]).map((k) => `${num(m[k])} ${NAMES[k]}`).join(", ");

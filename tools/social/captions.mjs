@@ -1,5 +1,5 @@
 // The words for each platform, from one post's parts (content.mjs): a hook
-// that leads with what people search for (genre, artist, song), a fact or two,
+// that leads with what people search for (artist, song), a fact or two,
 // a prompt to comment, save or send, the call to listen, and tags. Each
 // platform gets its own order, length and tag count:
 //
