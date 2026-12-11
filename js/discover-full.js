@@ -42,7 +42,7 @@ firetable.discoverFull = (function () {
     if (!t) { el.hidden = true; delete el.dataset.release; return; }
     ftLazy.own("np-release-js", "js/np-release.js").then(function () {
       var now = fullTrack();
-      if (now && String(now.cid) === String(t.cid)) firetable.npRelease.forSong(el, t.type, t.cid);
+      if (now && String(now.cid) === String(t.cid)) firetable.npRelease.forSong(el, t.type, t.cid, t.a);
     }, function () { /* no line: the rest of the player is unchanged */ });
   }
   /** What the full player shows: what the bar shows, what you hear. */

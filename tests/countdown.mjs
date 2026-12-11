@@ -132,10 +132,13 @@ try {
   });
   check(ol.on && ol.color !== "rgb(255, 255, 255)" && ol.shadow === "none" && ol.below, "Email View: the release line is the message's own text, under the artist: " + JSON.stringify(ol));
   const songId = await page.evaluate((cid) => ftapi.db().ref("globalTracks/1" + cid + "/song").once("value").then((s) => s.val() || "u1" + cid), youtubeSong(now).cid);
-  await put("/releaseInfo/" + songId, { y: 2007, alb: "In Ghost Colours", l: "Modular Recordings", cat: "MODCD050", cc: "AU", fix: { cat: "MODCD050X" } });
+  // the flag is the artist's (artistInfo), never the song's: a song's own country from before artists had one gives way to it
+  await put("/releaseInfo/" + songId, { y: 2007, alb: "In Ghost Colours", l: "Modular Recordings", cat: "MODCD050", cc: "US", fix: { cat: "MODCD050X" } });
+  await put("/artistInfo/smoke-artist", { a: "Smoke Artist", cc: "AU", at: 1 });
   await page.evaluate(() => firetable.discover.openFull());
   await page.waitForSelector("#pv-frelease:not([hidden])", { timeout: 15000 }).catch(() => {});
   check(/In Ghost Colours/.test(await text("#pv-frelease")) && /MODCD050X/.test(await page.$eval("#pv-frelease", (e) => e.getAttribute("aria-label")).catch(() => "")), "the full-screen player has it too, with a mod's fix: " + await text("#pv-frelease"));
+  check(/^From Australia\./.test(await page.$eval("#pv-frelease", (e) => e.getAttribute("aria-label")).catch(() => "")), "with its artist's flag, not the song's own: " + await page.$eval("#pv-frelease", (e) => e.getAttribute("aria-label")).catch(() => ""));
   await shot("2b-full-release", "#pv-full");
   await page.evaluate(() => firetable.discover.closeFull());
 
@@ -147,6 +150,7 @@ try {
   await page.waitForSelector("#dSheetRelEdit:not([hidden])", { timeout: 5000 }).catch(() => {});
   await page.click("#dSheetRelEdit");
   check(await page.$eval("#dRel-cat", (e) => e.value) === "MODCD050X" && /Found: MODCD050/.test(await text(".d-rel-cat .d-relFound")), "its editor: the correction in the field, what was found under it");
+  check(await page.$eval("#dRel-cc", (e) => e.value) === "AU" && /For every song by Smoke Artist/.test(await text(".d-rel-cc .d-relWhose")), "the country is the artist's, for every song of theirs: " + await text(".d-rel-cc"));
   await shot("2c-sheet-editor", "#dSheetBox");
   await page.fill("#dRel-y", "08");
   await page.click(".d-relActions button[type=submit]");
@@ -157,11 +161,22 @@ try {
   await page.click(".d-relActions button[type=submit]");
   await page.waitForSelector("#dSheetRelForm[hidden]", { timeout: 10000 }).catch(() => {});
   const fix = await page.evaluate((id) => ftapi.db().ref("releaseInfo/" + id + "/fix").once("value").then((s) => s.val()), songId);
-  check(fix && fix.y === 2008 && fix.cc === "GB" && !("cat" in fix) && fix.by && fix.at, "saved as corrections: only what differs from what was found, with who and when: " + JSON.stringify(fix));
+  check(fix && fix.y === 2008 && !("cc" in fix) && !("cat" in fix) && fix.by && fix.at, "saved as corrections: only what differs from what was found, with who and when: " + JSON.stringify(fix));
+  const artistFix = await page.evaluate(() => ftapi.db().ref("artistInfo/smoke-artist/fix").once("value").then((s) => s.val()));
+  check(artistFix && artistFix.cc === "GB" && artistFix.by && artistFix.at, "the country saved with the artist, for every song of theirs: " + JSON.stringify(artistFix));
   await page.waitForFunction(() => /2008/.test((document.getElementById("dSheetRelLine") || {}).textContent || ""), null, { timeout: 10000 }).catch(() => {});
-  check(/2008/.test(await text("#dSheetRelLine")) && /MODCD050(?!X)/.test(await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label"))), "the line shows it at once: " + await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label")));
+  check(/2008/.test(await text("#dSheetRelLine")) && /MODCD050(?!X)/.test(await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label"))) && /^From United Kingdom\./.test(await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label"))), "the line shows it at once: " + await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label")));
   await shot("2c-sheet-release", "#dSheetBox");
   await page.evaluate((w) => { ftapi.isMod = w.mod; ftapi.uid = w.uid; document.getElementById("dSheetBox").close(); }, was);
+
+  console.log("-- an artist's page: their flag beside their name");
+  await put("/discover/lib/artist/alpha", library(now).artist.alpha);
+  await put("/artistInfo/alpha", { a: "Alpha", cc: "SE", at: 1 });
+  await page.evaluate(() => { location.hash = "#discover/artist/alpha"; });
+  await page.waitForSelector("#dBrowse .d-pagetext h2 .np-artist-flag", { timeout: 15000 }).catch(() => {});
+  check(await page.$eval("#dBrowse .d-pagetext h2 .np-artist-flag", (e) => e.getAttribute("aria-label")).catch(() => "") === "From Sweden", "the artist's country, beside their name");
+  await shot("2d-artist-flag", "#dBrowse .d-pagehead");
+  await page.evaluate(() => { location.hash = "#live"; });
 
   console.log("-- the show: each song's card");
   await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 37 }));

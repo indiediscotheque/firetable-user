@@ -46,7 +46,7 @@
 .d-relField input { width: 100%; min-width: 0; }
 .d-rel-cc input { text-transform: uppercase; }
 
-.d-relFound { margin: 0; font-size: var(--fs-meta); color: var(--color-text-subtle); overflow-wrap: anywhere; }
+.d-relFound, .d-relWhose { margin: 0; font-size: var(--fs-meta); color: var(--color-text-subtle); overflow-wrap: anywhere; }
 .d-relUse {
     height: auto;
     margin-left: 0.25rem;

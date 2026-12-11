@@ -643,6 +643,8 @@ firetable.discover = (function () {
     writeTitle(); // a page's name can arrive with its data
     if (!same && v === "genres" && !D.sub) layoutMap();
     if (!same && v === "djs" && D.sub) drawCards();
+    // an artist's flag beside their name: where they're from (js/np-release.js, loaded on first use)
+    if (!same && v === "artist" && D.sub && lib("artist/" + D.sub)) ftLazy.own("np-release-js", "js/np-release.js").then(function () { firetable.npRelease.artistFlag(el.querySelector(".d-pagetext h2"), lib("artist/" + D.sub).name); }, function () {});
     firetable.ui.markSaved();
   }
 
@@ -1415,9 +1417,7 @@ firetable.discover = (function () {
   function viewArtist(slug) {
     var a = lib("artist/" + slug);
     if (a === undefined) return loading();
-    if (!a) {
-      return '<div class="d-headrow"><h2>Artist</h2></div>' + emptyNote("There's no page for this artist yet. Artists get one after 5 plays here, with the weekly play history update.");
-    }
+    if (!a) return '<div class="d-headrow"><h2>Artist</h2></div>' + emptyNote("There's no page for this artist yet. Artists get one after 5 plays here, with the weekly play history update.");
     var tracks = withType(a.rows);
     setList("artist", a.name, tracks);
     var facts = [firetable.utilities.pluralize(a.songs, "song", "songs") + " played here", n(a.plays) + " plays"];
