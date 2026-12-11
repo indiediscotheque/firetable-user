@@ -164,11 +164,25 @@ firetable.npRelease = (function () {
     var key = String(type || 1) + cid, db = ftapi.db();
     var named = artist ? Promise.resolve(artist) : db.ref("globalTracks/" + key + "/artist").once("value").then(function (s) { return s.val(); }, function () { return null; });
     return Promise.all([db.ref("globalTracks/" + key + "/song").once("value"), named]).then(function (got) {
-      var id = got[0].val() || "u" + key;
-      return db.ref("releaseInfo/" + id).once("value").then(function (r) {
-        var info = r.val(), name = got[1] || (info && info.a) || "", ak = artistKey(name);
-        return artistRecord(ak).then(function (a) { return { id: id, info: info, artist: { key: ak, name: name, info: a } }; });
+      return savedAt(db, got[0].val(), key).then(function (rec) {
+        var name = got[1] || (rec.info && rec.info.a) || "", ak = artistKey(name);
+        return artistRecord(ak).then(function (a) { return { id: rec.id, info: rec.info, artist: { key: ak, name: name, info: a } }; });
       });
+    });
+  }
+
+  /**
+   * Where a song's record is: under its play history's song; a new upload's,
+   * looked up before the history linked it, is still under "u" and the upload
+   * until the bot moves it (firetable-hostbot lib/release-adopt.js), and a
+   * correction saved meanwhile goes with it. {id, info}.
+   */
+  function savedAt(db, song, key) {
+    var read = function (id) { return db.ref("releaseInfo/" + id).once("value").then(function (r) { return { id: id, info: r.val() }; }); };
+    if (!song) return read("u" + key);
+    return read(song).then(function (rec) {
+      if (rec.info) return rec;
+      return read("u" + key).then(function (up) { return up.info ? up : rec; }, function () { return rec; });
     });
   }
 

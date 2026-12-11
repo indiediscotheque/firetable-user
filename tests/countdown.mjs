@@ -167,6 +167,23 @@ try {
   await page.waitForFunction(() => /2008/.test((document.getElementById("dSheetRelLine") || {}).textContent || ""), null, { timeout: 10000 }).catch(() => {});
   check(/2008/.test(await text("#dSheetRelLine")) && /MODCD050(?!X)/.test(await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label"))) && /^From United Kingdom\./.test(await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label"))), "the line shows it at once: " + await page.$eval("#dSheetRelLine", (e) => e.getAttribute("aria-label")));
   await shot("2c-sheet-release", "#dSheetBox");
+  // a new upload's release, looked up before the history linked it, is still under the upload until the bot moves it
+  await page.evaluate(() => document.getElementById("dSheetBox").close());
+  const cid = youtubeSong(now).cid, linkWas = await page.evaluate((c) => ftapi.db().ref("globalTracks/1" + c + "/song").once("value").then((s) => s.val()), cid);
+  await put("/globalTracks/1" + cid + "/song", "tJustLinked");
+  await put("/releaseInfo/tJustLinked", null);
+  await put("/releaseInfo/u1" + cid, { a: "Smoke Artist", y: 2011, alb: "Linked Late", l: "Late Label", at: 1 });
+  await page.click("#pv-title .d-sheetlink").catch(() => page.evaluate((c) => firetable.discover.songSheet({ cid: c, type: 1, a: "Smoke Artist", t: "Smoke Song" }), cid));
+  await page.waitForSelector("#dSheetRelEdit:not([hidden])", { timeout: 15000 }).catch(() => {});
+  await page.click("#dSheetRelEdit");
+  const late = await page.evaluate(() => ["y", "alb", "l", "cc"].map((k) => document.getElementById("dRel-" + k).value).join("|"));
+  check(late === "2011|Linked Late|Late Label|GB", "linked since it was looked up: the editor still has all of it, the artist's country with it: " + late);
+  await page.fill("#dRel-cat", "LL001");
+  await page.click(".d-relActions button[type=submit]");
+  await page.waitForSelector("#dSheetRelForm[hidden]", { timeout: 10000 }).catch(() => {});
+  const lateFix = await page.evaluate((c) => ftapi.db().ref("releaseInfo/u1" + c + "/fix/cat").once("value").then((s) => s.val()), cid);
+  check(lateFix === "LL001", "and a correction goes with the record, for the bot to move with it: " + lateFix);
+  await put("/globalTracks/1" + cid + "/song", linkWas);
   await page.evaluate((w) => { ftapi.isMod = w.mod; ftapi.uid = w.uid; document.getElementById("dSheetBox").close(); }, was);
 
   console.log("-- an artist's page: their flag beside their name");
