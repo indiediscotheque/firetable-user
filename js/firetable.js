@@ -164,7 +164,7 @@ ftapi.historyLoaded = 0;
 ftapi.feeds = {
   // the latest plays only; older ones load on request (ftapi.lookup.olderHistory)
   history: {
-    query: function() { return ftapi.db().ref("songHistory").limitToLast(HISTORY_PAGE_SIZE); },
+    query: function() { return ftapi.db().ref("songHistory").limitToLast(HISTORY_LIVE); },
     bind: function(query) {
       query.on('child_added', function(dataSnapshot) {
         var data = dataSnapshot.val();

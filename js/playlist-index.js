@@ -16,7 +16,7 @@
  *   dj-switch.js (djFrom), ui.js (toast, positionPopover), firetable.js (ftapi)
  */
 
-firetable.plIndex = { lists: [], selected: {} };
+firetable.plIndex = { lists: [], selected: {}, stats: {} };
 
 (function () {
   var byId = function (id) { return document.getElementById(id); };
@@ -38,7 +38,34 @@ firetable.plIndex = { lists: [], selected: {} };
     return btn;
   };
 
-  /** Open All Playlists, every list read afresh. */
+  /**
+   * Each list counted without downloading it (ftapi.lookup.listCount: its
+   * track keys and its flagged tracks only), a few at a time, its row's line
+   * updated as it's counted. Downloading every list whole for the counts cost
+   * a member with big lists a megabyte or more each time the dialog opened.
+   */
+  firetable.plIndex.count = function () {
+    var uid = ftapi.uid, ids = ["0"].concat(Object.keys(firetable.allPlaylists || {})), next = 0;
+    var worker = function () {
+      if (next >= ids.length || ftapi.uid !== uid) return Promise.resolve();
+      var id = ids[next++];
+      return ftapi.lookup.listCount(id).then(function (s) {
+        firetable.plIndex.stats[id] = s;
+        firetable.ui.setListCount(id, s);
+        var row = rowOf(id);
+        if (!row) return;
+        firetable.ui.playlistIndexMeta(row.querySelector(".plx-meta"), s, row.classList.contains("is-viewing"));
+        var more = row.querySelector(".plx-more");
+        if (more && s.n) more.removeAttribute("data-empty");
+        else if (more) more.setAttribute("data-empty", "1");
+      }, function (err) { console.warn("[firetable] couldn't count the tracks in list " + id + ":", err && err.message); }).then(worker);
+    };
+    var workers = [];
+    for (var i = 0; i < Math.min(4, ids.length); i++) workers.push(worker());
+    return Promise.all(workers);
+  };
+
+  /** Open All Playlists, every list's name and count read afresh. */
   firetable.plIndex.open = function () {
     var dlg = byId("plIndexBox");
     firetable.plIndex.selected = {};
@@ -50,12 +77,12 @@ firetable.plIndex = { lists: [], selected: {} };
     if (!dlg.open) dlg.showModal();
     // (which lists are shared: none said when it can't be read, the rules not yet published)
     var shared = ftapi.db().ref("sharedLists/" + ftapi.uid).once("value").then(function (snap) { return snap.val() || {}; }, function () { return {}; });
-    Promise.all([firetable.actions.loadPlaylistPrefs(), ftapi.db().ref("queues/" + ftapi.uid).once("value"), shared]).then(function (res) {
-      ftapi.lookup.allLists(function (all) {
+    Promise.all([firetable.actions.loadPlaylistPrefs(), shared]).then(function (res) {
+      ftapi.lookup.listNames(function (all) {
         firetable.allPlaylists = all || {};
-        firetable.plIndex.defaultTracks = res[1].val() || {};
-        firetable.plIndex.shared = res[2];
-        firetable.ui.renderPlaylistIndex();
+        firetable.plIndex.shared = res[1];
+        firetable.ui.renderPlaylistIndex(); // with the counts this device knows, then each counted afresh
+        firetable.plIndex.count();
       });
     });
   };
@@ -121,8 +148,7 @@ firetable.plIndex = { lists: [], selected: {} };
     var djList = String((ftapi.users[ftapi.uid] && ftapi.users[ftapi.uid].selectedList) || ftapi.selectedListThing || "0");
     var viewing = String(firetable.viewListID || firetable.ui.shownList() || "0");
     listEl().replaceChildren.apply(listEl(), lists.map(function (l) {
-      var s = firetable.utilities.listStats(l.builtIn ? firetable.plIndex.defaultTracks : l.list, l.id);
-      firetable.ui.setListCount(l.id, s);
+      var s = firetable.plIndex.stats[l.id] || Object.assign({ n: 0, broken: 0, swaps: 0 }, firetable.listCounts[l.id]);
       return indexRow(l, s, { isDefault: firetable.utilities.isDefaultList(l.id), isDj: l.id === djList, viewing: l.id === viewing });
     }));
     byId("cr-plTotal").textContent = lists.length;

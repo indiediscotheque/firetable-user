@@ -28,7 +28,7 @@ const appGlobals = {
   AVATAR_STYLES: "readonly", DEFAULT_AVATAR_STYLE: "readonly", ROBOT_AVATAR_STYLE: "readonly", GENERIC_AVATAR_URL: "readonly", Bouletmaton: "readonly",
   SC_API_PROXY_URL: "readonly", SC_RESOLVE_URL: "readonly", SC_PROXY_URL: "readonly",
   SC_API_TRACK_URL: "readonly", SC_PLAYER_PAGE_URL: "readonly", LASTFM_PROXY_URL: "readonly", AUDIENCE_URL: "readonly",
-  CHAT_HISTORY_LIMIT: "readonly", HISTORY_PAGE_SIZE: "readonly",
+  CHAT_HISTORY_LIMIT: "readonly", HISTORY_LIVE: "readonly", HISTORY_PAGE_SIZE: "readonly",
   SEARCH_MAX_RESULTS: "readonly", IMPORT_PAGE_SIZE: "readonly",
   PREVIEW_BAR_INTERVAL: "readonly", PROGRESS_BAR_INTERVAL: "readonly",
   // seasons.js

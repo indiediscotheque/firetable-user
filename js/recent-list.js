@@ -198,7 +198,7 @@ firetable.recent = (function () {
 
   /** Show older plays: last in the list while there are older ones, watched so scrolling near it loads them. */
   R.syncMore = function () {
-    var show = R.hasOlder && ftapi.historyLoaded >= HISTORY_PAGE_SIZE;
+    var show = R.hasOlder && ftapi.historyLoaded >= HISTORY_LIVE;
     var btn = byId("histMore");
     if (!show) {
       if (btn) {
@@ -219,9 +219,14 @@ firetable.recent = (function () {
     if (R.observer) { R.observer.unobserve(btn); R.observer.observe(btn); }
   };
 
-  /** The next page of older plays, below what's shown. */
-  R.loadOlder = function () {
-    if (R.loading || !R.hasOlder) return;
+  /**
+   * The next page of older plays, below what's shown; "olderHistory" says they're here.
+   * @param {Function} [done] - called once they are (or there are none, or a load was already going)
+   */
+  R.loadOlder = function (done) {
+    done = done || function () {};
+    if (!R.hasOlder) return done();
+    if (R.loading) return setTimeout(done, 250);
     R.loading = true;
     var btn = byId("histMore");
     if (btn) { btn.disabled = true; btn.textContent = "Loading older plays…"; }
@@ -233,7 +238,24 @@ firetable.recent = (function () {
       firetable._historyCache = plays.concat(firetable._historyCache);
       R.filter();
       R.syncMore(); // re-observing loads the next page if still in view
+      ftapi.events.emit("olderHistory");
+      done();
     });
+  };
+
+  /**
+   * Plays loaded back to `n` of them, and to `since` (ms), for what shows more than
+   * the live few: Discover's last 100, its map's tonight. Resolves once they are, or
+   * there are no older ones.
+   */
+  R.fill = function (n, since) {
+    var enough = function () {
+      var c = firetable._historyCache || [];
+      var oldest = c.length ? Number(c[0].when) || 0 : Infinity;
+      return !R.hasOlder || (c.length >= (n || 0) && (!since || oldest <= since));
+    };
+    var step = function () { return enough() ? null : new Promise(function (r) { R.loadOlder(r); }).then(step); };
+    return Promise.resolve(ftapi.watchFeed ? ftapi.watchFeed("history") : null).then(step);
   };
 
   /** A mod corrected a play's tags (here, or the bot's live window of recent plays). */

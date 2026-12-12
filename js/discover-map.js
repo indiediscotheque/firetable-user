@@ -86,7 +86,7 @@ firetable.discoverMap = (function () {
       return deps.loadDetails(t).then(function (d) { return d.genres && d.genres[0] ? deps.genreSlug(d.genres[0]) : null; });
     };
     // tonight: the genres of the room's plays in the last 8 hours (the bot adds g to each Recent row)
-    var history = ftapi.watchFeed ? ftapi.watchFeed("history").catch(function () {}) : Promise.resolve();
+    var history = firetable.recent && firetable.recent.fill ? firetable.recent.fill(0, Date.now() - TONIGHT_MS).catch(function () {}) : Promise.resolve();
     Promise.all([genreOf(room), genreOf(mine), history]).then(function (gs) {
       if (turn !== marking || !box.isConnected) return;
       var since = Date.now() - TONIGHT_MS, tonight = {};

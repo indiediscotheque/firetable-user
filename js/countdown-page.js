@@ -140,12 +140,36 @@
     }).then(function (data) {
       if (data && window.firetable && firetable.discoverFixes) firetable.discoverFixes.applyDeep(data, P.fixes);
       render(P.year, data);
-      if (P.info && P.info.key === String(P.year) && (P.info.status === "live" || P.info.status === "planned")) P.timer = setTimeout(load, 15000);
+      schedule();
     }).catch(function (e) {
       el("cdp-status").textContent = "";
       el("cdp-error").hidden = false;
       console.log("countdown page:", e && e.message);
     });
+  }
+
+  /**
+   * The next look, while this year's show is coming or on: every 15 s near and
+   * during it, else every 5 minutes (nothing is revealed before it starts).
+   */
+  function schedule() {
+    clearTimeout(P.timer);
+    var info = P.info;
+    if (!info || info.key !== String(P.year) || (info.status !== "live" && info.status !== "planned")) return;
+    var soon = info.status === "live" || !Number(info.start) || Number(info.start) - Date.now() < 30 * 60000;
+    P.timer = setTimeout(poll, soon ? 15000 : 5 * 60000);
+  }
+
+  /**
+   * Only countdown/info (small; the bot writes it with every song revealed):
+   * the list is read again only when it changed. Reading the whole list every
+   * 15 s cost each open page megabytes an hour on the night (billed).
+   */
+  function poll() {
+    read("countdown/info").then(function (info) {
+      if (JSON.stringify(info) !== JSON.stringify(P.info)) return load();
+      schedule();
+    }, schedule);
   }
 
   el("cdp-retry").addEventListener("click", load);

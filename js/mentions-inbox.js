@@ -7,6 +7,12 @@
  * native popover); opening it reads them. Each mention: Show (at it in the
  * chat, js/mention-jump.js), Reply, or delete; Clear deletes them all.
  *
+ * What it costs: the database bills every byte it sends, and this runs on
+ * every page load. Until the inbox is opened, only the mentions newer than
+ * the newest one this device has seen read are followed (none, most visits):
+ * enough for the badge, since every older one was read when the inbox was
+ * opened. Opening the inbox follows the latest 50, as before.
+ *
  * Depends on: state.js (firetable), firetable.js (ftapi), helpers.js
  *   (avatarURL, format_date, format_time), chat.js (formatChatText,
  *   mentionInChat), ui.js (positionPopover)
@@ -14,19 +20,39 @@
 
 firetable.actions = firetable.actions || {};
 
-firetable.inbox = { ref: null, fn: null, items: [] };
+firetable.inbox = { ref: null, fn: null, items: [], full: false };
 
+/** Where this device keeps the time of the newest mention it has seen read. */
+firetable.inbox.seenKey = function () { return "ft-inbox-seen:" + ftapi.uid; };
+
+/** Follow these mentions (newest first in firetable.inbox.items). */
+firetable.inbox.follow = function (ref) {
+  var i = firetable.inbox;
+  if (i.ref && i.fn) i.ref.off("value", i.fn);
+  i.ref = ref;
+  i.fn = ref.on("value", function (snap) {
+    var items = [];
+    snap.forEach(function (c) { var v = c.val(); if (v) { v.id = c.key; items.push(v); } });
+    i.items = items.reverse(); // newest first
+    firetable.ui.renderInbox();
+  }, function () { /* rules not deployed yet */ });
+};
+
+/** For the badge: only the mentions since the newest one this device saw read (every older one is read). */
 firetable.actions.watchInbox = function () {
   firetable.actions.unwatchInbox();
   if (!ftapi.uid) return;
-  var ref = ftapi.db().ref("mentions/" + ftapi.uid).orderByChild("time").limitToLast(50);
-  firetable.inbox.ref = ref;
-  firetable.inbox.fn = ref.on("value", function (snap) {
-    var items = [];
-    snap.forEach(function (c) { var v = c.val(); if (v) { v.id = c.key; items.push(v); } });
-    firetable.inbox.items = items.reverse(); // newest first
-    firetable.ui.renderInbox();
-  }, function () { /* rules not deployed yet */ });
+  var seen = 0;
+  try { seen = Number(localStorage.getItem(firetable.inbox.seenKey())) || 0; } catch (e) { /* storage blocked: all 50 */ }
+  var ref = ftapi.db().ref("mentions/" + ftapi.uid).orderByChild("time");
+  firetable.inbox.follow((seen ? ref.startAt(seen + 1) : ref).limitToLast(50));
+};
+
+/** The inbox opened: the latest 50, read or not. */
+firetable.actions.openInbox = function () {
+  if (!ftapi.uid || firetable.inbox.full) return;
+  firetable.inbox.full = true;
+  firetable.inbox.follow(ftapi.db().ref("mentions/" + ftapi.uid).orderByChild("time").limitToLast(50));
 };
 
 firetable.actions.unwatchInbox = function () {
@@ -34,15 +60,21 @@ firetable.actions.unwatchInbox = function () {
   if (i.ref && i.fn) i.ref.off("value", i.fn);
   i.ref = i.fn = null;
   i.items = [];
+  i.full = false;
   firetable.ui.renderInbox();
 };
 
 /** Mark every mention in the inbox read (opening the inbox reads them). */
 firetable.actions.markInboxRead = function () {
   if (!ftapi.uid) return;
-  var updates = {};
-  firetable.inbox.items.forEach(function (m) { if (!m.read) updates[m.id + "/read"] = true; });
+  var updates = {}, newest = 0;
+  firetable.inbox.items.forEach(function (m) {
+    if (!m.read) updates[m.id + "/read"] = true;
+    newest = Math.max(newest, Number(m.time) || 0);
+  });
   if (Object.keys(updates).length) ftapi.db().ref("mentions/" + ftapi.uid).update(updates).catch(function () {});
+  // the next visit follows only what's newer (all of these are read now)
+  if (newest) try { localStorage.setItem(firetable.inbox.seenKey(), String(newest)); } catch (e) { /* storage blocked */ }
 };
 
 /** One mention: who, when, what they said, and Show / Reply / delete. */
@@ -107,6 +139,7 @@ firetable.inbox.init = function () {
   pop.addEventListener("beforetoggle", function (e) {
     if (e.newState !== "open") return;
     if (!ftapi.uid) { e.preventDefault(); return; }
+    firetable.actions.openInbox(); // the latest 50 (until now, only the unread few)
     pop.style.visibility = "hidden"; // until it's placed under the @
   });
   pop.addEventListener("toggle", function (e) {

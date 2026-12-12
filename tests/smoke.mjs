@@ -377,6 +377,62 @@ try {
     await page.evaluate((m) => { if (m === null) localStorage.removeItem("ft-mode"); else localStorage.setItem("ft-mode", m); }, savedMode);
   }
 
+  console.log("-- the @ inbox: until it's opened, only the mentions newer than the newest this device saw read");
+  {
+    const inbox = await page.evaluate(async () => {
+      const realUid = ftapi.uid, t = Date.now();
+      ftapi.uid = "smokeInbox";
+      const wait = (f) => new Promise((r) => { const s0 = Date.now(); (function p() { if (f() || Date.now() - s0 > 8000) r(); else setTimeout(p, 50); })(); });
+      await ftapi.db().ref("mentions/smokeInbox").set({
+        old1: { from: "dj1", fromId: "dj1", txt: "@smokeInbox old", time: t - 60000, read: true },
+        new1: { from: "dj2", fromId: "dj2", txt: "@smokeInbox new", time: t - 1000, read: false }
+      });
+      localStorage.setItem(firetable.inbox.seenKey(), String(t - 60000));
+      firetable.actions.watchInbox();
+      await wait(() => firetable.inbox.items.length);
+      const badge = document.getElementById("inboxBadge");
+      const before = firetable.inbox.items.map((m) => m.id).join(",") + "|" + badge.textContent + "|" + badge.hidden;
+      firetable.actions.openInbox();
+      await wait(() => firetable.inbox.items.length === 2);
+      const after = firetable.inbox.items.map((m) => m.id).join(",");
+      firetable.actions.markInboxRead();
+      const seen = Number(localStorage.getItem(firetable.inbox.seenKey())) === t - 1000;
+      firetable.actions.unwatchInbox();
+      localStorage.removeItem(firetable.inbox.seenKey());
+      await ftapi.db().ref("mentions/smokeInbox").remove();
+      ftapi.uid = realUid;
+      firetable.actions.watchInbox();
+      return { before, after, seen };
+    });
+    check(inbox.before === "new1|1|false" && inbox.after === "new1,old1" && inbox.seen,
+      "the badge follows only what's new (one unread), opening the inbox brings the latest 50, and reading them remembers the newest (" + JSON.stringify(inbox) + ")");
+  }
+
+  console.log("-- a hidden tab: away after a minute on a computer (at once on a touch screen, or when the page goes)");
+  {
+    const away = await page.evaluate(() => {
+      const said = [], real = ftapi.actions.changeIdleStatus;
+      ftapi.actions.changeIdleStatus = (isIdle) => { said.push(isIdle); };
+      const touch = window.matchMedia("(pointer: coarse)").matches;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      const hidden = said.join(",");
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+      const quickLook = said.join(",");
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("pagehide"));
+      const gone = said.join(",");
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+      ftapi.actions.changeIdleStatus = real;
+      return { touch, hidden, quickLook, gone };
+    });
+    check(away.touch ? away.hidden === "true" : away.hidden === "" && away.quickLook === "false" && away.gone === "false,true",
+      "a quick look at another tab tells nobody; staying hidden, or leaving, says away (" + JSON.stringify(away) + ")");
+  }
+
   console.log("-- on deck: the tab holds a Web Lock so it isn't frozen while idle");
   const lockHeld = () => page.evaluate(() => navigator.locks.query().then((q) => q.held.some((l) => l.name === "firetable-on-deck")));
   const realUid = await page.evaluate(() => ftapi.uid);

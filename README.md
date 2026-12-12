@@ -209,6 +209,12 @@ The Realtime Database bills every byte it sends, to every browser, so the site a
 - **Grab stats** in Profile come from the hostbot's sum (`grabCount/<uid>`), not every grab you've ever had; until the hostbot keeps that sum, the site counts them itself.
 - **Typing:** "is typing" writes your name once and then only refreshes the time, at most every 5 s; an entry older than 11 s is ignored.
 - **Discover** follows its live data (new releases, the week's chart) only while it's open. **The live stage for other sites** reads the hostbot's small `stage` summary, never `users/`.
+- **Recent** keeps the latest 25 plays live (every page load downloads them); older ones load as you scroll, and Discover's Recent plays (the last 100) and its map's tonight (8 hours) load what they need the same way (`firetable.recent.fill`).
+- **The @ inbox:** until it's opened, only the mentions newer than the newest one this device has seen read are followed (enough for the badge: every older one was read); opening it follows the latest 50.
+- **Away:** on a computer, a hidden tab says away only after a minute hidden (each report reaches every browser in the room), so a quick look at another tab tells nobody. On a touch screen, or when the page goes, at once.
+- **Charts › You:** a week's sums are added on the database's side (`ServerValue.increment`), not read and written back each minute.
+- **All Playlists** counts each list without downloading it (its track keys and flagged tracks only), as the pickers do.
+- **The countdown's page** looks at `countdown/info` only (every 15 s near and during the show, every 5 minutes before), and reads the list again only when that changed.
 
 ## checks
 `npm ci && npm run lint` runs ESLint on `js/` (the config lists the globals each script shares). GitHub Actions runs it, plus a PHP syntax check of `api/`, on every pull request and before every deploy. None of these tooling files are deployed.

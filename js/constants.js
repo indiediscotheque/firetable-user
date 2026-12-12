@@ -164,7 +164,9 @@ var AUDIENCE_URL = new URL(
 // ─── History Limits ──────────────────────────────────────────────────────────
 /** Chat messages loaded when joining (older ones are pruned by the bot anyway) */
 var CHAT_HISTORY_LIMIT = 50;
-/** Recent plays loaded at first; "Show older plays" loads this many more each time */
+/** Recent plays kept live (downloaded on every page load, so few: the database bills every byte it sends) */
+var HISTORY_LIVE = 25;
+/** "Show older plays" (or scrolling near it, or Discover needing more) loads this many more each time */
 var HISTORY_PAGE_SIZE = 100;
 
 // ─── Search Result Limits ───────────────────────────────────────────────────
