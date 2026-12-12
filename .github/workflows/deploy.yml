@@ -253,7 +253,8 @@ jobs:
       # 25 times a day and the database bills every byte it sends. A copy is
       # kept between runs (outside the site's folder, so it's never uploaded)
       # and used while discover/lib/meta says the library is the same
-      # (tools/plain-pages.mjs --cache). Charts and new releases are read fresh.
+      # (tools/plain-pages.mjs --cache, tools/lib-cache.mjs), and the charts and theme nights that are
+      # over, until the next library build. This week's charts and new releases are read fresh.
       - name: Keep the library's pages between runs
         id: libcache
         uses: actions/cache/restore@v6
@@ -282,16 +283,17 @@ jobs:
             echo "::warning::The plain pages couldn't be built; the ones on the server were left as they are."
           fi
           echo "PAGES_SITE=$site" >> "$GITHUB_ENV"
-          # which library the copy holds, for the next step
-          at=$(python3 -c 'import json,os; print(json.load(open(os.path.expanduser("~/plain-pages-cache/lib.json"))).get("at") or "")' 2>/dev/null || true)
-          echo "lib_at=$at" >> "$GITHUB_OUTPUT"
+          # which library the copy holds and how many pages (tools/lib-cache.mjs), for the next step:
+          # a copy that gained pages (a chart that's over, an old theme night) is saved again
+          key=$(python3 -c 'import json,os; print(json.load(open(os.path.expanduser("~/plain-pages-cache/lib.json"))).get("key") or "")' 2>/dev/null || true)
+          echo "lib_key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Save the library's pages for the next run
-        if: ${{ steps.pages.outputs.lib_at != '' && steps.libcache.outputs.cache-matched-key != format('plain-pages-lib-{0}', steps.pages.outputs.lib_at) }}
+        if: ${{ steps.pages.outputs.lib_key != '' && steps.libcache.outputs.cache-matched-key != format('plain-pages-lib-{0}', steps.pages.outputs.lib_key) }}
         uses: actions/cache/save@v6
         with:
           path: ~/plain-pages-cache
-          key: plain-pages-lib-${{ steps.pages.outputs.lib_at }}
+          key: plain-pages-lib-${{ steps.pages.outputs.lib_key }}
 
       - name: Safety check (target folder must already hold config.js)
         run: |

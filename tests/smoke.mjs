@@ -6673,11 +6673,15 @@ plain.on("pageerror", (e) => { if (theirs(e)) return; pageErrors.push("Plain pag
 try {
   console.log("-- plain pages: the library as ordinary pages, with a sitemap");
   const { execFile } = await import("child_process");
+  // the deploy's copy of the database pages between builds (tools/lib-cache.mjs), as the deploy keeps it
+  const plainCache = (await import("fs")).mkdtempSync(join((await import("os")).tmpdir(), "plain-cache-"));
   // not execFileSync: the builder reads config.js from this process's server
   const buildPages = () => new Promise((resolve, reject) => execFile(process.execPath,
-    [join(ROOT, "tools/plain-pages.mjs"), "--site", SITE, "--out", join(ROOT, "music"), "--template", join(ROOT, "index.html"), "--home", join(ROOT, "music/home.html"), "--sounds", "indie dance, nu-disco"],
+    [join(ROOT, "tools/plain-pages.mjs"), "--site", SITE, "--out", join(ROOT, "music"), "--template", join(ROOT, "index.html"), "--home", join(ROOT, "music/home.html"), "--sounds", "indie dance, nu-disco", "--cache", plainCache],
     { env: { ...process.env, FIREBASE_DATABASE_URL: DB + "?ns=" + NS }, timeout: 60000 },
     (err, stdout, stderr) => (err ? reject(new Error(err.message + stderr)) : resolve(stdout))));
+  // a library build's time, as the Play history job writes it: the deploy's copy is kept per build (only for these builds)
+  await put("/discover/lib/meta/at", Date.now() - 3600000);
   const out = await buildPages();
   check(/plain pages: \d+ pages/.test(out), "the pages are built (" + out.trim() + ")");
   // each page's day in the sitemap is the day its own content last changed: a second build of the same data changes none
@@ -6686,6 +6690,9 @@ try {
   const told = JSON.parse(readFileSync(join(ROOT, "music/.changed"), "utf8"));
   check(/, 0 changed/.test(out2) && told.urlList.length === 0 && /^[0-9a-f]{32}$/.test(told.key) && existsSync(join(ROOT, "music", told.key + ".txt")) && readFileSync(join(ROOT, "music/sitemap.xml"), "utf8") === firstMap,
     "built again from the same data, no page counts as changed and the sitemap's dates stand (" + out2.trim() + ")");
+  check(/Library pages: [1-9]\d* from the last run's copy, 0 read from the database/.test(out2),
+    "the second build reads the library's pages from the first one's copy, not the database (" + (out2.match(/Library pages:[^\n]*/) || [""])[0] + ")");
+  await put("/discover/lib/meta/at", null);
   await plain.exposeFunction("__cspViolation", (v) => violations.push("Plain pages: " + v));
   await plain.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (e) => window.__cspViolation(e.violatedDirective + " blocked " + e.blockedURI));
