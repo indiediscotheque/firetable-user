@@ -50,6 +50,7 @@ import { createHash } from "crypto";
 import { shareCards } from "./share-cards.mjs";
 import { songSearch } from "./song-search.mjs";
 import { writeLibCopies, monthDays } from "./lib-copies.mjs";
+import { createLibCache, finalCharts, finalNights } from "./lib-cache.mjs";
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => { const i = args.indexOf("--" + name); return i === -1 ? fallback : args[i + 1]; };
@@ -100,43 +101,16 @@ const readDb = async (path) => {
   return text == null ? null : JSON.parse(text);
 };
 
-// The library's pages, from the last run's copy while the bot hasn't rebuilt them (--cache)
-const CACHE = arg("cache", "");
-const libCache = { at: null, pages: {}, from: 0, read: 0 };
-const cachedLib = (path) => path.startsWith("discover/lib/") && path !== "discover/lib/meta" && !path.startsWith("discover/lib/songs/");
-async function openLibCache() {
-  if (!CACHE) return;
-  const meta = await readDb("discover/lib/meta");
-  libCache.at = (meta && meta.at) || null;
-  try {
-    const kept = JSON.parse(readFileSync(join(CACHE, "lib.json"), "utf8"));
-    if (libCache.at && kept && kept.at === libCache.at && kept.pages) libCache.pages = kept.pages;
-  } catch { /* none yet */ }
-}
-function saveLibCache() {
-  if (!CACHE || !libCache.at) return;
-  mkdirSync(CACHE, { recursive: true });
-  writeFileSync(join(CACHE, "lib.json"), JSON.stringify({ at: libCache.at, pages: libCache.pages }));
-  console.log(`Library pages: ${libCache.from} from the last run's copy, ${libCache.read} read from the database.`);
-}
+// The pages that don't change between library builds, from the last run's copy (--cache, tools/lib-cache.mjs)
+const libCache = createLibCache({ dir: arg("cache", ""), readDb });
 const libPages = {}; // every library page read, for the static copies (tools/lib-copies.mjs)
 // A mod's tag fixes the pages may not have yet (firetable-hostbot lib/tag-fixes.js), on every row read,
 // by the site's own rule (js/discover-fixes.js): these pages, and the library's copies made from them
 const discoverFixes = createRequire(import.meta.url)("../js/discover-fixes.js");
 const tagFixes = (await readDb("discover/fixes").catch(() => null)) || {};
 const fixed = (v) => discoverFixes.applyDeep(v, tagFixes);
-const read = async (path) => fixed(path.startsWith("discover/lib/") ? (libPages[path] = await readLib(path)) : await readLib(path));
-const readLib = async (path) => {
-  if (libCache.at && cachedLib(path)) {
-    if (Object.prototype.hasOwnProperty.call(libCache.pages, path)) { libCache.from++; return libCache.pages[path]; }
-    const value = await readDb(path);
-    libCache.pages[path] = value;
-    libCache.read++;
-    return value;
-  }
-  return readDb(path);
-};
-await openLibCache();
+const read = async (path) => fixed(path.startsWith("discover/lib/") ? (libPages[path] = await libCache.read(path)) : await libCache.read(path));
+await libCache.open();
 /** Read many paths, a few at a time. */
 async function readAll(paths) {
   const out = {};
@@ -544,6 +518,7 @@ if (yearList.length) {
 const chartPaths = [];
 ["week", "month", "year"].forEach((period) => Object.keys((chartIds || {})[period] || {}).forEach((id) => chartPaths.push("discover/charts/" + period + "/" + id)));
 chartPaths.push("discover/charts/all/all");
+libCache.markFinal(finalCharts(chartIds)); // the weeks, months and years that are over: from the last run's copy
 const charts = await readAll(chartPaths);
 const weekOf = (id) => "Week " + Number(id.split("-W")[1]) + ", " + id.slice(0, 4);
 const chartName = (period, id, c) => {
@@ -619,6 +594,7 @@ const rising = ((await read("discover/lib/rising")) || {}).rows || [];
 const nightIndex = (await read("discover/themes/index")) || {};
 const nightIds = Object.keys(nightIndex).sort((a, b) => nightIndex[b].from - nightIndex[a].from);
 const nightDay = (ms) => new Date(ms).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+libCache.markFinal(finalNights(nightIndex));
 const nightPages = await readAll(nightIds.map((k) => "discover/themes/night/" + k));
 const nightList = nightIds.filter((k) => nightPages["discover/themes/night/" + k]);
 nightList.forEach((k) => {
@@ -788,7 +764,7 @@ if (weeks.length) {
 // Search's songs: every song played here, split by word for Discover (tools/song-search.mjs)
 await songSearch({ meta, read, getText, site: SITE, out: OUT });
 await readAll(monthDays().map((d) => "discover/lib/onThisDay/" + d)); // for the copies (below), kept with the rest
-saveLibCache();
+libCache.save();
 
 // IndexNow (Bing, Yandex, Naver, Seznam...): the key, and what changed since the last run for the deploy to tell them
 writeFileSync(join(OUT, INDEXNOW_KEY + ".txt"), INDEXNOW_KEY + "\n");

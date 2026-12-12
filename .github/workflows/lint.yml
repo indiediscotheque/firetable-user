@@ -6,7 +6,7 @@
 # (tools/line-limits.mjs), that pages keep the interface's floor (tools/ui-tells.mjs), a PHP syntax
 # check on the API proxies, that their patterns compile (tools/php-patterns.php) and how the link checker reads Google (tools/safebrowsing-test.php), and that the CSP in .htaccess covers every
 # published path. Run the same locally with:
-#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node --test tools/ui-tells.test.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/social/social.test.mjs && node tools/social/run.mjs check && php -l api/*.php && php tools/php-patterns.php && php tools/safebrowsing-test.php && python3 .github/scripts/check-htaccess-scope.py
+#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node --test tools/ui-tells.test.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/social/social.test.mjs && node tools/social/run.mjs check && node --test tools/lib-cache.test.mjs && php -l api/*.php && php tools/php-patterns.php && php tools/safebrowsing-test.php && python3 .github/scripts/check-htaccess-scope.py
 
 name: Lint
 
@@ -71,6 +71,10 @@ jobs:
       # the library pages' share images (tools/share-cards.mjs): one is drawn here, as the deploy draws them
       - name: Share images draw
         run: node tools/share-cards.mjs --check
+
+      # the deploy's copy of the database pages (tools/lib-cache.mjs): what's read, and what comes from the last run's copy
+      - name: The deploy reads only what's new
+        run: node --test tools/lib-cache.test.mjs
 
       # the social posts (tools/social/): their captions, signing and routing, and the pictures
       # (and a video where ffmpeg is installed) drawn as .github/workflows/social.yml draws them
