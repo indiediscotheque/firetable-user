@@ -47,20 +47,19 @@ firetable.listenLog = (function () {
   }
   function text(s, max) { return firetable.utilities.decodeEntities(String(s || "")).slice(0, max); }
 
-  /** The week's sums, one more song (n, its day and hour) and seconds heard (s). */
+  /**
+   * The week's sums, one more song (n, its day and hour) and seconds heard (s):
+   * added on the database's side (increment), so nothing is downloaded first, as
+   * a transaction would every minute (the database bills every byte it sends).
+   */
   function addToWeek(at, songs, secs) {
     if (!S.uid) return;
     var day = String((new Date(at).getDay() + 6) % 7), hour = String(new Date(at).getHours());
-    db().ref("listenWeeks/" + S.uid + "/" + weekId(at)).transaction(function (w) {
-      w = w || { n: 0, s: 0 };
-      w.n = (w.n || 0) + songs;
-      w.s = Math.round((w.s || 0) + secs);
-      if (songs) {
-        w.d = Object.assign({}, w.d); w.d[day] = (w.d[day] || 0) + songs;
-        w.h = Object.assign({}, w.h); w.h[hour] = (w.h[hour] || 0) + songs;
-      }
-      return w;
-    }).catch(function (err) { firetable.debug && console.log("[listen-log] week:", err && err.message); });
+    var inc = firebase.database.ServerValue.increment;
+    var up = { n: inc(songs), s: inc(Math.round(secs)) };
+    if (songs) { up["d/" + day] = inc(songs); up["h/" + hour] = inc(songs); }
+    db().ref("listenWeeks/" + S.uid + "/" + weekId(at)).update(up)
+      .catch(function (err) { firetable.debug && console.log("[listen-log] week:", err && err.message); });
   }
 
   /** Keep a song once it's been heard long enough. */

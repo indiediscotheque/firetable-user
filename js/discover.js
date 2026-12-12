@@ -2824,7 +2824,7 @@ firetable.discover = (function () {
   function ensureData() {
     if (watching) return;
     watching = true;
-    try { ftapi.watchFeed("history"); } catch (e) { /* signed out before the feeds exist */ }
+    try { firetable.recent.fill(100); } catch (e) { /* signed out before the feeds exist */ } // the last 100 plays (only 25 stay live)
     follow(db().ref("discover/new"), function (s) {
       D.data.new = s.val() || { tracks: [] };
       if (D.view === "home" || D.view === "new") renderBrowse();
@@ -3798,11 +3798,11 @@ firetable.discover = (function () {
       }));
       // a play, or its genre arriving a moment later: tonight's rings on the sound map
       ftapi.events.on("editedHistory", firetable.utilities.oncePerFrame(function () { setTimeout(mapMarks, 0); }));
-      ftapi.events.on("newHistory", firetable.utilities.oncePerFrame(function () {
+      ["newHistory", "olderHistory"].forEach(function (ev) { ftapi.events.on(ev, firetable.utilities.oncePerFrame(function () {
         setTimeout(mapMarks, 0);
         if (D.mode === "discover" && (D.view === "recent" || D.view === "home")) renderBrowse();
         renderFull(); // the song's plays
-      }));
+      })); });
       // the room's tempo (room.js sets --beat first) and theme, for the full player
       ftapi.events.on("songBpm", function () { setTimeout(function () { renderFull(); }, 0); });
       ftapi.events.on("newTheme", function () { setTimeout(renderFullTools, 0); });

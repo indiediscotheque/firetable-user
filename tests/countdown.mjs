@@ -257,6 +257,14 @@ try {
   check(/Numbers 1 to 70 play on the night/.test(await text("#cdp-list .cdp-wait")), "while it's on: what's still to come, then what has played");
   check(/On now, live in the room and on the radio: 30 of 100 played/.test(await text("#cdp-status")), "and how far along");
   await shot("8-page-live", null);
+  // the page looks at countdown/info only (every 15 s while it's on), and reads the list again once it changed
+  const asked = [];
+  page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/countdown/")) asked.push(u.pathname); });
+  await put("/countdown/years/2026/70", rows[70]);
+  await put("/countdown/info", info({ status: "live", start: now - HOUR, midnight: now + 3 * HOUR, revealed: 31 }));
+  await page.waitForFunction(() => /31 of 100 played/.test((document.getElementById("cdp-status") || {}).textContent || ""), null, { timeout: 25000 }).catch(() => {});
+  check(/31 of 100 played/.test(await text("#cdp-status")), "a song revealed shows within the next look (" + await text("#cdp-status") + ")");
+  check(asked[0] === "/countdown/info.json" && asked.includes("/countdown/years/2026.json"), "it looked at the small info first, then read the list as it changed (" + asked.join(", ") + ")");
   await put("/countdown/years/2019", { ...Object.fromEntries(Object.entries(rows).slice(0, 100)), about: { backfilled: true, at: now } });
   await openPage(page, SITE + "countdown/?year=2019");
   await page.waitForSelector("#cdp-list .cdp-row", { timeout: 20000 }).catch(() => {});
