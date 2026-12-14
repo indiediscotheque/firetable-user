@@ -56,7 +56,9 @@ firetable.discoverLib = (function () {
    */
   function read(path) {
     if (!PATH_OK.test(path)) return fromDb(path);
-    return version().then(function (v) {
+    // a page whose connection is waiting for a person (js/ft-connection.js) waits here too:
+    // asked now, the build's check would give up after WAIT_MS and read the page from the database
+    return ftapi.connection.whenOpen().then(version).then(function (v) {
       if (!v) return fromDb(path);
       return fetch(href(path + ".json?v=" + v)).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);

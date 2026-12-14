@@ -485,14 +485,10 @@ firetable.discover = (function () {
   function rankStamp(r, i) { return (r.tie ? "=" : "#") + (r.rank || i + 1); }
   var TIE_NOTE = '<p class="d-fact d-tienote">Songs with the same number of plays share a rank.</p>';
 
+  // The last 100 plays: the pages that show them (Home, Recent plays, a visitor's
+  // Recent tab) are the ones that download them (firetable.recent.last asks).
   function recentTracks() {
-    var cache = (firetable._historyCache || []).slice().reverse();
-    var seen = {};
-    return cache.filter(function (h) {
-      if (!h || !h.cid || seen[h.histID]) return false;
-      seen[h.histID] = true;
-      return true;
-    }).slice(0, 100).map(function (h) {
+    return firetable.recent.last(100).map(function (h) {
       return { type: h.type || 1, cid: h.cid, a: h.artist, t: h.title, img: h.img, url: h.url, when: h.when, dj: h.dj, djid: h.djid };
     });
   }
@@ -2824,7 +2820,7 @@ firetable.discover = (function () {
   function ensureData() {
     if (watching) return;
     watching = true;
-    try { firetable.recent.fill(100); } catch (e) { /* signed out before the feeds exist */ } // the last 100 plays (only 25 stay live)
+    try { ftapi.watchFeed("history"); } catch (e) { /* signed out before the feeds exist */ } // the latest 25 plays, live (what last played, the full player's plays); recentTracks() asks for the last 100
     follow(db().ref("discover/new"), function (s) {
       D.data.new = s.val() || { tracks: [] };
       if (D.view === "home" || D.view === "new") renderBrowse();

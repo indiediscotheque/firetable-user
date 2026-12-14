@@ -258,6 +258,35 @@ firetable.recent = (function () {
     return Promise.resolve(ftapi.watchFeed ? ftapi.watchFeed("history") : null).then(step);
   };
 
+  /**
+   * fill(), for a page that shows the plays to ask on every draw: one at a
+   * time, and nothing to do once they're here. The pages that don't show them
+   * never ask, so they're not downloaded there (the database bills every byte).
+   */
+  var filling = false;
+  R.want = function (n) {
+    if (filling) return;
+    filling = true;
+    var done = function () { filling = false; };
+    try { R.fill(n).then(done, done); } catch (e) { done(); /* before the feeds exist: the next draw asks again */ }
+  };
+
+  /**
+   * The last `n` plays, newest first, for a page that shows them: the ones
+   * here now, and the rest are on their way ("olderHistory" says they're in).
+   * @param {number} n
+   * @returns {Object[]}
+   */
+  R.last = function (n) {
+    R.want(n);
+    var seen = {};
+    return (firetable._historyCache || []).slice().reverse().filter(function (h) {
+      if (!h || !h.cid || seen[h.histID]) return false;
+      seen[h.histID] = true;
+      return true;
+    }).slice(0, n);
+  };
+
   /** A mod corrected a play's tags (here, or the bot's live window of recent plays). */
   R.edited = function (data) {
     var el = byId(data.histID);

@@ -585,10 +585,26 @@ firetable.ui.chatBoxKey = function (e) {
 
 /** The typing indicator: others' from typing/, yours from the box. */
 firetable.ui.setupTyping = function (box) {
-  ftapi.db().ref('typing').on('value', function (snap) {
+  // Others' typing is followed only where it can be seen: signed in (a
+  // visitor has no chat) with the tab showing. Each burst of typing was sent
+  // to every open page, hidden ones too, and the database bills every byte.
+  var ref = ftapi.db().ref('typing'), on = false;
+  var got = function (snap) {
     firetable.typing.others = snap.val() || {};
     firetable.ui.renderTyping();
-  }, function () { /* rules not deployed yet: no indicator */ });
+  };
+  var follow = function () {
+    var want = !!ftapi.uid && !document.hidden;
+    if (want === on) return;
+    on = want;
+    if (on) return ref.on('value', got, function () { /* rules not deployed yet: no indicator */ });
+    ref.off('value', got);
+    firetable.typing.others = {};
+    firetable.ui.renderTyping();
+  };
+  document.addEventListener('visibilitychange', follow);
+  ftapi.events.on('loggedIn', follow);
+  ftapi.events.on('loggedOut', follow);
   setInterval(firetable.ui.renderTyping, 2000); // drop stale entries
   box.addEventListener('input', function () {
     var v = box.value;

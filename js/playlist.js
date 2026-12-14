@@ -22,14 +22,7 @@ firetable.actions = firetable.actions || {};
 // which playlist the DJ bot draws from).
 
 firetable.actions.switchViewList = function (listID) {
-  ftapi.queueRef.off("value", ftapi.queueBind);
-  ftapi.queueRef = ftapi.lookup.listRef(listID);
-  ftapi.queueBind = ftapi.queueRef.on('value', function (dataSnapshot) {
-    var data = dataSnapshot.val();
-    if (!data) data = {};
-    ftapi.queue = data;
-    ftapi.events.emit("playlistChanged", data, listID);
-  });
+  ftapi.followList(listID, function () { return listID; });
 };
 
 // ─── Panel switching ──────────────────────────────────────────────────────────

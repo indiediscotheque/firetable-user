@@ -6,6 +6,35 @@
  *
  * Depends on: firetable.js (ftapi)
  */
+/**
+ * Follow a list as the one on screen (ftapi.queueRef, ftapi.queue). The new
+ * listener goes on before the old one comes off: asked for the list already
+ * followed (at sign-in the page opens the list you DJ from a moment after
+ * following it), the database answers from memory. Taken off first, it sent
+ * the whole list a second time, and it bills every byte.
+ * @param {string} listID - "0" is the built-in list (queues/<uid>)
+ * @param {function(): string} tells - the list's id, sent with "playlistChanged"
+ */
+ftapi.followList = function(listID, tells) {
+  var was = ftapi.queueRef, wasBind = ftapi.queueBind;
+  ftapi.queueRef = ftapi.lookup.listRef(listID);
+  ftapi.queueBind = ftapi.queueRef.on('value', function(dataSnapshot) {
+    ftapi.queue = dataSnapshot.val() || {};
+    ftapi.events.emit("playlistChanged", ftapi.queue, tells());
+  });
+  if (was && wasBind) was.off("value", wasBind);
+};
+
+/** The list this device had open last (js/users.js keeps it there), or null. */
+ftapi.listOpenHere = function() {
+  try {
+    var id = localStorage.getItem("firetable.viewList." + ftapi.uid);
+    return id && id !== "1" ? id : null;
+  } catch (e) {
+    return null; // a private window
+  }
+};
+
 Object.assign(ftapi.actions, {
   // Save which playlist the DJ bot should draw from, without changing the local queue view.
   switchDjList: function(listID) {
@@ -20,20 +49,8 @@ Object.assign(ftapi.actions, {
     ftapi.selectedListThing = listID;
     ftapi.events.emit("djListChanged", listID);
 
-    // update queue bind
-    ftapi.queueRef.off("value", ftapi.queueBind); //stop listening for changes on old list
-
-    // change queueRef to the new listID
-    ftapi.queueRef = ftapi.lookup.listRef(listID);
-
-    // setup new queueBind
-    ftapi.queueBind = ftapi.queueRef.on('value', function(dataSnapshot) {
-      var data = dataSnapshot.val();
-      if (!data) data = {};
-      ftapi.queue = data;
-      ftapi.events.emit("playlistChanged", data, ftapi.selectedListThing);
-    });
-
+    // the list on screen is the new one too
+    ftapi.followList(listID, function() { return ftapi.selectedListThing; });
   },
   createList: function(listname) {
     var plref = ftapi.db().ref("playlists/" + ftapi.uid);

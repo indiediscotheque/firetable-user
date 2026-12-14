@@ -12,9 +12,16 @@
 # - rules: the site's reads and writes, as real signed-in accounts, against
 #   the hostbot's database rules (firetable-hostbot master). Fails on any write
 #   or read the rules refuse
+# - downloads: what a visit downloads from the database (a first visit, a
+#   return, a library page as a person and as a search engine's robot, what
+#   an open page is sent as the room goes on, and an hour left open: what it
+#   asks for by itself, and what fifteen songs cost it), measured under the
+#   hostbot's rules and held to tests/downloads.json. Fails when a visit
+#   downloads more, opens another connection or follows something new
 # Run the same locally (Java 21 needed):
 #   cd tests && npm ci && npx playwright install chromium && npm run unit && npm run smoke && npm run reach && npm run a11y && npm run avatars
 #   HOSTBOT_RULES=../../firetable-hostbot/firebase-rules.json npm run rules
+#   HOSTBOT_RULES=../../firetable-hostbot/firebase-rules.json npm run downloads
 # Each suite runs as its own job, side by side, and reach (the slowest by far)
 # as one job per role, so a run takes about as long as one role's reach. They
 # load the CDN libraries and YouTube's player API, so each job gets a second
@@ -66,6 +73,8 @@ jobs:
           - suite: a11y
             looks: light
           - suite: rules
+          # what a visit downloads from the database, against tests/downloads.json
+          - suite: downloads
           - suite: avatars
           # the year-end countdown: the promo, the stage on the night, the list's page
           - suite: countdown
@@ -112,7 +121,7 @@ jobs:
           npm run unit || { echo "::warning::Unit tests failed; one more try (CDNs can be slow)"; npm run unit; }
 
       - name: Check out the hostbot's database rules
-        if: ${{ matrix.suite == 'rules' && !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ (matrix.suite == 'rules' || matrix.suite == 'downloads') && !cancelled() && steps.install.outcome == 'success' }}
         uses: actions/checkout@v7
         with:
           repository: indiediscotheque/firetable-hostbot
@@ -127,5 +136,5 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
           cd tests
-          if [ "$SUITE" = rules ]; then export HOSTBOT_RULES=../.hostbot/firebase-rules.json; fi
+          if [ "$SUITE" = rules ] || [ "$SUITE" = downloads ]; then export HOSTBOT_RULES=../.hostbot/firebase-rules.json; fi
           npm run "$SUITE" || { echo "::warning::The $SUITE suite failed; one more try (CDNs and YouTube can be slow)"; npm run "$SUITE"; }

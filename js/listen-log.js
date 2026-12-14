@@ -71,7 +71,17 @@ firetable.listenLog = (function () {
     if (c.t) entry.t = c.t;
     if (c.d > 0 && c.d <= 86400) entry.d = Math.round(c.d);
     if (c.dj) entry.dj = c.dj;
-    c.ref.set(entry).catch(function (err) { c.ref = null; firetable.debug && console.log("[listen-log] save:", err && err.message); });
+    // Refused (a device whose clock runs more than ten minutes fast: the rules
+    // take no start time in the future): it isn't asked again for this song,
+    // and its week gives back what's added below. Asked again on every tick,
+    // it was a refused write every five seconds and a song more each time.
+    var w = c.w, h = c.savedH;
+    c.ref.set(entry).catch(function (err) {
+      c.ref = null;
+      c.refused = true;
+      addToWeek(w, -1, -h);
+      firetable.debug && console.log("[listen-log] save:", err && err.message);
+    });
     addToWeek(c.w, 1, c.savedH);
   }
 
@@ -105,7 +115,7 @@ firetable.listenLog = (function () {
     else if (S.lastKey === p.key) S.cur.h += Math.min(elapsed, document.hidden ? 65 : 10);
     S.lastKey = p.key;
     var c = S.cur;
-    if (!c.ref && c.h >= Math.min(COUNT_AFTER, c.d > 0 ? c.d * 0.9 : COUNT_AFTER)) save(c);
+    if (!c.ref && !c.refused && c.h >= Math.min(COUNT_AFTER, c.d > 0 ? c.d * 0.9 : COUNT_AFTER)) save(c);
     else if (c.ref && c.h - c.savedH >= UPDATE_EVERY) flush(c);
   }
 
