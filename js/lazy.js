@@ -103,7 +103,13 @@ var ftLazy = (function () {
     t.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  return { load: load, own: own, konami: konami, LIBS: LIBS };
+  /** An iPhone, iPod or iPad (an iPad says it's a Mac, but a Mac has no touch screen). */
+  function ios() {
+    var ua = navigator.userAgent || "";
+    return /\b(iPhone|iPad|iPod)\b/.test(ua) || (/\bMacintosh\b/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+
+  return { load: load, own: own, konami: konami, ios: ios, LIBS: LIBS };
 })();
 
 /*

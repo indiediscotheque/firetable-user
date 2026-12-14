@@ -18,10 +18,18 @@
  * start it. Once it was needed, it comes by itself for later songs held back
  * the same way, until it's closed.
  *
+ * One tap a visit should do: SoundCloud's widget plays every track through
+ * one <audio> of its own, which that tap frees, so the songs after it start
+ * when the site tells them to. Until that first tap an iPhone can't start
+ * it at all, so the first SoundCloud song of a visit isn't given the usual
+ * wait to start by itself: the card comes a moment after it loads
+ * (js/sc-watch.js, SC_FIRST_MS).
+ *
  * player.js loads this the first time it's needed (firetable.media.scTap),
  * then calls sync() on every change in the media state, tapped() for Listen
- * live, watch() when a preview or Discover loads a SoundCloud song, and
- * played() whenever the widget starts.
+ * live, and watch() when a preview or Discover loads a SoundCloud song;
+ * js/sc-watch.js calls played() once the widget is really sounding (the
+ * widget saying "play" isn't that: it says so before the phone lets it).
  */
 firetable.scTap = (function () {
   "use strict";
@@ -36,23 +44,21 @@ firetable.scTap = (function () {
   var lastPlay = 0, lastAsk = 0;
   var timer = null;
 
-  /** An iPhone, iPod or iPad (an iPad says it's a Mac, but a Mac has no touch screen). */
-  function ios() {
-    var ua = navigator.userAgent || "";
-    return /\b(iPhone|iPad|iPod)\b/.test(ua) || (/\bMacintosh\b/.test(ua) && navigator.maxTouchPoints > 1);
+  /** The card's stylesheet (once). With it the widget is drawn at its own size, out of sight, not display: none. */
+  function styles() {
+    if (document.getElementById("sc-tap-css")) return;
+    var meta = document.querySelector('meta[name="sc-tap-css"]');
+    var css = document.createElement("link");
+    css.id = "sc-tap-css";
+    css.rel = "stylesheet";
+    css.href = meta ? meta.content : "css/sc-tap.css";
+    document.head.appendChild(css);
   }
 
   /** The card, made the first time (with its stylesheet). */
   function el() {
     if (card) return card;
-    if (!document.getElementById("sc-tap-css")) {
-      var meta = document.querySelector('meta[name="sc-tap-css"]');
-      var css = document.createElement("link");
-      css.id = "sc-tap-css";
-      css.rel = "stylesheet";
-      css.href = meta ? meta.content : "css/sc-tap.css";
-      document.head.appendChild(css);
-    }
+    styles();
     card = document.createElement("section");
     card.id = "scTap";
     card.setAttribute("aria-label", "Start SoundCloud");
@@ -137,7 +143,7 @@ firetable.scTap = (function () {
   function tapped() {
     clearTimeout(timer);
     lastAsk = Date.now();
-    if (ios()) return show("room");
+    if (ftLazy.ios()) return show("room");
     timer = setTimeout(function () {
       if (!startedSinceAsked()) show("room");
     }, api.TAP_MS);
@@ -151,9 +157,11 @@ firetable.scTap = (function () {
   function watch(id) {
     clearTimeout(timer);
     lastAsk = Date.now();
+    // (an iPhone that hasn't played SoundCloud yet this visit can't start it: no need to wait as long)
+    var fresh = ftLazy.ios() && !firetable.media.scPlayed;
     timer = setTimeout(function () {
       if (!startedSinceAsked() && firetable.preview === id) show(id);
-    }, api.PREVIEW_MS);
+    }, fresh ? Math.min(api.PREVIEW_MS, api.FIRST_MS) : api.PREVIEW_MS);
   }
 
   /** The widget started playing: the card has done its job. */
@@ -163,13 +171,17 @@ firetable.scTap = (function () {
     else clearTimeout(timer);
   }
 
-  needed = ios(); // there Listen live can never start SoundCloud, so the card comes as soon as a song is held back
+  needed = ftLazy.ios(); // there Listen live can never start SoundCloud, so the card comes as soon as a song is held back
+  // ...and it will come: with its stylesheet here first, the widget lays itself out at the size the card shows it
+  if (needed) styles();
 
   api = {
     /** How long after Listen live, or a preview's load, SoundCloud may take to start before its own button is offered */
     TAP_MS: 3000,
     PREVIEW_MS: 4000,
-    sync: sync, tapped: tapped, watch: watch, played: played, hide: hide, ios: ios,
+    /** ...and a preview's on an iPhone or iPad that hasn't played SoundCloud yet this visit */
+    FIRST_MS: 1500,
+    sync: sync, tapped: tapped, watch: watch, played: played, hide: hide,
     /** The widget couldn't play the song (removed, private…): as if it had started, the card has nothing to do */
     failed: played,
     /** What the card is up for ("room", a preview's id) or null; for the tests */
