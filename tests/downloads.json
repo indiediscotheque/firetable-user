@@ -112,12 +112,12 @@
     "reads": {}
   },
   "visitor: a song change": {
-    "bytes": 1215,
+    "bytes": 1222,
     "connections": 0,
     "parts": {
-      "songToPlay": 331,
-      "songHistory": 240,
-      "tagUpdate": 149,
+      "songToPlay": 333,
+      "songHistory": 243,
+      "tagUpdate": 151,
       "table": 127,
       "songBpm": 98,
       "(protocol)": 88,
@@ -138,10 +138,10 @@
     "reads": {}
   },
   "visitor: back again": {
-    "bytes": 47404,
+    "bytes": 47411,
     "connections": 1,
     "parts": {
-      "songHistory": 29755,
+      "songHistory": 29758,
       "users": 8570,
       "(protocol)": 3012,
       "discover/new": 1646,
@@ -149,9 +149,9 @@
       "newMusic": 1004,
       "discover/lib": 626,
       "discover/charts": 476,
-      "songToPlay": 331,
+      "songToPlay": 333,
       "discover/themes": 157,
-      "tagUpdate": 149,
+      "tagUpdate": 151,
       "table": 127,
       "songBpm": 98,
       "discover/chartIds": 80,
@@ -202,12 +202,12 @@
     }
   },
   "member: first visit": {
-    "bytes": 96253,
+    "bytes": 96259,
     "connections": 1,
     "parts": {
       "songHistory": 29808,
       "queues": 26858,
-      "(protocol)": 12425,
+      "(protocol)": 12431,
       "chatData": 10150,
       "users": 9187,
       "discover/new": 1646,
@@ -358,12 +358,12 @@
     "reads": {}
   },
   "member: a song change": {
-    "bytes": 1163,
+    "bytes": 1170,
     "connections": 0,
     "parts": {
-      "songToPlay": 331,
-      "songHistory": 240,
-      "tagUpdate": 149,
+      "songToPlay": 333,
+      "songHistory": 243,
+      "tagUpdate": 151,
       "table": 127,
       "songBpm": 98,
       "(protocol)": 90,
@@ -390,12 +390,12 @@
     "reads": {}
   },
   "member: back again": {
-    "bytes": 96918,
+    "bytes": 96931,
     "connections": 1,
     "parts": {
-      "songHistory": 29755,
+      "songHistory": 29758,
       "queues": 26858,
-      "(protocol)": 12322,
+      "(protocol)": 12328,
       "chatData": 10277,
       "users": 9783,
       "discover/new": 1646,
@@ -404,10 +404,10 @@
       "newMusic": 1004,
       "discover/lib": 626,
       "discover/charts": 476,
-      "songToPlay": 331,
+      "songToPlay": 333,
       "playlists": 250,
       "discover/themes": 157,
-      "tagUpdate": 149,
+      "tagUpdate": 151,
       "table": 127,
       "songBpm": 98,
       "discover/chartIds": 80,
@@ -487,11 +487,11 @@
     }
   },
   "member: back again, another list open": {
-    "bytes": 73873,
+    "bytes": 73886,
     "connections": 1,
     "parts": {
-      "songHistory": 29755,
-      "(protocol)": 12321,
+      "songHistory": 29758,
+      "(protocol)": 12327,
       "chatData": 10277,
       "users": 9783,
       "queues": 3601,
@@ -502,9 +502,9 @@
       "discover/lib": 626,
       "discover/charts": 476,
       "playlists": 463,
-      "songToPlay": 331,
+      "songToPlay": 333,
       "discover/themes": 157,
-      "tagUpdate": 149,
+      "tagUpdate": 151,
       "table": 127,
       "songBpm": 98,
       "discover/chartIds": 80,
@@ -774,14 +774,14 @@
     "reads": {}
   },
   "…looked at again": {
-    "bytes": 16526,
+    "bytes": 16533,
     "connections": 1,
     "parts": {
       "users": 8769,
-      "songHistory": 5708,
+      "songHistory": 5711,
       "(protocol)": 1216,
-      "songToPlay": 331,
-      "tagUpdate": 149,
+      "songToPlay": 333,
+      "tagUpdate": 151,
       "table": 127,
       "songBpm": 98,
       "colors": 79,
@@ -815,19 +815,53 @@
     },
     "reads": {}
   },
-  "visitor: an hour left open, nothing happening": {
+  "visitor: an hour left open, the room quiet": {
     "bytes": 0,
     "connections": 0,
     "parts": {},
     "listens": {},
     "reads": {}
   },
-  "member: an hour left open, nothing happening": {
-    "bytes": 5798,
+  "visitor: an hour in the room, 15 songs": {
+    "bytes": 15966,
     "connections": 0,
     "parts": {
-      "(protocol)": 5665,
+      "songToPlay": 5000,
+      "songHistory": 3645,
+      "tagUpdate": 2270,
+      "table": 1918,
+      "songBpm": 1470,
+      "songFires": 810,
+      "playdex": 686,
+      "(protocol)": 88,
+      "colors": 79
+    },
+    "listens": {
+      "/discover/play/$song": 1
+    },
+    "reads": {}
+  },
+  "member: an hour left open, the room quiet": {
+    "bytes": 764,
+    "connections": 0,
+    "parts": {
+      "(protocol)": 631,
       "users": 133
+    },
+    "listens": {},
+    "reads": {}
+  },
+  "member: an hour in the room, 15 songs": {
+    "bytes": 22295,
+    "connections": 0,
+    "parts": {
+      "(protocol)": 7246,
+      "songToPlay": 5000,
+      "songHistory": 3705,
+      "tagUpdate": 2270,
+      "table": 1918,
+      "songBpm": 1470,
+      "playdex": 686
     },
     "listens": {},
     "reads": {}

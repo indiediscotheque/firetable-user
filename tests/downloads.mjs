@@ -6,9 +6,9 @@
 // visitor and as a member, and measures what the database sends
 // (db-meter.mjs): on a first visit, on coming back, while the page just sits
 // there as things happen in the room (someone arrives, a chat line, a song
-// change…), and left open for an hour with nothing happening (what the site
-// asks for by itself, on its timers). Each is held to what's recorded in
-// downloads.json:
+// change…), and left open for an hour (what the site asks for by itself, on
+// its timers, with the room quiet; and an hour of fifteen songs). Each is
+// held to what's recorded in downloads.json:
 //   - its bytes (a few percent of slack for timestamps)
 //   - exactly which parts of the database it listens to and reads
 // So a change that makes every visit download more, or makes every browser
@@ -80,11 +80,17 @@ data.queues[me.uid] = Object.fromEntries(Array.from({ length: BUSY.queue }, (_, 
 await put("/", data);
 
 // ── what happens in the room while a page sits there ────────────────────────
-const nextSong = () => {
-  const at = Date.now();
-  return { type: 1, cid: VIDS[4], title: "Next One", artist: "Another Artist", started: at, duration: 240, djid: "dj2", djname: "dj2",
-    url: "https://www.youtube.com/watch?v=" + VIDS[4], image: art(VIDS[4]), postedDate: at };
-};
+/** What the bot writes as one song ends and the next starts (firetable-hostbot app.js): song `i` of the night, started at `at`. */
+function songChange(i, at) {
+  const cid = VIDS[(i + 4) % VIDS.length], dj = i % 2 ? "dj1" : "dj2";
+  const song = { type: 1, cid, title: "Next One " + i, artist: "Another Artist", started: at, duration: 240, djid: dj, djname: dj,
+    url: "https://www.youtube.com/watch?v=" + cid, image: art(cid), postedDate: at };
+  return patch("/", { songToPlay: song, playdex: i % 2, table: [{ name: "dj1", id: "dj1", plays: 2 + i }, { name: "dj2", id: "dj2", plays: 1 + i }],
+    songBpm: { started: at, bpm: 121, src: "deezer" }, songFires: null,
+    tagUpdate: { cid, adamData: { track_name: song.title, artist: song.artist, playcount: 12 } },
+    ["songHistory/zNew" + pad(i)]: { type: 1, cid: "dQw4w9WgXcQ", artist: "Smoke Artist", title: "Smoke Song", dj: "dj1", djid: "dj1", when: at, img: art("dQw4w9WgXcQ") },
+    "stage/online": BUSY.online + 6, colors: { color: "#1c5fcc", txt: "#fff" } });
+}
 const EVENTS = [
   ["someone arrives", () => put("/users/late/status", true)],
   ["they look at another tab", () => put("/users/late/idle", { isIdle: true, audio: 1, since: Date.now() })],
@@ -92,15 +98,7 @@ const EVENTS = [
   ["someone types", async () => { await put("/typing/guest001", { name: "guest_001", at: Date.now() }); await sleep(400); await put("/typing/guest001", null); }],
   ["a chat line", () => patch("/", { "chatData/lineNew": { id: "guest002", name: "guest_002", txt: "one more line, about as long as a chat line usually is", time: Date.now(), feedID: "feedNew" }, "chatFeed/feedNew": { chatID: "lineNew" } })],
   ["a reaction to it", () => put("/chatData/lineNew/reactions/1f525/guest003", true)],
-  // what the bot writes as one song ends and the next starts (firetable-hostbot app.js)
-  ["a song change", async () => {
-    const song = nextSong();
-    await patch("/", { songToPlay: song, playdex: 1, table: [{ name: "dj1", id: "dj1", plays: 2 }, { name: "dj2", id: "dj2", plays: 1 }],
-      songBpm: { started: song.started, bpm: 121, src: "deezer" }, songFires: null,
-      tagUpdate: { cid: song.cid, adamData: { track_name: song.title, artist: song.artist, playcount: 12 } },
-      "songHistory/zNew": { type: 1, cid: "dQw4w9WgXcQ", artist: "Smoke Artist", title: "Smoke Song", dj: "dj1", djid: "dj1", when: song.started, img: art("dQw4w9WgXcQ") },
-      "stage/online": BUSY.online + 6, colors: { color: "#1c5fcc", txt: "#fff" } });
-  }],
+  ["a song change", () => songChange(1, Date.now())],
   ["the bot's heartbeat", () => put("/botSeen", Date.now())]
 ];
 
@@ -144,7 +142,9 @@ async function open(address, { userAgent, clock } = {}) {
   await cachePictures(context);
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("  page error (" + address + "): " + e.message));
-  if (clock) await page.clock.install(); // the page's timers on a clock the test can run ahead
+  // the page's timers on a clock the test can run ahead: it starts two hours back, so that run
+  // ahead it's never past the database's own time (the rules refuse a time from the future)
+  if (clock) await page.clock.install({ time: new Date(Date.now() - 125 * 60000) });
   const m = meter(page);
   await useAuthEmulator(page);
   await openPage(page, SITE + address);
@@ -199,12 +199,26 @@ async function visit(who) {
   await context.close();
 }
 
+/** The hour runs on the page's own clock, in seconds: five minutes at a time, with a moment for what was asked to come back. */
+async function runAhead(page, minutes) {
+  for (let done = 0; done < minutes; done += Math.min(5, minutes - done)) {
+    await page.clock.runFor(Math.min(5, minutes - done) * 60000);
+    await sleep(400);
+  }
+}
+
 /**
- * A page left open for an hour with nothing happening in the room: what the
- * site asks for by itself, on its timers (the hour runs in seconds, on the
- * page's own clock). A read on a timer costs every open page, all day.
+ * A page left open for an hour: what the site asks for by itself, on its
+ * timers, and what an hour of the room costs each open page. A read on a
+ * timer, or a little more a song, is paid by every open page all day.
+ * - the room quiet (nobody on the decks), so nothing happens at all
+ * - fifteen songs, as the bot writes them. A member's listening log
+ *   (js/listen-log.js) writes only while a player really sounds, which
+ *   differs from one machine to the next, so here the room counts as
+ *   sounding whenever it has a song.
  */
 async function leftOpen(who) {
+  await put("/songToPlay", null);
   const { context, page, m } = await open("", { clock: true });
   if (who === "member") {
     await logInAs(page, me.email, PASSWORD, me.uid);
@@ -212,12 +226,18 @@ async function leftOpen(who) {
   }
   await settled(m, { quiet: 4000 });
   m.take();
-  for (let i = 0; i < 12; i++) {
-    await page.clock.runFor(5 * 60000);
-    await sleep(400); // what the timers asked for comes back
+  await runAhead(page, 60);
+  await settled(m, { quiet: 2000 });
+  got[who + ": an hour left open, the room quiet"] = scene(m.take());
+
+  await page.evaluate(() => { firetable.lastfm._hearing = () => firetable.lastfm._livePlay(); });
+  for (let i = 0; i < 15; i++) {
+    await songChange(i, await page.evaluate(() => ftapi.now())); // the room's time, as this page has it
+    await settled(m, { quiet: 600, most: 5000 });
+    await runAhead(page, 4);
   }
   await settled(m, { quiet: 2000 });
-  got[who + ": an hour left open, nothing happening"] = scene(m.take());
+  got[who + ": an hour in the room, 15 songs"] = scene(m.take());
   await context.close();
 }
 

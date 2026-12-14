@@ -37,7 +37,7 @@ Firebase's free plan gives the room's database 10 GB of downloads a month, 1 GB 
 - What changes rarely and is the same for everyone belongs in a file on the web host (the library's pages, `music/lib/`), not in a read of the database.
 - A query needs its `.indexOn` in the hostbot's `firebase-rules.json`: without one the database sends the whole list and the browser picks from it.
 - Something written often is sent to every page following it. Write the field that changed, not the whole object, and nothing on a timer that every page follows.
-- Nothing reads the database on a timer: follow it, or read it when it's shown. The suite's "an hour left open" runs the page's timers for an hour and records what they ask for (a visitor's page: nothing).
+- Nothing reads the database on a timer: follow it, or read it when it's shown. The suite's "an hour left open" runs the page's timers for an hour and records what they ask for (a visitor's page: nothing), and a write the rules refuse is never asked again on a timer.
 - Never take a listener off and put it back on the same path: put the new one on first (`ftapi.followList`), or the database sends it all again.
 - `js/ft-connection.js` keeps robots and pages nobody is looking at from connecting. A read made outside the Firebase SDK (`fetch` of a `.json` address) waits for `ftapi.connection.whenOpen()`.
 

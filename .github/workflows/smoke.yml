@@ -14,8 +14,8 @@
 #   or read the rules refuse
 # - downloads: what a visit downloads from the database (a first visit, a
 #   return, a library page as a person and as a search engine's robot, what
-#   an open page is sent as the room goes on, and what it asks for by itself
-#   in an hour left open), measured under the
+#   an open page is sent as the room goes on, and an hour left open: what it
+#   asks for by itself, and what fifteen songs cost it), measured under the
 #   hostbot's rules and held to tests/downloads.json. Fails when a visit
 #   downloads more, opens another connection or follows something new
 # Run the same locally (Java 21 needed):
