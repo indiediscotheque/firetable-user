@@ -42,8 +42,9 @@ firetable.scAudio = (function () {
   var handlers = {};
   /** SoundCloud's widget, behind this for what the <audio> can't play: how to make it, it, and whether it's ready */
   var makeFrame = null, widget = null, widgetReady = false, widgetNext = null;
-  /** The current track is on the <audio> (or its address is on its way), not in the widget */
-  var native = true;
+  /** The current track is on the <audio> (or its address is on its way), not in the widget. Not before start():
+      a visit whose widget was made before this file came keeps the widget, and the card with it. */
+  var native = false;
   /** The track on the <audio>, and when its address was fetched */
   var cur = { cid: null, at: 0 };
   /** Counts loads: an older one's answer is dropped */

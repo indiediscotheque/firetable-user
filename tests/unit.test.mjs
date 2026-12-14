@@ -2054,6 +2054,7 @@ test("SoundCloud in the site's own <audio>: it stands in for the widget, song af
     const events = [];
     const heard = async (name) => { const ok = await until(() => events.includes(name)); events.length = 0; return ok; };
     const ask = (fn) => new Promise((ok) => fn(ok));
+    const idle = A.native(); // not standing in yet (the widget was made before this file came): the card is still the widget's
     // as firetable.media.scLoad does: the first track, then READY binds the rest and plays
     const w = A.start(track(101), { auto_play: true, callback() {} }, frame);
     let ready = 0;
@@ -2119,10 +2120,11 @@ test("SoundCloud in the site's own <audio>: it stands in for the widget, song af
     w.pause();
     firetable.scProxyDown = wasDown;
     delete firetable.scAudio; // the other tests' SoundCloud is the widget
-    return { first, at, seekSaysPlay, muted, next, same, paused, resumed, widget, back, stray, refusedAgain, finished, broken, down };
+    return { idle, first, at, seekSaysPlay, muted, next, same, paused, resumed, widget, back, stray, refusedAgain, finished, broken, down };
   });
   await page.unroute("**/api/soundcloud.php*");
   await page.unroute("**/sc-media/*.wav");
+  assert.equal(r.idle, false);
   assert.deepEqual(r.first, { played: true, ready: 1, file: "101.wav", paused: false, native: true, vol: 0.8, widgets: 0 });
   assert.deepEqual(r.at, { pos: 3, len: 10, paused: false });
   assert.equal(r.seekSaysPlay, false);
