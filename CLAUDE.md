@@ -30,6 +30,17 @@ New code stays small, and the big files only shrink. The limit is ESLint's `max-
 - The files already over (`discover.js` at about 4,100 lines, `playlist.js`, `ui.js`, `ttskin.js`, `firetable.js`, `room.js`, `chat.js` and others) keep today's size as their cap, and so does their count of long functions (`tools/line-limits.json`; lint shows those functions as warnings). When you're changing one substantially anyway, move a self-contained part out (with its tests passing) instead of adding to it. Never in a sweeping rewrite.
 - `tools/line-limits.mjs` (lint) fails when a file or its long-function count grows, and when one shrinks without the record being lowered (`node tools/line-limits.mjs --write`, committed in the same pull request).
 
+## Database downloads
+Firebase's free plan gives the room's database 10 GB of downloads a month, 1 GB stored and 100 connections at once, and counts every byte it sends to every open page; past the limit the database is switched off until the month ends. The hostbot's **Database usage** workflow reads the real figures daily and fails when the month is heading over.
+- `tests/downloads.mjs` (the `downloads` browser suite) measures what a visit downloads and holds it to `tests/downloads.json`: bytes, connections, and exactly what each kind of visit listens to and reads. When it fails, make the change lighter; record a new figure (`cd tests && npm run downloads -- --write`) only for a change that's meant to download more, saying why in the pull request.
+- Download only what's shown, when it's shown: follow a thing from the page or panel that shows it (and let go when it closes), ask for the newest few with `limitToLast` and the rest on scroll, and never follow a whole collection to count it or pick from it (ask the hostbot to keep the sum, as `grabCount` and `stage` are).
+- What changes rarely and is the same for everyone belongs in a file on the web host (the library's pages, `music/lib/`), not in a read of the database.
+- A query needs its `.indexOn` in the hostbot's `firebase-rules.json`: without one the database sends the whole list and the browser picks from it.
+- Something written often is sent to every page following it. Write the field that changed, not the whole object, and nothing on a timer that every page follows.
+- Nothing reads the database on a timer: follow it, or read it when it's shown. The suite's "an hour left open" runs the page's timers for an hour and records what they ask for (a visitor's page: nothing).
+- Never take a listener off and put it back on the same path: put the new one on first (`ftapi.followList`), or the database sends it all again.
+- `js/ft-connection.js` keeps robots and pages nobody is looking at from connecting. A read made outside the Firebase SDK (`fetch` of a `.json` address) waits for `ftapi.connection.whenOpen()`.
+
 ## The interface's floor
 `tools/ui-tells.mjs` (lint) fails on a placeholder-only label, an image without `alt`, an unreachable `role="button"`, a focus outline removed with nothing in its place, disabled zoom, `transition: all`, endless animation without a reduced-motion rule, "Oops"/"Something went wrong", and buzzwords. Fix the cause; mark a real exception where it is with `ui-tells-ok: <rule>: why`. A load that failed is never shown as "nothing here": say what failed and offer to try again (Discover's `failNote`, `ytAPI`'s `error`).
 

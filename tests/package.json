@@ -1,7 +1,7 @@
 {
   "name": "firetable-user-tests",
   "private": true,
-  "description": "Browser tests for the site, never deployed: unit tests of its own functions and of its analytics tag, a smoke test against a local database emulator, and its reads and writes against the hostbot's real database rules, all in Chromium under the real Content-Security-Policy from .htaccess.",
+  "description": "Browser tests for the site, never deployed: unit tests of its own functions and of its analytics tag, a smoke test against a local database emulator, its reads and writes against the hostbot's real database rules, and what a visit downloads from the database against a recorded budget, all in Chromium under the real Content-Security-Policy from .htaccess.",
   "scripts": {
     "unit": "node --test unit.test.mjs analytics.test.mjs rail.test.mjs find.test.mjs lib.test.mjs moderation.test.mjs link-guard.test.mjs",
     "smoke": "firebase emulators:exec --only database --project demo-smoke \"node smoke.mjs\"",
@@ -10,6 +10,7 @@
     "reach": "firebase emulators:exec --only database,auth --project demo-reach \"node reach.mjs\"",
     "a11y": "firebase emulators:exec --only database,auth --project demo-a11y \"node a11y.mjs\"",
     "countdown": "firebase emulators:exec --only database --project demo-countdown \"node countdown.mjs\"",
+    "downloads": "firebase emulators:exec --only database,auth --project demo-downloads \"node downloads.mjs\"",
     "avatars": "node avatars.mjs"
   },
   "devDependencies": {

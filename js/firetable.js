@@ -233,6 +233,7 @@ ftapi.init = function(firebaseConfig) {
 
   // init firebase app
   firebase.initializeApp(firebaseConfig, "firetable");
+  ftapi.connection.start(firebaseConfig); // a robot's page, or one nobody has looked at yet, waits for a person (js/ft-connection.js)
 
   // Track how far this device's clock is from Firebase's, so song positions
   // and timers don't drift on devices whose clock is off.
@@ -533,16 +534,11 @@ ftapi.init = function(firebaseConfig) {
         */
         ftapi.lookup.selectedList(function(data) {
           ftapi.selectedListThing = data;
-          ftapi.queueRef = ftapi.lookup.listRef(data);
-
-          // set up queueBind
-          ftapi.queueBind = ftapi.queueRef.on('value', function(dataSnapshot) {
-            var data = dataSnapshot.val();
-            if (!data) data = {};
-            ftapi.queue = data;
-            ftapi.events.emit("playlistChanged", data, ftapi.selectedListThing);
-          });
-
+          // The list this device had open is the one the page shows a moment
+          // later (js/users.js loadPlaylists): followed from the start, the
+          // list you DJ from isn't downloaded first for nobody to see.
+          var open = ftapi.listOpenHere();
+          ftapi.followList(open || data, function() { return open || ftapi.selectedListThing; });
         });
 
         // set username if needed

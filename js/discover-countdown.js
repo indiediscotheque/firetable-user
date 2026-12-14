@@ -121,7 +121,9 @@ firetable.discoverCountdown = (function () {
     if (S.yearsAsked) return;
     S.yearsAsked = true;
     var url = restUrl("countdown/years", { shallow: "true" });
-    (url ? fetch(url, { cache: "no-cache" }).then(function (r) {
+    var ask = function () { return fetch(url, { cache: "no-cache" }); };
+    // (a page whose connection waits for a person asks then: js/ft-connection.js)
+    (url ? (ftapi.connection.held() ? ftapi.connection.whenOpen().then(ask) : ask()).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }) : Promise.reject(new Error("no database address in config.js"))).then(function (got) {
