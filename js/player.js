@@ -579,11 +579,16 @@ firetable.media = {
     if (pv && !firetable.disableMediaPlayback) firetable.media.scTap(function (t) { t.watch(pv); });
     if (firetable.scwidget) return firetable.scwidget.load(url, opts);
     if (typeof SC === "undefined" || !SC.Widget || ftPopout) return; // SoundCloud's script was blocked, or a popped-out chat
-    var iframe = document.getElementById("sc-widget");
-    var params = new URLSearchParams({ url: url, show_artwork: "false" });
-    Object.keys(opts).forEach(function (k) { if (k !== "callback") params.set(k, String(opts[k])); });
-    iframe.src = "https://w.soundcloud.com/player/?" + params.toString();
-    var w = firetable.scwidget = SC.Widget(iframe);
+    /** SoundCloud's widget, pointed at a track. */
+    var frame = function (u, o) {
+      var iframe = document.getElementById("sc-widget");
+      var params = new URLSearchParams({ url: u, show_artwork: "false" });
+      Object.keys(o).forEach(function (k) { if (k !== "callback") params.set(k, String(o[k])); });
+      iframe.src = "https://w.soundcloud.com/player/?" + params.toString();
+      return SC.Widget(iframe);
+    };
+    // an iPhone or iPad: the site's own <audio> stands in (js/sc-audio.js), the widget behind it for what it can't play
+    var w = firetable.scwidget = firetable.scAudio ? firetable.scAudio.start(url, opts, frame) : frame(url, opts);
     w.bind(SC.Widget.Events.READY, function () {
       // When a SC track starts playing, apply volume + seek
       w.bind(SC.Widget.Events.PLAY, function () {

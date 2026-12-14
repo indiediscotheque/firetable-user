@@ -13,7 +13,7 @@ Steps for first time setup (running a firetable room locally) can be found [here
 
 ## soundcloud
 **How it works today (no SoundCloud app, nothing paid), and it should stay this way:**
-- Playing SoundCloud tracks uses SoundCloud's embeddable player, which needs no key.
+- Playing SoundCloud tracks uses SoundCloud's embeddable player, which needs no key. On an iPhone or iPad the site can't start that player (the phone plays sound only after a tap on the page that makes it, and the player is SoundCloud's page, not this one), so when a SoundCloud song is held back the player itself comes up as a card with its own play button (`js/sc-tap.js`); once tapped it plays on out of sight.
 - Pasted soundcloud.com links and playlist imports work through the legacy resolver (`SC_RESOLVE_URL` / `SC_PROXY_URL` in `js/constants.js`). Keyword search shows a message asking for a link.
 - The hostbot checks each SoundCloud track before it plays with SoundCloud's own web API and a client id (`SOUNDCLOUD_KEY` in the bot's `.env`; see "soundcloud" in the firetable-hostbot README).
 
@@ -27,6 +27,7 @@ If the room gets a registered SoundCloud app (SoundCloud reviews app requests; d
 - the file is git-ignored and the deploy never uploads or overwrites it
 - the proxy only answers this site's pages (plus any `allowed_origins` you list) and rate-limits each visitor IP (default 120 requests per 10 minutes, set with `rate_limit`); see the example config
 - check `https://<your site>/api/soundcloud.php?action=tracks&ids=13158665` answers with JSON instead of `501`; keyword search then works
+- optional, for iPhones and iPads: check `https://<your site>/api/soundcloud.php?action=stream&id=13158665&hls=1` answers with a `url`, then set `soundcloudOwnAudio: true` in `config.js`. SoundCloud songs then play there in the site's own `<audio>` (`js/sc-audio.js`), from the signed address the proxy gets from SoundCloud's API, so after one tap anywhere on the site they start by themselves, song after song, as on a computer; they keep playing with the phone locked, and Mute works. A track SoundCloud only offers a preview of still goes to its own player and the card. Nothing changes on other devices. Not yet tried against SoundCloud's live API or on a real iPhone (the room has had no app): try it before leaving it on, and take the line out again to go back.
 - for the bot, add the same values to its `.env` as `SOUNDCLOUD_CLIENT_ID` / `SOUNDCLOUD_CLIENT_SECRET` and restart it (firetable-hostbot README, "soundcloud")
 
 Without it, pasted soundcloud.com links and playlist imports still work through the legacy resolver; keyword search shows a message asking for a link. Keep the legacy resolver either way: it's the fallback when the proxy can't help.

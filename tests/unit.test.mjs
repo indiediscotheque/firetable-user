@@ -1959,7 +1959,7 @@ test("a SoundCloud song held back: SoundCloud's own play button comes up on a ca
     const as = (ua, touch) => {
       Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
       Object.defineProperty(navigator, "maxTouchPoints", { value: touch, configurable: true });
-      const yes = t.ios();
+      const yes = ftLazy.ios();
       delete navigator.userAgent; delete navigator.maxTouchPoints;
       return yes;
     };
@@ -1991,6 +1991,204 @@ test("a SoundCloud song held back: SoundCloud's own play button comes up on a ca
   assert.deepEqual(r.previewPlayed, down);
   assert.deepEqual(r.failed, down);
   assert.deepEqual(r.ios, [true, true, false, false]);
+});
+
+// ─── SoundCloud in the site's own <audio> (js/sc-audio.js) ───────────────────
+
+/** Ten seconds of silence as a WAV (8 kHz, 8 bits, mono), for the <audio> to play. */
+const quietWav = (() => {
+  const n = 80000, b = Buffer.alloc(44 + n, 128);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34);
+  b.write("data", 36); b.writeUInt32LE(n, 40);
+  return b;
+})();
+
+/**
+ * api/soundcloud.php?action=stream and SoundCloud's media, answered here:
+ * track 403 is one SoundCloud only previews, track 500's address doesn't play.
+ * @returns {Promise<string[]>} the track ids asked for, in order
+ */
+async function fakeStreams(pg, site) {
+  const asked = [];
+  await pg.route("**/api/soundcloud.php*", (route) => {
+    const q = new URL(route.request().url()).searchParams, id = q.get("id");
+    asked.push(q.get("action") + ":" + id);
+    if (id === "403") return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "SoundCloud only offers a preview of this track outside its own player." }) });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: site + "sc-media/" + id + ".wav", kind: "mp3" }) });
+  });
+  await pg.route("**/sc-media/*.wav", (route) => {
+    if (/\/500\.wav/.test(route.request().url())) return route.fulfill({ status: 404, body: "gone" });
+    const m = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || "");
+    const from = m ? Number(m[1]) : 0, to = m && m[2] ? Number(m[2]) : quietWav.length - 1;
+    route.fulfill({ status: m ? 206 : 200, contentType: "audio/wav", body: quietWav.subarray(from, to + 1),
+      headers: { "Accept-Ranges": "bytes", ...(m ? { "Content-Range": "bytes " + from + "-" + to + "/" + quietWav.length } : {}) } });
+  });
+  return asked;
+}
+
+// On an iPhone the site can't start SoundCloud's widget, so every SoundCloud song would need a tap
+// on SoundCloud's own play button. In the site's own <audio> (with a SoundCloud app's credentials
+// in the proxy, and config.js soundcloudOwnAudio) one song follows another by itself.
+test("SoundCloud in the site's own <audio>: it stands in for the widget, song after song, and the widget takes what it can't play", async () => {
+  const asked = await fakeStreams(page, SITE);
+  const r = await run(async () => {
+    await ftLazy.own("sc-audio-js", "js/sc-audio.js");
+    const A = firetable.scAudio, track = (id) => SC_API_TRACK_URL + id;
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const until = async (fn, ms = 8000) => { for (let t = 0; t < ms && !fn(); t += 25) await wait(25); return !!fn(); };
+    const wasDown = firetable.scProxyDown;
+    firetable.scProxyDown = false;
+    // SoundCloud's widget, as far as the stand-in uses it
+    const frames = [];
+    const frame = (url, opts) => {
+      const h = {}, w = { first: url.split("/").pop(), auto: !!opts.auto_play, calls: [],
+        bind(n, fn) { h[n] = fn; if (n === "ready") setTimeout(fn, 0); }, fire(n) { if (h[n]) h[n](); },
+        load(u, o) { w.calls.push("load:" + u.split("/").pop()); if (o && o.callback) o.callback(); },
+        play() { w.calls.push("play"); }, pause() { w.calls.push("pause"); }, seekTo(ms) { w.calls.push("seek:" + ms); },
+        setVolume(v) { w.calls.push("vol:" + v); }, getPosition(cb) { cb(1234); }, getDuration(cb) { cb(5678); }, isPaused(cb) { cb(false); } };
+      frames.push(w);
+      return w;
+    };
+    const events = [];
+    const heard = async (name) => { const ok = await until(() => events.includes(name)); events.length = 0; return ok; };
+    const ask = (fn) => new Promise((ok) => fn(ok));
+    // as firetable.media.scLoad does: the first track, then READY binds the rest and plays
+    const w = A.start(track(101), { auto_play: true, callback() {} }, frame);
+    let ready = 0;
+    w.bind("ready", () => { ready++; ["play", "finish", "error"].forEach((n) => w.bind(n, () => events.push(n))); w.setVolume(80); w.play(); });
+    const el = () => A.state().el;
+    const first = { played: await heard("play"), ready, file: el().src.split("/").pop(), paused: el().paused, native: A.native(), vol: el().volume, widgets: frames.length };
+    // where it is, how long it is, moving through it
+    w.seekTo(3000);
+    await until(() => el().currentTime >= 3);
+    const at = { pos: Math.floor(await ask(w.getPosition) / 1000), len: Math.round(await ask(w.getDuration) / 1000), paused: await ask(w.isPaused) };
+    events.length = 0; // (a seek isn't a start: the site isn't told the song plays again)
+    await wait(150);
+    const seekSaysPlay = events.includes("play");
+    // Mute: an iPhone ignores a page's volume, so silence is the <audio>'s own mute
+    w.setVolume(0);
+    const muted = el().muted;
+    w.setVolume(50);
+    // the next song, with no tap: it starts by itself
+    let called = 0;
+    w.load(track(102), { auto_play: true, callback() { called++; w.play(); } });
+    const next = { played: await heard("play"), file: el().src.split("/").pop(), called, unmuted: !el().muted };
+    // the same song again (Listen live, the reload button): it's here already, and the site still hears that it plays
+    w.load(track(102), { auto_play: true });
+    const same = await heard("play");
+    // pause and play (Discover's)
+    w.pause();
+    const paused = el().paused && await ask(w.isPaused);
+    w.play();
+    const resumed = await heard("play");
+    // a track SoundCloud only previews outside its player: the widget takes it, and its events pass through
+    w.load(track(403), { auto_play: true, callback() { called += 10; } });
+    await until(() => frames.length === 1 && !A.native());
+    await wait(30); // (the widget's READY)
+    frames[0].fire("play");
+    const widget = { native: A.native(), first: frames[0].first, auto: frames[0].auto, quiet: el().paused, played: await heard("play"), called,
+      pos: await ask(w.getPosition), calls: frames[0].calls.join() };
+    // back to a song that streams: the <audio> again, the widget stopped; its late events aren't the song's
+    frames[0].calls.length = 0;
+    w.load(track(104), { auto_play: true });
+    const back = { played: await heard("play"), native: A.native(), widgetCalls: frames[0].calls.join() };
+    frames[0].fire("finish");
+    await wait(30);
+    const stray = events.includes("finish");
+    // the previewed one again: straight to the widget, SoundCloud isn't asked twice
+    frames[0].calls.length = 0;
+    w.load(track(403), { auto_play: true });
+    const refusedAgain = frames[0].calls.join();
+    // a song's end
+    w.load(track(105), { auto_play: true });
+    await heard("play");
+    w.seekTo(9800);
+    const finished = await heard("finish");
+    // an address that doesn't play: asked for once more (they're short-lived), then the widget's
+    frames[0].calls.length = 0;
+    w.load(track(500), { auto_play: true });
+    await until(() => frames[0].calls.includes("load:500"));
+    const broken = { native: A.native(), calls: frames[0].calls.join() };
+    // the proxy not there (no SoundCloud app): everything is the widget's, as before
+    firetable.scProxyDown = true;
+    frames[0].calls.length = 0;
+    w.load(track(106), { auto_play: true });
+    const down = { native: A.native(), calls: frames[0].calls.join() };
+    w.pause();
+    firetable.scProxyDown = wasDown;
+    delete firetable.scAudio; // the other tests' SoundCloud is the widget
+    return { first, at, seekSaysPlay, muted, next, same, paused, resumed, widget, back, stray, refusedAgain, finished, broken, down };
+  });
+  await page.unroute("**/api/soundcloud.php*");
+  await page.unroute("**/sc-media/*.wav");
+  assert.deepEqual(r.first, { played: true, ready: 1, file: "101.wav", paused: false, native: true, vol: 0.8, widgets: 0 });
+  assert.deepEqual(r.at, { pos: 3, len: 10, paused: false });
+  assert.equal(r.seekSaysPlay, false);
+  assert.equal(r.muted, true);
+  assert.deepEqual(r.next, { played: true, file: "102.wav", called: 1, unmuted: true });
+  assert.equal(r.same, true);
+  assert.equal(r.paused, true);
+  assert.equal(r.resumed, true);
+  assert.deepEqual(r.widget, { native: false, first: "403", auto: true, quiet: true, played: true, called: 11, pos: 1234, calls: "vol:50,play" });
+  assert.deepEqual(r.back, { played: true, native: true, widgetCalls: "pause" });
+  assert.equal(r.stray, false);
+  assert.equal(r.refusedAgain, "load:403");
+  assert.equal(r.finished, true);
+  assert.deepEqual(r.broken, { native: false, calls: "pause,pause,load:500" });
+  assert.deepEqual(r.down, { native: false, calls: "load:106" });
+  assert.deepEqual(asked, ["stream:101", "stream:102", "stream:403", "stream:104", "stream:105", "stream:500", "stream:500"],
+    "one address a song; the same song and a refused one aren't asked for again; a broken one once more");
+});
+
+// What an iPhone does, as far as Chromium can be made to: no sound without a tap on the page. The
+// song waits; a tap anywhere starts it; after that the next one needs none. (Running a function
+// in the page counts as a tap to Chromium, so the page sets itself up and says where it is in its
+// console, and the only tap is the mouse's.)
+test("SoundCloud in the site's own <audio>: held back until a tap anywhere on the site, then it starts songs by itself", async () => {
+  const opts = launchOptions();
+  const strict = await chromium.launch({ ...opts, args: [...(opts.args || []), "--autoplay-policy=document-user-activation-required"] });
+  try {
+    const pg = await (await strict.newContext()).newPage();
+    const said = {};
+    const hear = (key) => new Promise((ok, no) => {
+      const t = setTimeout(() => no(new Error("the page never said " + key)), 30000);
+      const check = () => { if (key in said) { clearTimeout(t); ok(said[key]); } else setTimeout(check, 25); };
+      check();
+    });
+    pg.on("console", (m) => { const x = /^sc-test (\w+) (.*)$/.exec(m.text()); if (x) said[x[1]] = JSON.parse(x[2]); });
+    await fakeStreams(pg, SITE);
+    await pg.addInitScript(() => {
+      const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      const say = (key, what) => console.log("sc-test " + key + " " + JSON.stringify(what));
+      const events = [];
+      const heard = async () => { for (let t = 0; t < 8000 && !events.includes("play"); t += 25) await wait(25); return events.includes("play"); };
+      (async () => {
+        while (!(window.firetable && firetable.started && window.ftLazy && firetable.actions.scProxy)) await wait(50);
+        await ftLazy.own("sc-audio-js", "js/sc-audio.js");
+        firetable.scProxyDown = false;
+        const A = firetable.scAudio;
+        const w = A.start(SC_API_TRACK_URL + "201", { auto_play: true }, () => { throw new Error("no widget wanted"); });
+        w.bind("ready", () => { w.bind("play", () => events.push("play")); w.play(); });
+        while (!A.state().track) await wait(25);
+        await wait(400);
+        say("before", { tapped: navigator.userActivation.hasBeenActive, loaded: A.state().track, paused: await new Promise((ok) => w.isPaused(ok)), plays: events.length });
+        const started = await heard(); // the test taps
+        events.length = 0;
+        w.load(SC_API_TRACK_URL + "202", { auto_play: true }); // the room's next song: nobody taps
+        const next = await heard(), s = A.state();
+        say("after", { started, next, file: s.el.src.split("/").pop(), paused: s.el.paused, unlocked: s.unlocked });
+      })();
+    });
+    await openPage(pg, SITE);
+    assert.deepEqual(await hear("before"), { tapped: false, loaded: "201", paused: true, plays: 0 },
+      "no tap yet: the song is there but silent (the stage offers Listen live)");
+    await pg.mouse.click(5, 5); // anywhere at all
+    assert.deepEqual(await hear("after"), { started: true, next: true, file: "202.wav", paused: false, unlocked: true });
+  } finally {
+    await strict.close();
+  }
 });
 
 test("between songs, with the screen down: the video running out as its song ends isn't a stall, and only a SoundCloud song gets a cover", async () => {

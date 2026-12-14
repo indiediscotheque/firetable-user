@@ -103,8 +103,17 @@ var ftLazy = (function () {
     t.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  return { load: load, own: own, konami: konami, LIBS: LIBS };
+  /** An iPhone, iPod or iPad (an iPad says it's a Mac, but a Mac has no touch screen). */
+  function ios() {
+    var ua = navigator.userAgent || "";
+    return /\b(iPhone|iPad|iPod)\b/.test(ua) || (/\bMacintosh\b/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+
+  return { load: load, own: own, konami: konami, ios: ios, LIBS: LIBS };
 })();
+
+// SoundCloud through the site's own <audio> there (js/sc-audio.js), before the first song: where config.js turns it on
+if (ftLazy.ios() && typeof ftconfigs !== "undefined" && ftconfigs.soundcloudOwnAudio) ftLazy.own("sc-audio-js", "js/sc-audio.js").catch(function () {});
 
 /*
  * The Turntable theme's stand-in: the same calls as js/ttskin.js, and the

@@ -15,6 +15,11 @@
  *       → { "item": { ...playlist..., "tracks": [ ...playable tracks... ] } }
  *   ?action=tracks&ids=1,2,3                          (up to 50; broken-track check)
  *       → { "collection": [ ...the tracks that still exist... ] }
+ *   ?action=stream&id=123[&hls=1]                     (hls=1: the browser plays HLS itself)
+ *       → { "url": "https://…signed media address…", "kind": "hls"|"mp3" }
+ *         The track's sound, for the site's own <audio> on iPhones and iPads,
+ *         where SoundCloud's embedded player can't be started by the site
+ *         (js/sc-audio.js). 403 when SoundCloud offers only a preview of it.
  *
  * Errors come back as { "error": "message" } with a matching HTTP status;
  * 501 means the proxy has no credentials yet, 403 a request from another
@@ -36,7 +41,9 @@ const SC_MAX_QUERY_LEN = 200;
 const SC_PAGE_SIZE     = 200;   // playlist track page size
 const SC_MAX_TRACKS    = 2000;  // cap on tracks returned for one playlist import
 const SC_RATE_LIMIT    = [120, 600]; // default: 120 requests per 10 minutes per IP
-const SC_ACTION_COST   = ['search' => 1, 'resolve' => 1, 'playlist' => 5, 'tracks' => 2];
+const SC_ACTION_COST   = ['search' => 1, 'resolve' => 1, 'playlist' => 5, 'tracks' => 2, 'stream' => 1];
+const SC_STREAM_TTL    = 60;    // seconds one track's media address is reused: a new song is asked for by every iPhone in the room at once
+const SC_MEDIA_HOSTS   = '/(^|\.)(sndcdn\.com|soundcloud\.cloud|soundcloud\.com)$/';
 
 require __DIR__ . '/common.php';
 proxy_setup('soundcloud', 'SoundCloud', 'sc');
@@ -156,6 +163,101 @@ function is_api_url(string $url): bool
     return parse_url($url, PHP_URL_SCHEME) === 'https' && parse_url($url, PHP_URL_HOST) === 'api.soundcloud.com';
 }
 
+// ─── Streams ───────────────────────────────────────────────────────────────
+
+/**
+ * The stream to play, out of /tracks/{id}/streams' answer: AAC over HLS first
+ * (what SoundCloud keeps; a browser that plays HLS itself), then the MP3 file.
+ * Never the 30-second preview.
+ * @return array{kind: string, url: string}|null
+ */
+function pick_stream(array $streams, bool $hls): ?array
+{
+    $order = $hls
+        ? ['hls_aac_160_url' => 'hls', 'hls_aac_96_url' => 'hls', 'http_mp3_128_url' => 'mp3', 'hls_mp3_128_url' => 'hls']
+        : ['http_mp3_128_url' => 'mp3'];
+    foreach ($order as $key => $kind) {
+        $url = $streams[$key] ?? null;
+        if (is_string($url) && $url !== '') return ['kind' => $kind, 'url' => $url];
+    }
+    return null;
+}
+
+/** An https address on one of SoundCloud's own hosts (its API, its media CDNs). */
+function is_media_url(string $url): bool
+{
+    return parse_url($url, PHP_URL_SCHEME) === 'https'
+        && preg_match(SC_MEDIA_HOSTS, strtolower((string)parse_url($url, PHP_URL_HOST))) === 1;
+}
+
+/**
+ * Where a stream really plays from. The API's stream addresses need the
+ * token, which an <audio> can't send; asked with it, the API answers with a
+ * redirect to a signed, short-lived address on SoundCloud's media hosts that
+ * needs none. That address is what the browser gets.
+ */
+function media_location(array $creds, string $url): string
+{
+    for ($attempt = 0, $hops = 0; $hops < 4; ) {
+        if (!is_api_url($url)) {
+            if (is_media_url($url)) return $url;
+            throw new ProxyError('SoundCloud sent the stream somewhere unexpected.', 502);
+        }
+        $token = access_token($creds, $attempt > 0);
+        $res = http_request('GET', $url, ['Authorization: OAuth ' . $token, 'Range: bytes=0-1']);
+        if ($res['status'] === 401 && $attempt === 0) { $attempt++; continue; }
+        if ($res['status'] === 404) throw new ProxyError('Not found on SoundCloud (it may be private or deleted).', 404);
+        if ($res['status'] === 429) throw new ProxyError('SoundCloud rate limit reached. Try again later.', 429);
+
+        $next = null;
+        if (in_array($res['status'], [301, 302, 303, 307, 308], true) && $res['location']) {
+            $next = $res['location'];
+            if (str_starts_with($next, '/')) $next = SC_API_BASE . $next;
+        } elseif ($res['status'] >= 200 && $res['status'] < 300) {
+            // some answers carry the address in JSON instead of a redirect
+            $json = json_decode($res['body'], true);
+            $next = is_array($json) ? ($json['url'] ?? $json['location'] ?? null) : null;
+        }
+        if (!is_string($next) || $next === '') break;
+        $url = $next;
+        $hops++;
+    }
+    throw new ProxyError('SoundCloud did not say where this track plays from.', 502);
+}
+
+/**
+ * A track's media address, asked of SoundCloud at most once per SC_STREAM_TTL:
+ * when a song starts, every iPhone in the room asks at the same moment.
+ * @return array{url: string, kind: string}
+ */
+function track_stream(array $creds, string $id, bool $hls): array
+{
+    $path = cache_dir() . '/stream-' . $id . ($hls ? '-hls' : '-mp3') . '.json';
+    $cached = is_file($path) ? json_decode((string)@file_get_contents($path), true) : null;
+    if (is_array($cached) && ($cached['at'] ?? 0) > time() - SC_STREAM_TTL && !empty($cached['url'])) {
+        return ['url' => $cached['url'], 'kind' => $cached['kind']];
+    }
+
+    $streams = api_get($creds, '/tracks/' . $id . '/streams');
+    $pick = pick_stream($streams, $hls);
+    if (!$pick) {
+        throw !empty($streams['preview_mp3_128_url'])
+            ? new ProxyError('SoundCloud only offers a preview of this track outside its own player.', 403)
+            : new ProxyError('SoundCloud offers no stream this browser can play for this track.', 404);
+    }
+    $out = ['url' => media_location($creds, $pick['url']), 'kind' => $pick['kind']];
+
+    $old = umask(0077);
+    @file_put_contents($path, json_encode($out + ['at' => time()]), LOCK_EX);
+    umask($old);
+    if (random_int(1, 50) === 1) { // now and then, forget the old ones
+        foreach (glob(cache_dir() . '/stream-*.json') ?: [] as $f) {
+            if (filemtime($f) < time() - 3600) @unlink($f);
+        }
+    }
+    return $out;
+}
+
 /** Pull the item list out of either a plain array or a linked_partitioning page. */
 function collection_of(array $json): array
 {
@@ -259,6 +361,8 @@ function clamp_limit(mixed $raw): int
     return $n === false ? SC_DEFAULT_LIMIT : max(1, min(SC_MAX_LIMIT, $n));
 }
 
+if (PHP_SAPI === 'cli' && getenv('FIRETABLE_SC_TEST') === '1') return; // tools/soundcloud-test.php loads the functions alone
+
 proxy_run(function (): void {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') throw new ProxyError('Only GET is supported.', 405);
     check_caller();
@@ -324,6 +428,14 @@ proxy_run(function (): void {
             if (!preg_match('/^\d{1,20}(,\d{1,20}){0,49}$/', $ids)) throw new ProxyError('Invalid track ids.', 400);
             $json = api_get($creds, '/tracks', ['ids' => $ids, 'limit' => 50, 'linked_partitioning' => 'true']);
             respond(200, ['collection' => array_map('slim_track', collection_of($json))], 300);
+        }
+
+        case 'stream': {
+            // Where a track's sound plays from, for the site's own <audio>
+            // (iPhones and iPads). Signed and short-lived: never cached by the browser.
+            $id = (string)($_GET['id'] ?? '');
+            if (!preg_match('/^\d{1,20}$/', $id)) throw new ProxyError('Invalid track id.', 400);
+            respond(200, track_stream($creds, $id, ($_GET['hls'] ?? '') === '1'));
         }
 
         default:

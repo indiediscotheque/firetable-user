@@ -51,6 +51,8 @@ var ftconfigs = {
   // client secret on the server. See api/soundcloud-config.php.example.
   // soundcloudProxyURL: "https://example.com/api/soundcloud.php", // optional, only if the proxy lives on another host
   //                                                                  (then also add that host to connect-src in .htaccess)
+  // soundcloudOwnAudio: true, // optional, only once api/soundcloud.php has a SoundCloud app's credentials: on iPhones and
+  //                           // iPads, SoundCloud songs play in the site's own audio and start by themselves (README, "soundcloud")
   // Last.fm scrobbling runs through api/lastfm.php, which keeps the Last.fm
   // secret on the server. See api/lastfm-config.php.example.
   // lastfmProxyURL: "https://example.com/api/lastfm.php", // optional, only if the proxy lives on another host

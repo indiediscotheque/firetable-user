@@ -9,6 +9,11 @@
  * widget stays silent however often it's told to play. Its own play button
  * is the one thing that can start it there.
  *
+ * There SoundCloud plays in the site's own <audio> where it can
+ * (js/sc-audio.js), which one tap anywhere on the site starts for good; this
+ * card is for the tracks that still go to the widget (SoundCloud offers only
+ * a preview of them outside its player, or the site's proxy isn't set up).
+ *
  * So when a SoundCloud song should be sounding and hasn't started, the widget
  * comes up as a card at the foot of the screen, with a line saying what to
  * tap. The first time it plays, the card goes, the widget keeps playing out
@@ -35,12 +40,6 @@ firetable.scTap = (function () {
   /** When the widget last started, and when it was last asked to */
   var lastPlay = 0, lastAsk = 0;
   var timer = null;
-
-  /** An iPhone, iPod or iPad (an iPad says it's a Mac, but a Mac has no touch screen). */
-  function ios() {
-    var ua = navigator.userAgent || "";
-    return /\b(iPhone|iPad|iPod)\b/.test(ua) || (/\bMacintosh\b/.test(ua) && navigator.maxTouchPoints > 1);
-  }
 
   /** The card, made the first time (with its stylesheet). */
   function el() {
@@ -89,6 +88,8 @@ firetable.scTap = (function () {
   /** Is a SoundCloud song meant to be sounding for this reason right now? */
   function stillWanted(why) {
     if (firetable.disableMediaPlayback || !firetable.scLoaded) return false;
+    // on the site's own <audio> (js/sc-audio.js): any tap on the site starts it, and the widget isn't holding it
+    if (firetable.scAudio && firetable.scAudio.native()) return false;
     if (why === "room") {
       return !firetable.preview && !!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD && firetable.song.cid != 0);
     }
@@ -137,7 +138,7 @@ firetable.scTap = (function () {
   function tapped() {
     clearTimeout(timer);
     lastAsk = Date.now();
-    if (ios()) return show("room");
+    if (ftLazy.ios()) return show("room");
     timer = setTimeout(function () {
       if (!startedSinceAsked()) show("room");
     }, api.TAP_MS);
@@ -163,13 +164,13 @@ firetable.scTap = (function () {
     else clearTimeout(timer);
   }
 
-  needed = ios(); // there Listen live can never start SoundCloud, so the card comes as soon as a song is held back
+  needed = ftLazy.ios(); // there Listen live can never start SoundCloud, so the card comes as soon as a song is held back
 
   api = {
     /** How long after Listen live, or a preview's load, SoundCloud may take to start before its own button is offered */
     TAP_MS: 3000,
     PREVIEW_MS: 4000,
-    sync: sync, tapped: tapped, watch: watch, played: played, hide: hide, ios: ios,
+    sync: sync, tapped: tapped, watch: watch, played: played, hide: hide,
     /** The widget couldn't play the song (removed, private…): as if it had started, the card has nothing to do */
     failed: played,
     /** What the card is up for ("room", a preview's id) or null; for the tests */
