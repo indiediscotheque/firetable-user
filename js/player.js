@@ -412,8 +412,6 @@ firetable.media = {
       (YouTube re-buffers on every seek, SoundCloud barely notices) */
   DRIFT_S: 3,
   SC_DRIFT_S: 1.5,
-  /** How many times to retry starting a SoundCloud song in a background tab */
-  SC_RETRIES: 6,
   /** Seconds before the room's song ends within which its video running out is just the song ending */
   ENDING_S: 5,
   _poster: null,
@@ -603,6 +601,9 @@ firetable.media = {
         firetable.ui.reloadSpinner(false);
         firetable.media.onSoundCloudPlay();
       });
+      w.bind(SC.Widget.Events.PAUSE, function () {
+        if (firetable.media.onSoundCloudPause) firetable.media.onSoundCloudPause();
+      });
       w.bind(SC.Widget.Events.ERROR, function () {
         if (firetable.scTap) firetable.scTap.failed(); // nothing for its play button to start
         if (firetable.preview === "discover" && firetable.discover) return firetable.discover.onFailed();
@@ -616,31 +617,19 @@ firetable.media = {
     });
   },
 
-  watchSoundCloud: function (tries) {
-    var m = firetable.media;
-    tries = tries || 0;
-    clearTimeout(m._scTimer);
-    if (!tries) m.scBlocked = false;
-    var song = firetable.song;
-    m._scTimer = setTimeout(function () {
-      if (firetable.preview || firetable.disableMediaPlayback) return;
-      if (!firetable.scLoaded) { // the widget is still being made (first SoundCloud song)
-        if (tries < m.SC_RETRIES) m.watchSoundCloud(tries + 1);
-        return;
-      }
-      if (!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD) || firetable.song !== song) return;
-      firetable.scwidget.isPaused(function (paused) {
-        // In a background tab the widget often hasn't started yet (the
-        // browser runs its timers late): keep nudging it instead of giving up
-        if (paused && document.hidden && tries < m.SC_RETRIES) {
-          firetable.scwidget.play();
-          m.watchSoundCloud(tries + 1);
-          return;
-        }
-        m.scBlocked = !!paused;
-        m.refresh();
-      });
-    }, tries ? 5000 : 4000);
+  /**
+   * Is the room's SoundCloud song really sounding? The widget says "play"
+   * before the browser has let it, so that's looked into (Listen live when
+   * it's held back; on an iPhone, SoundCloud's own play button). All of it is
+   * js/sc-watch.js, fetched with the first SoundCloud song: it takes these two
+   * over and adds onSoundCloudPause. Until it's here they fetch it and pass
+   * the call on.
+   */
+  watchSoundCloud: function () { firetable.media.scWatch("watchSoundCloud"); },
+  onSoundCloudPlay: function () { firetable.media.scWatch("onSoundCloudPlay"); },
+  scWatch: function (name) {
+    var m = firetable.media, stub = m[name];
+    ftLazy.own("sc-watch-js", "js/sc-watch.js").then(function () { if (m[name] !== stub) m[name](); }, function () {});
   },
 
   /**
@@ -650,17 +639,6 @@ firetable.media = {
    */
   scTap: function (fn) {
     ftLazy.own("sc-tap-js", "js/sc-tap.js").then(function () { fn(firetable.scTap); }, function () {});
-  },
-
-  /** The SoundCloud widget started playing. */
-  onSoundCloudPlay: function () {
-    var m = firetable.media;
-    clearTimeout(m._scTimer);
-    if (firetable.scTap) firetable.scTap.played();
-    if (m.scBlocked) {
-      m.scBlocked = false;
-      m.refresh();
-    }
   },
 
   /** The SoundCloud widget couldn't play the track (removed, private, region-blocked…). */

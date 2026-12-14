@@ -1909,7 +1909,14 @@ test("a SoundCloud song held back: SoundCloud's own play button comes up on a ca
   const r = await run(async () => {
     const m = firetable.media, body = document.body, frame = document.getElementById("sc-widget");
     const was = { song: firetable.song, preview: firetable.preview, type: firetable.previewType, off: firetable.disableMediaPlayback,
-      loaded: firetable.scLoaded, blocked: m.scBlocked, resume: firetable.utilities.resumeCurrentSong, cls: body.className };
+      loaded: firetable.scLoaded, blocked: m.scBlocked, played: m.scPlayed, resume: firetable.utilities.resumeCurrentSong, cls: body.className,
+      widget: firetable.scwidget };
+    await ftLazy.own("sc-watch-js", "js/sc-watch.js");
+    const wasConfirm = m.SC_CONFIRM_MS;
+    m.SC_CONFIRM_MS = 5;
+    // SoundCloud's widget, as far as "is it paused?" goes
+    let silent = true;
+    firetable.scwidget = { isPaused: (cb) => cb(silent), play() {}, pause() {}, getPosition: (cb) => cb(30000), seekTo() {} };
     const look = () => ({ inert: frame.inert, display: getComputedStyle(frame).display, opacity: getComputedStyle(frame).opacity });
     const atFirst = look(); // as on every visit that never needs the card
     await ftLazy.own("sc-tap-js", "js/sc-tap.js");
@@ -1931,8 +1938,14 @@ test("a SoundCloud song held back: SoundCloud's own play button comes up on a ca
     const css = document.getElementById("sc-tap-css");
     for (let i = 0; i < 100 && !css.sheet; i++) await wait(20);
     const up = look();
-    m.onSoundCloudPlay(); // the listener tapped SoundCloud's play: the card goes, the widget plays on out of sight
+    m.onSoundCloudPlay(); // the widget says "play" but the phone holds it back (it's paused a moment later): the card stays
+    await wait(40);
+    const saidPlay = state();
+    silent = false;
+    m.onSoundCloudPlay(); // the listener tapped SoundCloud's play, and it sounds: the card goes, the widget plays on out of sight
+    await wait(40);
     const played = state(), after2 = look();
+    silent = true;
     m.scBlocked = true; m.refresh(); // the next song held back the same way: the card comes by itself
     const again = state();
     firetable.song = { type: MEDIA_YOUTUBE, cid: "abc", started: ftapi.now() };
@@ -1951,15 +1964,20 @@ test("a SoundCloud song held back: SoundCloud's own play button comes up on a ca
     firetable.preview = false; m.refresh();
     const previewOver = state();
     firetable.preview = "pl2";
+    silent = false;
     t.watch("pl2"); m.onSoundCloudPlay(); await wait(60);
     const previewPlayed = state();
+    silent = true;
+    t.watch("pl2"); m.onSoundCloudPlay(); await wait(60); // said "play", held back: the card comes for it all the same
+    const previewHeld = state();
+    t.hide();
     t.watch("pl2"); t.failed(); await wait(60); // a removed track: nothing for its button to start
     const failed = state();
     // who counts as an iPhone or iPad (an iPad says it's a Mac, with a touch screen)
     const as = (ua, touch) => {
       Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
       Object.defineProperty(navigator, "maxTouchPoints", { value: touch, configurable: true });
-      const yes = t.ios();
+      const yes = ftLazy.ios();
       delete navigator.userAgent; delete navigator.maxTouchPoints;
       return yes;
     };
@@ -1970,9 +1988,13 @@ test("a SoundCloud song held back: SoundCloud's own play button comes up on a ca
     t.hide(); t.TAP_MS = 3000; t.PREVIEW_MS = 4000;
     firetable.utilities.resumeCurrentSong = was.resume;
     Object.assign(firetable, { song: was.song, preview: was.preview, previewType: was.type, disableMediaPlayback: was.off, scLoaded: was.loaded });
+    clearTimeout(m._scTimer);
     m.scBlocked = was.blocked;
+    m.scPlayed = was.played;
+    m.SC_CONFIRM_MS = wasConfirm;
+    firetable.scwidget = was.widget;
     body.className = was.cls;
-    return { atFirst, up, after2, notYet, soon, after, played, again, youtube, closed, preview, previewOver, previewPlayed, failed, ios };
+    return { saidPlay, previewHeld, atFirst, up, after2, notYet, soon, after, played, again, youtube, closed, preview, previewOver, previewPlayed, failed, ios };
   });
   const down = { shown: null, card: false, cls: false, live: false };
   const up = (shown) => ({ shown, card: true, cls: true, live: true });
@@ -1982,6 +2004,7 @@ test("a SoundCloud song held back: SoundCloud's own play button comes up on a ca
   assert.deepEqual(r.notYet, down);
   assert.deepEqual(r.soon, down, "Listen live gets its moment first");
   assert.deepEqual(r.after, up("room"));
+  assert.deepEqual(r.saidPlay, up("room"), "the widget saying play isn't the song sounding");
   assert.deepEqual(r.played, down);
   assert.deepEqual(r.again, up("room"));
   assert.deepEqual(r.youtube, down);
@@ -1989,8 +2012,111 @@ test("a SoundCloud song held back: SoundCloud's own play button comes up on a ca
   assert.deepEqual(r.preview, up("pl1"));
   assert.deepEqual(r.previewOver, down);
   assert.deepEqual(r.previewPlayed, down);
+  assert.deepEqual(r.previewHeld, up("pl2"));
   assert.deepEqual(r.failed, down);
   assert.deepEqual(r.ios, [true, true, false, false]);
+});
+
+// The bug behind "iPhones can't hear SoundCloud": the widget says "play" as soon as it's told to,
+// then pauses when the browser holds the sound back. The site took the "play" as the song
+// sounding and stopped looking, so nothing offered Listen live (or, on an iPhone, the card).
+// Here SoundCloud's widget is a stand-in that behaves that way, driven by the site's own code.
+test("a SoundCloud song the browser holds back says play, then pauses: the stage offers Listen live, and it's sounding only once it stays unpaused", async () => {
+  await page.route("https://w.soundcloud.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>widget</title>" }));
+  const r = await run(async () => {
+    await ftLazy.own("sc-watch-js", "js/sc-watch.js");
+    const m = firetable.media, body = document.body, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const was = { SC: window.SC, widget: firetable.scwidget, loaded: firetable.scLoaded, song: firetable.song, preview: firetable.preview,
+      off: firetable.disableMediaPlayback, blocked: m.scBlocked, played: m.scPlayed, cls: body.className, ios: ftLazy.ios,
+      ms: [m.SC_WAIT_MS, m.SC_CONFIRM_MS, m.SC_FIRST_MS], src: document.getElementById("sc-widget").getAttribute("src") };
+    // SoundCloud's widget: "play" at once when told to play; held back, "pause" 30ms later
+    const w = { held: true, paused: true, said: [], h: {} };
+    const say = (n) => { w.said.push(n); if (w.h[n]) w.h[n](); };
+    Object.assign(w, {
+      bind(n, fn) { w.h[n] = fn; if (n === "ready") setTimeout(fn, 0); },
+      play() { w.paused = false; say("play"); if (w.held) setTimeout(() => { w.paused = true; say("pause"); }, 30); },
+      pause() { if (!w.paused) { w.paused = true; say("pause"); } },
+      load(u, o) { w.paused = true; setTimeout(() => { if (o && o.callback) o.callback(); }, 0); },
+      isPaused(cb) { setTimeout(() => cb(w.paused), 0); }, getPosition(cb) { cb(w.at); }, getDuration(cb) { cb(300000); },
+      seekTo(ms) { w.seeks.push(Math.round(ms / 1000)); w.at = ms; }, setVolume() {}
+    });
+    w.at = 0; w.seeks = [];
+    window.SC = { Widget: Object.assign(() => w, { Events: { READY: "ready", PLAY: "play", PAUSE: "pause", ERROR: "error", FINISH: "finish" } }) };
+    firetable.scwidget = null;
+    Object.assign(firetable, { scLoaded: false, preview: false, disableMediaPlayback: false,
+      song: { type: MEDIA_SOUNDCLOUD, cid: "123", started: ftapi.now() - 30000, duration: 300 } });
+    Object.assign(m, { SC_WAIT_MS: 300, SC_CONFIRM_MS: 40, SC_FIRST_MS: 60, scPlayed: false });
+    ftLazy.ios = () => false;
+    const now = () => ({ blocked: m.scBlocked, pill: body.classList.contains("media-blocked"), played: m.scPlayed });
+    m.songChanged();
+    firetable.utilities.resumeCurrentSong(); // the room's song loads: the widget is made, and told to play
+    await wait(100);
+    const out = { said: w.said.join(), early: now() }; // "play, pause" already, but a song gets its time to start by itself
+    await wait(350);
+    out.held = now();
+    // Listen live: now the browser lets it (the tap), and it stays unpaused, moved to where the room is
+    // (twice: when the widget says play, and again once it's really sounding, in case the first move didn't take)
+    w.held = false; w.seeks.length = 0; w.at = 0;
+    m.tapToPlay();
+    await wait(450);
+    out.listening = now();
+    out.movedTo = w.seeks.slice();
+    // a move the phone ignored when the widget said play: made again once it sounds
+    w.pause();
+    await wait(120);
+    w.seeks.length = 0; w.at = 0;
+    const realSeek = w.seekTo;
+    let ignored = 0;
+    w.seekTo = (ms) => { if (!ignored++) return; realSeek(ms); };
+    w.play();
+    await wait(150);
+    w.seekTo = realSeek;
+    out.movedAgain = { ignored, seeks: w.seeks.slice(), blocked: m.scBlocked };
+    // paused by something else part way through (headphones, a call): Listen live comes back
+    w.pause();
+    await wait(120);
+    out.pausedLater = now();
+    w.play();
+    await wait(120);
+    out.playedOn = now();
+    // a preview takes the players, and its pause is its own: not the room held back
+    firetable.preview = "pl1";
+    w.pause();
+    await wait(120);
+    out.previewPause = now().blocked;
+    firetable.preview = false;
+    // an iPhone that hasn't played SoundCloud yet this visit: nothing to wait and see
+    w.held = true; w.said.length = 0;
+    m.scPlayed = false;
+    ftLazy.ios = () => true;
+    m.songChanged();
+    firetable.utilities.resumeCurrentSong();
+    await wait(200); // less than a computer's wait
+    out.iphoneFirst = now();
+    clearTimeout(m._scTimer);
+    if (firetable.scTap) firetable.scTap.hide();
+    ftLazy.ios = was.ios;
+    window.SC = was.SC;
+    const frame = document.getElementById("sc-widget");
+    if (was.src === null) frame.removeAttribute("src"); else frame.setAttribute("src", was.src);
+    Object.assign(firetable, { scwidget: was.widget, scLoaded: was.loaded, song: was.song, preview: was.preview, disableMediaPlayback: was.off });
+    Object.assign(m, { scBlocked: was.blocked, scPlayed: was.played, SC_WAIT_MS: was.ms[0], SC_CONFIRM_MS: was.ms[1], SC_FIRST_MS: was.ms[2] });
+    m.refresh();
+    body.className = was.cls;
+    return out;
+  });
+  await page.unroute("https://w.soundcloud.com/**");
+  assert.equal(r.said, "play,pause", "the stand-in behaves as SoundCloud's widget does when sound is held back");
+  assert.deepEqual(r.early, { blocked: false, pill: false, played: false });
+  assert.deepEqual(r.held, { blocked: true, pill: true, played: false }, "said play, then paused: held back, and never counted as played");
+  assert.deepEqual(r.listening, { blocked: false, pill: false, played: true });
+  assert.ok(r.movedTo.length >= 1 && r.movedTo.every((s) => s >= 30 && s <= 32), "moved to where the room is (30s in): " + r.movedTo);
+  assert.equal(r.movedAgain.ignored >= 2 && r.movedAgain.seeks.length === 1 && r.movedAgain.seeks[0] >= 30 && r.movedAgain.blocked === false, true,
+    "a move ignored at play is made again once it sounds: " + JSON.stringify(r.movedAgain));
+  assert.deepEqual(r.pausedLater, { blocked: true, pill: true, played: true });
+  assert.deepEqual(r.playedOn, { blocked: false, pill: false, played: true });
+  assert.equal(r.previewPause, false);
+  assert.deepEqual(r.iphoneFirst, { blocked: true, pill: true, played: false }, "an iPhone's first SoundCloud song is found held back sooner");
 });
 
 test("between songs, with the screen down: the video running out as its song ends isn't a stall, and only a SoundCloud song gets a cover", async () => {
