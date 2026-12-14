@@ -1902,6 +1902,97 @@ test("the room's song pausing by itself part way through plays on, unless it kee
   assert.deepEqual(r, { beforePlaying: 0, mid: 1, discover: 0, again: [1, 1, 0], late: false, ending: 0, otherVideo: 0 });
 });
 
+// An iPhone plays sound only after a tap on the page that makes it, and Listen live is a tap on
+// this page, not on SoundCloud's widget: SoundCloud stayed silent however often it was told to
+// play. Its own play button comes up on a card (js/sc-tap.js) and goes once it plays.
+test("a SoundCloud song held back: SoundCloud's own play button comes up on a card, and goes once it plays", async () => {
+  const r = await run(async () => {
+    const m = firetable.media, body = document.body, frame = document.getElementById("sc-widget");
+    const was = { song: firetable.song, preview: firetable.preview, type: firetable.previewType, off: firetable.disableMediaPlayback,
+      loaded: firetable.scLoaded, blocked: m.scBlocked, resume: firetable.utilities.resumeCurrentSong, cls: body.className };
+    const look = () => ({ inert: frame.inert, display: getComputedStyle(frame).display, opacity: getComputedStyle(frame).opacity });
+    const atFirst = look(); // as on every visit that never needs the card
+    await ftLazy.own("sc-tap-js", "js/sc-tap.js");
+    const t = firetable.scTap, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    t.TAP_MS = 20; t.PREVIEW_MS = 20;
+    const state = () => ({ shown: t.shown(), card: !!document.getElementById("scTap") && !document.getElementById("scTap").hidden,
+      cls: body.classList.contains("sc-tap"), live: !frame.inert });
+    firetable.utilities.resumeCurrentSong = () => {};
+    Object.assign(firetable, { scLoaded: true, preview: false, previewType: null, disableMediaPlayback: false,
+      song: { type: MEDIA_SOUNDCLOUD, cid: "123", started: ftapi.now() - 30000, duration: 300 } });
+    m.scBlocked = true;
+    m.refresh();
+    const notYet = state(); // not an iPhone, and Listen live not tried yet: just the pill
+    m.tapToPlay(); // Listen live: on a computer it gets a moment to start SoundCloud first
+    await wait(5);
+    const soon = state();
+    await wait(60);
+    const after = state();
+    const css = document.getElementById("sc-tap-css");
+    for (let i = 0; i < 100 && !css.sheet; i++) await wait(20);
+    const up = look();
+    m.onSoundCloudPlay(); // the listener tapped SoundCloud's play: the card goes, the widget plays on out of sight
+    const played = state(), after2 = look();
+    m.scBlocked = true; m.refresh(); // the next song held back the same way: the card comes by itself
+    const again = state();
+    firetable.song = { type: MEDIA_YOUTUBE, cid: "abc", started: ftapi.now() };
+    m.refresh(); // a YouTube song: nothing for it
+    const youtube = state();
+    firetable.song = { type: MEDIA_SOUNDCLOUD, cid: "456", started: ftapi.now() };
+    m.refresh();
+    document.getElementById("scTapClose").click(); // closed: it waits for Listen live again
+    m.scBlocked = true; m.refresh();
+    const closed = state();
+    // a preview that doesn't start gets the card too, until it ends; one that starts doesn't
+    Object.assign(firetable, { preview: "pl1", previewType: MEDIA_SOUNDCLOUD });
+    m.scBlocked = false;
+    t.watch("pl1"); await wait(60);
+    const preview = state();
+    firetable.preview = false; m.refresh();
+    const previewOver = state();
+    firetable.preview = "pl2";
+    t.watch("pl2"); m.onSoundCloudPlay(); await wait(60);
+    const previewPlayed = state();
+    t.watch("pl2"); t.failed(); await wait(60); // a removed track: nothing for its button to start
+    const failed = state();
+    // who counts as an iPhone or iPad (an iPad says it's a Mac, with a touch screen)
+    const as = (ua, touch) => {
+      Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
+      Object.defineProperty(navigator, "maxTouchPoints", { value: touch, configurable: true });
+      const yes = t.ios();
+      delete navigator.userAgent; delete navigator.maxTouchPoints;
+      return yes;
+    };
+    const ios = [as("Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15", 5),
+      as("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.2 Safari/605.1.15", 5),
+      as("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.2 Safari/605.1.15", 0),
+      as("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36", 5)];
+    t.hide(); t.TAP_MS = 3000; t.PREVIEW_MS = 4000;
+    firetable.utilities.resumeCurrentSong = was.resume;
+    Object.assign(firetable, { song: was.song, preview: was.preview, previewType: was.type, disableMediaPlayback: was.off, scLoaded: was.loaded });
+    m.scBlocked = was.blocked;
+    body.className = was.cls;
+    return { atFirst, up, after2, notYet, soon, after, played, again, youtube, closed, preview, previewOver, previewPlayed, failed, ios };
+  });
+  const down = { shown: null, card: false, cls: false, live: false };
+  const up = (shown) => ({ shown, card: true, cls: true, live: true });
+  assert.deepEqual(r.atFirst, { inert: true, display: "none", opacity: "1" });
+  assert.deepEqual(r.up, { inert: false, display: "block", opacity: "1" });
+  assert.deepEqual(r.after2, { inert: true, display: "block", opacity: "0" }, "out of sight and inert, but still drawn, so it plays on");
+  assert.deepEqual(r.notYet, down);
+  assert.deepEqual(r.soon, down, "Listen live gets its moment first");
+  assert.deepEqual(r.after, up("room"));
+  assert.deepEqual(r.played, down);
+  assert.deepEqual(r.again, up("room"));
+  assert.deepEqual(r.youtube, down);
+  assert.deepEqual(r.closed, down);
+  assert.deepEqual(r.preview, up("pl1"));
+  assert.deepEqual(r.previewOver, down);
+  assert.deepEqual(r.previewPlayed, down);
+  assert.deepEqual(r.failed, down);
+  assert.deepEqual(r.ios, [true, true, false, false]);
+});
+
 test("between songs, with the screen down: the video running out as its song ends isn't a stall, and only a SoundCloud song gets a cover", async () => {
   // SoundCloud's biggest cover, answered here
   const png = readFileSync(new URL("../favicon.png", import.meta.url));

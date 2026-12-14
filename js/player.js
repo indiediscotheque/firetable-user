@@ -3,7 +3,8 @@
  *
  * Handles:
  * - YouTube IFrame API ready callback + player initialization
- * - SoundCloud Widget initialization (in init.js, widget events bound here)
+ * - SoundCloud Widget initialization (in init.js, widget events bound here);
+ *   its own play button on a card where only that can start it (js/sc-tap.js)
  * - Volume slider + mute toggle
  * - Track preview (play a 30-second snippet of a song in the queue or search)
  * - Reload current track at correct elapsed position
@@ -572,8 +573,10 @@ firetable.media = {
    * @param {Object} [opts] - widget options (auto_play, single_active, callback)
    */
   scLoad: function (cid, opts) {
-    var url = SC_API_TRACK_URL + cid;
+    var url = SC_API_TRACK_URL + cid, pv = firetable.preview;
     opts = opts || {};
+    // a preview or Discover's pick held back (an iPhone): SoundCloud's own play button comes up
+    if (pv && !firetable.disableMediaPlayback) firetable.media.scTap(function (t) { t.watch(pv); });
     if (firetable.scwidget) return firetable.scwidget.load(url, opts);
     if (typeof SC === "undefined" || !SC.Widget || ftPopout) return; // SoundCloud's script was blocked, or a popped-out chat
     var iframe = document.getElementById("sc-widget");
@@ -601,6 +604,7 @@ firetable.media = {
         firetable.media.onSoundCloudPlay();
       });
       w.bind(SC.Widget.Events.ERROR, function () {
+        if (firetable.scTap) firetable.scTap.failed(); // nothing for its play button to start
         if (firetable.preview === "discover" && firetable.discover) return firetable.discover.onFailed();
         firetable.media.onSoundCloudError();
       });
@@ -639,10 +643,20 @@ firetable.media = {
     }, tries ? 5000 : 4000);
   },
 
+  /**
+   * SoundCloud's own play button on a card (js/sc-tap.js), for a device that
+   * only lets SoundCloud start its own sound: loaded the first time it's wanted.
+   * @param {Function} fn - called with firetable.scTap
+   */
+  scTap: function (fn) {
+    ftLazy.own("sc-tap-js", "js/sc-tap.js").then(function () { fn(firetable.scTap); }, function () {});
+  },
+
   /** The SoundCloud widget started playing. */
   onSoundCloudPlay: function () {
     var m = firetable.media;
     clearTimeout(m._scTimer);
+    if (firetable.scTap) firetable.scTap.played();
     if (m.scBlocked) {
       m.scBlocked = false;
       m.refresh();
@@ -715,6 +729,8 @@ firetable.media = {
       !m.ytError && (s === -1 || s === 2 || s === 5); // UNSTARTED, PAUSED, CUED
     var scActive = !firetable.preview && !!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD);
     if (scActive && m.scBlocked && !firetable.disableMediaPlayback) blocked = true;
+    if (firetable.scTap) firetable.scTap.sync();
+    else if (scActive && m.scBlocked && !firetable.disableMediaPlayback) m.scTap(function (t) { t.sync(); });
     document.body.classList.toggle('yt-stalled', stalled);
     document.body.classList.toggle('preview-stalled', stalled && !!firetable.preview && firetable.preview !== "discover");
     // Video shows once it plays (or when the user must tap YouTube's own button)
@@ -728,6 +744,8 @@ firetable.media = {
     document.body.classList.remove('media-blocked');
     firetable.utilities.resumeCurrentSong();
     clearTimeout(m._tapTimer);
+    // SoundCloud's fallback: its own play button (an iPhone can't be started by this tap)
+    if (firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD) return m.scTap(function (t) { t.tapped(); });
     m._tapTimer = setTimeout(function () {
       if (!(firetable.song && firetable.song.type == MEDIA_YOUTUBE)) return; // YouTube-only fallback
       if (m._isPlaying(m.ytState)) return;
