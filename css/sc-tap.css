@@ -1,0 +1,101 @@
+/* SoundCloud's own player as a card at the foot of the screen, for a device
+   that won't let the site start SoundCloud's sound (an iPhone or iPad: only a
+   tap on SoundCloud's own play button can). js/sc-tap.js adds this the first
+   time it's needed. The card holds a line saying what to tap and a close
+   button; the widget (#sc-widget, out of sight otherwise: css/looks.css)
+   lies over the card's lower part, since moving it into the card would
+   reload it. */
+body {
+    --sc-tap-inset: max(var(--pad3), env(safe-area-inset-left), env(safe-area-inset-right));
+    /* above the phone's tab bar where it shows (js/sc-tap.js measures it: --sc-tap-lift) */
+    --sc-tap-bottom: calc(var(--sc-tap-lift, 0px) + max(var(--pad3), env(safe-area-inset-bottom)));
+    --sc-tap-width: min(100vw - 2 * var(--sc-tap-inset), 32rem);
+    --sc-tap-player: 166px; /* the widget's own height (its height attribute) */
+}
+
+#scTap {
+    position: fixed;
+    z-index: 10003; /* over the dialogs and the toasts: it's what stands between the listener and the music */
+    left: 50%;
+    bottom: var(--sc-tap-bottom);
+    width: var(--sc-tap-width);
+    transform: translateX(-50%);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--pad2);
+    box-sizing: border-box;
+    padding: var(--pad2) var(--pad2) calc(var(--sc-tap-player) + 2 * var(--pad2)) var(--pad3);
+    color: var(--color-text);
+    background: var(--color-bg-t2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-dialog);
+    box-shadow: 0 0.75rem 2rem -0.5rem var(--shadow-color);
+}
+
+#scTap[hidden] {
+    display: none;
+}
+
+#scTapText {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding-top: var(--pad1);
+    font-size: var(--fs-title);
+    line-height: 1.35;
+}
+
+#scTapText b {
+    display: block;
+    font-weight: 600;
+}
+
+#scTapText span {
+    color: var(--color-text-muted);
+}
+
+#scTapClose {
+    flex: none;
+    width: var(--tap-min);
+    height: var(--tap-min);
+    padding: 0;
+    color: var(--color-text);
+    background: transparent;
+    border-radius: var(--radius-pill);
+}
+
+#scTapClose:hover {
+    background: var(--color-bg-t4);
+}
+
+/* From the first time the card is needed, the widget is out of sight but
+   still drawn, no longer display: none (css/looks.css), so it plays on as
+   before when the card has brought it up and put it back. Its own size,
+   clipped away (at a pixel its waveform fails to draw). Inert while it's
+   here (index.html, js/sc-tap.js). */
+body #sc-widget {
+    display: block;
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    width: 20rem;
+    height: var(--sc-tap-player);
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+    clip-path: inset(50%);
+}
+
+/* the widget, brought up over the card's lower part */
+body.sc-tap #sc-widget {
+    z-index: 10004;
+    left: 50%;
+    bottom: calc(var(--sc-tap-bottom) + var(--pad2) + 1px);
+    width: calc(var(--sc-tap-width) - 2 * var(--pad2) - 2px);
+    height: var(--sc-tap-player);
+    transform: translateX(-50%);
+    opacity: 1;
+    pointer-events: auto;
+    clip-path: none;
+    border-radius: var(--radius-btn);
+}
