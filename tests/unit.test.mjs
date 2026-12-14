@@ -2119,6 +2119,69 @@ test("a SoundCloud song the browser holds back says play, then pauses: the stage
   assert.deepEqual(r.iphoneFirst, { blocked: true, pill: true, played: false }, "an iPhone's first SoundCloud song is found held back sooner");
 });
 
+// An iPhone ignores the volume a page asks for, so Mute, Snooze and the slider do nothing to a
+// SoundCloud song there (its player sets them on its own <audio>). Unsaid, they just look broken.
+test("on an iPhone, Mute or the volume tried during a SoundCloud song says why nothing changed, once, and only then", async () => {
+  const r = await run(async () => {
+    const m = firetable.media, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const was = { ios: ftLazy.ios, toast: firetable.ui.toast, widget: firetable.scwidget, loaded: firetable.scLoaded, song: firetable.song,
+      preview: firetable.preview, type: firetable.previewType, off: firetable.disableMediaPlayback, blocked: m.scBlocked, yt: firetable.ytLoaded };
+    const said = [], set = [];
+    firetable.ui.toast = (msg, type) => said.push(type + ": " + msg);
+    firetable.scwidget = { setVolume: (v) => set.push(v) };
+    firetable.ytLoaded = false;
+    const sc = { type: MEDIA_SOUNDCLOUD, cid: "123", started: ftapi.now() - 30000, duration: 300 };
+    const yt = { type: MEDIA_YOUTUBE, cid: "abc", started: ftapi.now() - 30000, duration: 300 };
+    const as = (ua) => Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
+    as("Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15");
+    // the volume set (as Mute, Snooze and the slider all do), then how many notices that made
+    const tried = async (state, vol = 0) => {
+      Object.assign(firetable, { scLoaded: true, song: sc, preview: false, previewType: null, disableMediaPlayback: false }, state);
+      const before = said.length;
+      firetable.utilities.setPlayersVolume(vol);
+      await wait(30);
+      return said.length - before;
+    };
+    m.scBlocked = false;
+    ftLazy.ios = () => false;
+    const out = { elsewhere: await tried({}), loadedElsewhere: !!firetable.iosVolume };
+    ftLazy.ios = () => true;
+    out.mute = await tried({});
+    out.text = said[0];
+    out.again = await tried({}, 40); // the slider's next step, a moment later
+    firetable.iosVolume.QUIET_MS = 0;
+    out.later = await tried({}, 40);
+    out.youtube = await tried({ song: yt });
+    out.quiet = await tried({ song: { type: MEDIA_SOUNDCLOUD, cid: 0 } });
+    out.mediaOff = await tried({ disableMediaPlayback: true });
+    out.noWidget = await tried({ scLoaded: false });
+    m.scBlocked = true; // held back: it isn't sounding, and the card says what to do
+    out.heldBack = await tried({});
+    m.scBlocked = false;
+    out.scPreview = await tried({ song: yt, preview: "pl1", previewType: MEDIA_SOUNDCLOUD });
+    out.ytPreview = await tried({ preview: "pl1", previewType: MEDIA_YOUTUBE });
+    // set by the site, not by hand (a snooze ending with its song): nobody tried anything
+    Object.defineProperty(navigator, "userActivation", { value: { isActive: false }, configurable: true });
+    out.notByHand = await tried({});
+    delete navigator.userActivation;
+    as("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.2 Safari/605.1.15"); // an iPad
+    out.ipad = (await tried({})) && /\biPad\b/.test(said[said.length - 1]) && !/iPhone/.test(said[said.length - 1]);
+    out.stillSet = set.length >= 12 && set[0] === 0; // the players are told the volume all the same
+    delete navigator.userAgent;
+    firetable.iosVolume.QUIET_MS = 60000;
+    ftLazy.ios = was.ios;
+    firetable.ui.toast = was.toast;
+    Object.assign(firetable, { scwidget: was.widget, scLoaded: was.loaded, song: was.song, preview: was.preview, previewType: was.type,
+      disableMediaPlayback: was.off, ytLoaded: was.yt });
+    m.scBlocked = was.blocked;
+    return out;
+  });
+  assert.equal(r.text, "notice: An iPhone keeps a SoundCloud song's volume to itself: Mute, Snooze and the volume here can't change it. Use your iPhone's own volume buttons.");
+  delete r.text;
+  assert.deepEqual(r, { elsewhere: 0, loadedElsewhere: false, mute: 1, again: 0, later: 1, youtube: 0, quiet: 0, mediaOff: 0, noWidget: 0, heldBack: 0,
+    scPreview: 1, ytPreview: 0, notByHand: 0, ipad: true, stillSet: true });
+});
+
 test("between songs, with the screen down: the video running out as its song ends isn't a stall, and only a SoundCloud song gets a cover", async () => {
   // SoundCloud's biggest cover, answered here
   const png = readFileSync(new URL("../favicon.png", import.meta.url));

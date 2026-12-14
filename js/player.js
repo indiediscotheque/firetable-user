@@ -123,6 +123,10 @@ firetable.ui = firetable.ui || {};
 firetable.utilities.setPlayersVolume = function (vol) {
   if (firetable.ytLoaded && player && player.setVolume) player.setVolume(vol);
   if (firetable.scwidget) firetable.scwidget.setVolume(vol);
+  // An iPhone or iPad ignores the volume a page asks for, in SoundCloud's player too: whoever has just
+  // set it by hand (the slider, Mute, Snooze) during a SoundCloud song is told so (js/ios-volume.js)
+  if (!ftLazy.ios() || !firetable.scLoaded || (navigator.userActivation && !navigator.userActivation.isActive)) return;
+  ftLazy.own("ios-volume-js", "js/ios-volume.js").then(function () { firetable.iosVolume.tried(); }, function () {});
 };
 
 /** Show the mute button's state (icon, pressed state, label, tooltip). */
