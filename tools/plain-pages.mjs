@@ -37,6 +37,10 @@
 //   discover/lib/meta's "at" is the same: the deploy runs this 10 to 25 times
 //   a day, and the database bills every byte it sends (about 15 MB a run).
 //   Charts, new releases and theme nights are always read fresh.
+//   --site-files <dir>  the live site's own files this reads (config.js,
+//   music/pages.json, music/find/songs.json) as fetched into <dir> by another
+//   way (the deploy: SFTP), used instead of asking the site; one that isn't
+//   there is asked for as before.
 //
 // The deploy (.github/workflows/deploy.yml) runs it after versioning the
 // site's links, uploads music/ and removes pages that are no longer built.
@@ -73,7 +77,21 @@ if (!/^https?:\/\//.test(SITE)) {
 
 // ---------------------------------------------------------------- reading
 
+// The live site's own files the build reads (config.js, music/pages.json,
+// music/find/songs.json), fetched ahead into a folder (--site-files: the deploy
+// gets them over SFTP). The web host's firewall refuses GitHub's machines now
+// and then; a build that had to ask the site over HTTPS couldn't run on those
+// deploys, and their new scripts went up under the old pages.
+const SITE_FILES = arg("site-files", "");
+function siteFile(url) {
+  if (!SITE_FILES || !url.startsWith(SITE)) return null;
+  const file = join(SITE_FILES, decodeURIComponent(url.slice(SITE.length).split(/[?#]/)[0]));
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+}
+
 async function getText(url) {
+  const kept = siteFile(url);
+  if (kept !== null) return kept;
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(url, { headers: { "User-Agent": "firetable-plain-pages" } });

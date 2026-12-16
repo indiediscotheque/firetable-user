@@ -9,11 +9,20 @@
  *     At most 5 a visit, each once; other sites' scripts (players, browser
  *     add-ons) aren't ours to fix and are left out. One of the site's own
  *     scripts that didn't load is said once ("A script didn't load"), and the
- *     errors that follow from it aren't sent.
+ *     errors that follow from it aren't sent; nor are those that follow the
+ *     first error made while the page was still loading (a script that
+ *     didn't run leaves every script after it without what it defines). A
+ *     browser older than the site supports can't read its scripts at all:
+ *     its first error is sent, marked as that, and the visitor is told
+ *     (js/old-browser.js).
  *   - clientVitals: once a visit, the first time the page is hidden or
  *     closed, how fast it felt: largest paint, response to input (the
  *     slowest), layout shift, first paint and server response (the Web
- *     Vitals), Live or Discover, phone or computer.
+ *     Vitals), Live or Discover, phone or computer. A paint is timed only
+ *     while the page has been in view since it opened: a tab opened in the
+ *     background paints when it's first looked at, minutes later, which says
+ *     nothing of the site's speed (Google's Web Vitals leave those out too).
+ * Robots' pages send neither (js/ft-connection.js tells them).
  * No user id, name or address goes with them: only whether someone's signed
  * in, and the browser's family and version. Anyone can add a report; only
  * the bot and supermods can read them, and the bot deletes them after two
@@ -21,7 +30,8 @@
  * tools/site-health.js) groups them and maps errors back to the source.
  *
  * Loaded right after config.js (it needs ftconfigs.firebase.databaseURL),
- * before the site's other scripts, so their errors are caught.
+ * before the site's other scripts, so their errors are caught. Written, and
+ * minified (tools/minify.mjs), for any browser: it's what notices one too old.
  */
 (function () {
   "use strict";
@@ -69,6 +79,29 @@
 
   function signedIn() { return !!(window.ftapi && window.ftapi.uid); }
 
+  /** A robot's page (js/ft-connection.js tells, once it has run): not a visit. */
+  function robot() {
+    try { return !!(window.ftapi && window.ftapi.connection && window.ftapi.connection.robot()); } catch (e) { return false; }
+  }
+
+  // Older than the site supports (tools/minify.mjs: Safari 15.4, and the Chrome
+  // and Firefox of its day): told by two things every one of those has, not
+  // by what the browser calls itself.
+  var old = typeof Object.hasOwn !== "function" || typeof Array.prototype.at !== "function";
+  var OLD = "This browser is older than the site supports";
+  var me = document.currentScript;
+  var told = false;
+  /** Say so on the page (js/old-browser.js, beside this file), once. */
+  function tellOld() {
+    if (told) return;
+    told = true;
+    try {
+      var s = document.createElement("script");
+      s.src = String((me && me.src) || "js/telemetry.js").replace(/telemetry\.js.*$/, "old-browser.js");
+      document.head.appendChild(s);
+    } catch (e) { /* nothing more to do */ }
+  }
+
   // ─── Errors ────────────────────────────────────────────────────────────────
   var own = location.origin + "/";
   var sent = 0, seen = {};
@@ -78,9 +111,11 @@
     if (!url) return "";
     return url.indexOf(own) === 0 ? url.slice(own.length) : null;
   }
-  var unloaded = false; // one of the site's scripts didn't load: what follows is its knock-on
+  // one of the site's scripts didn't load, or didn't run while the page was
+  // loading (or can't be read by this browser): what follows is its knock-on
+  var broken = false;
   function report(message, file, line, col, stack) {
-    if (sent >= 5 || unloaded) return;
+    if (sent >= 5 || broken || robot()) return;
     // a database key in the message (chatData/-Nx…/reactions) would make each its own error
     var m = String(message || "").replace(/\/-[A-Za-z0-9_-]{19}(?![A-Za-z0-9_-])/g, "/<key>").slice(0, 300);
     // "Script error.": another site's script, and the browser won't say what
@@ -95,6 +130,11 @@
     if (seen[key]) return;
     seen[key] = true;
     sent++;
+    if (old) {
+      m = (OLD + ": " + m).slice(0, 300);
+      tellOld();
+    }
+    if (old || document.readyState === "loading") broken = true;
     var st = String(stack || "").split(own).join("").slice(0, 800);
     send("clientErrors", {
       m: m, f: f.slice(0, 120), l: Math.max(0, line | 0), c: Math.max(0, col | 0), st: st,
@@ -112,7 +152,7 @@
     var el = e.target;
     if (!el || el.tagName !== "SCRIPT" || !ownFile(el.src)) return;
     report("A script didn't load", el.src, 0, 0, "");
-    unloaded = true;
+    broken = true;
   }, true);
   window.addEventListener("unhandledrejection", function (e) {
     var r = e.reason;
@@ -140,8 +180,23 @@
       new PerformanceObserver(function (list) { list.getEntries().forEach(fn); }).observe(o);
     } catch (e) { /* this browser doesn't measure it */ }
   }
-  watch("largest-contentful-paint", function (e) { v.lcp = e.startTime; });
-  watch("paint", function (e) { if (e.name === "first-contentful-paint") v.fcp = e.startTime; });
+  // When the page was first out of view (0: opened in a background tab): no
+  // paint after that is timed. And a page the browser got ready before the
+  // click (prerendering) is timed from the click.
+  var hiddenAt = document.visibilityState === "hidden" && !document.prerendering ? 0 : Infinity;
+  try {
+    performance.getEntriesByType("visibility-state").forEach(function (e) { if (e.name === "hidden") hiddenAt = Math.min(hiddenAt, e.startTime); });
+  } catch (e) { /* this browser keeps no such record */ }
+  document.addEventListener("visibilitychange", function (e) {
+    if (document.visibilityState === "hidden") hiddenAt = Math.min(hiddenAt, e.timeStamp);
+  }, true);
+  var nav = null;
+  try { nav = performance.getEntriesByType("navigation")[0] || null; } catch (e) { /* no navigation timing */ }
+  var clicked = (nav && nav.activationStart) || 0;
+  /** When a paint came, for one made while the page had been in view all along; null otherwise. */
+  function inView(e) { return e.startTime < hiddenAt ? Math.max(0, e.startTime - clicked) : null; }
+  watch("largest-contentful-paint", function (e) { var t = inView(e); if (t !== null) v.lcp = t; });
+  watch("paint", function (e) { var t = e.name === "first-contentful-paint" ? inView(e) : null; if (t !== null) v.fcp = t; });
   // layout shift: the worst burst (shifts under 1 s apart, 5 s at most), as Google counts it
   var burst = 0, burstStart = 0, lastShift = 0;
   watch("layout-shift", function (e) {
@@ -156,14 +211,11 @@
     if (e.interactionId && (v.inp === null || e.duration > v.inp)) v.inp = e.duration;
   }, { durationThreshold: 40 });
   watch("first-input", function (e) { if (v.inp === null || e.duration > v.inp) v.inp = e.duration; });
-  try {
-    var nav = performance.getEntriesByType("navigation")[0];
-    if (nav && nav.responseStart > 0) v.ttfb = nav.responseStart;
-  } catch (e) { /* no navigation timing */ }
+  if (nav && nav.responseStart > 0) v.ttfb = Math.max(0, nav.responseStart - clicked);
 
   var flushed = false;
   function flush() {
-    if (flushed) return;
+    if (flushed || robot()) return;
     flushed = true;
     var out = { view: document.body && document.body.classList.contains("ft-discover") ? "discover" : "live",
       mob: !!(window.matchMedia && matchMedia("(pointer: coarse)").matches), b: browser(), v: version(), u: signedIn() };

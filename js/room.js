@@ -322,7 +322,7 @@ firetable.ui.setupRoomEvents = function () {
     // the song's original release (js/np-release.js, loaded with the first one there is)
     var rel = data.adamData.release || null;
     if (rel || firetable.npRelease) ftLazy.own("np-release-js", "js/np-release.js").then(function () {
-      if (firetable.song && firetable.song.cid === data.cid) firetable.npRelease.render(rel);
+      if (firetable.npRelease && firetable.song && firetable.song.cid === data.cid) firetable.npRelease.render(rel);
     }, function () { /* the line waits for the next song */ });
     setNowPlayingLine(data.cid, 'DJ <strong>' + nowPlayingText(nicename) + '</strong> started playing <strong>' + nowPlayingText(data.adamData.track_name) + '</strong> by <strong>' +
       nowPlayingText(data.adamData.artist) + '</strong>' + (showPlaycount ? '<br/>' + playedSentence(data.adamData) : ''));
