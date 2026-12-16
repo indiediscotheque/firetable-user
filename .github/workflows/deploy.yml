@@ -91,8 +91,12 @@
 # publish and once a day (new releases and the chart change daily; on Mondays
 # that's after firetable-hostbot's weekly Play history job, which is when new
 # artists, DJs and genres get their pages). The addresses whose pages changed
-# are sent to IndexNow (Bing, Yandex, Naver, Seznam). If the build fails, the
-# pages already on the server are left as they are.
+# are sent to IndexNow (Bing, Yandex, Naver, Seznam). The build reads the
+# site's own files (config.js, music/pages.json, the song search's last copy)
+# over SFTP, not HTTPS, which the web host's firewall refuses this machine now
+# and then. If the build fails all the same, the deploy stops before anything
+# is uploaded: the pages name the site's scripts, and new scripts under pages
+# that couldn't be rebuilt break every one of them.
 #
 # Manual run: Actions → "Deploy to DreamHost" → Run workflow. "Dry run" lists
 # what would change without uploading anything.
@@ -273,14 +277,25 @@ jobs:
             echo "::warning::No SITE_URL, so the plain pages weren't built."
             exit 0
           fi
+          # The live site's own files the build reads (where the room's data is, each page's last
+          # change, the song search's last copy), over SFTP: the web host's firewall refuses this
+          # machine's HTTPS now and then, and SFTP is what the upload needs anyway. One that can't be
+          # fetched is asked for over HTTPS as before.
+          mkdir -p "$RUNNER_TEMP/site-files/music/find"
+          for f in config.js music/pages.json music/find/songs.json; do
+            lftp -c "open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; get \"$DEST/$f\" -o \"$RUNNER_TEMP/site-files/$f\"" >/dev/null 2>&1 || rm -f "$RUNNER_TEMP/site-files/$f"
+          done
           # --home: the home page with this week's songs in it; --sounds: what the room plays, in the words people search with;
           # --cards: a share image beside each page (tools/share-cards.mjs; sharp comes with the npm ci above)
-          if node tools/plain-pages.mjs --site "$site" --out music --home index.html --cards --sounds "alternative dance, synthpop, nu-disco" --cache ~/plain-pages-cache; then
+          if node tools/plain-pages.mjs --site "$site" --site-files "$RUNNER_TEMP/site-files" --out music --home index.html --cards --sounds "alternative dance, synthpop, nu-disco" --cache ~/plain-pages-cache && [ -f music/.built ]; then
             # version their stylesheet links like every other page
-            [ -f music/.built ] && python3 .github/scripts/cache-bust.py .
+            python3 .github/scripts/cache-bust.py .
           else
-            rm -rf music
-            echo "::warning::The plain pages couldn't be built; the ones on the server were left as they are."
+            # Nothing has been uploaded yet, and nothing is: the library's pages name the site's
+            # scripts, so new scripts under pages that couldn't be rebuilt break every one of them
+            # (December 2026: 30 hours, until the next deploy that could build them).
+            echo "::error::The library's plain pages couldn't be built, so nothing was uploaded: the site is as it was. Run the deploy again (Actions → Deploy to DreamHost → Run workflow)."
+            exit 1
           fi
           echo "PAGES_SITE=$site" >> "$GITHUB_ENV"
           # which library the copy holds and how many pages (tools/lib-cache.mjs), for the next step:

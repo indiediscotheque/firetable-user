@@ -5788,6 +5788,83 @@ try {
     tel2.filter((e) => /didn't load/.test(e.m) && /^js\/telemetry-missing\.js/.test(e.f)).length === 1 && tel2.filter((e) => /apply/.test(e.m)).length === 1,
   "no ResizeObserver note, database keys folded out of messages, a script that didn't load said once and its knock-on left out (" + JSON.stringify(tel2.map((e) => e.m + " @ " + e.f)) + ")");
 
+  // a tab opened in the background paints when it's first looked at, minutes later: its paints aren't
+  // timed (the page in view above has its first paint); the rest of its report still comes
+  const reportsNow = async (node) => (await (await fetch(DB + "/" + node + ".json?ns=" + NS)).json()) || {};
+  const newReports = async (node, had, enough) => {
+    let got = [];
+    for (let i = 0; i < 20; i++) {
+      const all = await reportsNow(node);
+      got = Object.keys(all).filter((k) => !had.includes(k)).map((k) => all[k]);
+      if (got.length >= enough) break;
+      await sleep(300);
+    }
+    return got;
+  };
+  await sleep(1500); // (the pages closed above have sent theirs)
+  let had = Object.keys(await reportsNow("clientVitals"));
+  const bgPage = await context.newPage();
+  await bgPage.addInitScript(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); });
+  await openPage(bgPage, SITE + "#live");
+  await sleep(1500);
+  await bgPage.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  const bgAll = await newReports("clientVitals", had, 1);
+  const bg = bgAll[0] || null;
+  await bgPage.close();
+  check(typeof v0.fcp === "number" && v0.fcp > 0 && bgAll.length === 1 && typeof bg.ttfb === "number" && typeof bg.cls === "number" && !("fcp" in bg) && !("lcp" in bg),
+    "a page in view has its paints timed; a tab opened in the background doesn't, and still reports the rest (in view " + JSON.stringify({ fcp: v0.fcp, lcp: v0.lcp }) + ", background " + JSON.stringify(bg) + ")");
+
+  // a script that stops while the page is loading leaves every script after it without what it
+  // defines: the first error is the cause and is reported, the ones that follow it aren't
+  const stopped = { status: 200, contentType: "text/javascript", body: "firetable.utilities = {};\nvar stopped = ;\n" };
+  had = Object.keys(await reportsNow("clientErrors"));
+  // (a context of its own, without the service worker: what it serves, a route can't stand in for)
+  const telContext = await browser.newContext({ serviceWorkers: "block" });
+  const stopPage = await telContext.newPage(); // no error listener: these errors are on purpose
+  await stopPage.route("**/js/helpers.js*", (route) => route.fulfill(stopped));
+  await stopPage.route("**/js/lazy-throws.js*", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "window.lazyThrowsRuns = (window.lazyThrowsRuns || 0) + 1; throw new Error('lazy threw');" }));
+  await openPage(stopPage, SITE + "#live");
+  await sleep(1500);
+  const afterStop = await newReports("clientErrors", had, 1);
+  // (the same page:) a script loaded on first use that throws as it runs counts as one that didn't load, and isn't run again
+  const lz = await stopPage.evaluate(async () => {
+    const ask = () => ftLazy.own("no-such-meta", "js/lazy-throws.js").then(() => "ran", (e) => e.message);
+    const first = await ask();
+    return { first, again: await ask(), runs: window.lazyThrowsRuns, note: !!document.getElementById("oldBrowserNote") };
+  });
+  await stopPage.close();
+  check(afterStop.length === 1 && /SyntaxError/.test(afterStop[0].m) && /^js\/helpers\.js/.test(afterStop[0].f) && !/older than the site supports/.test(afterStop[0].m) && !lz.note,
+    "a script that stops while the page loads is reported once, without the errors that follow from it (" + JSON.stringify(afterStop.map((e) => e.m + " @ " + e.f)) + ")");
+  check(/js\/lazy-throws\.js didn't run/.test(lz.first) && lz.again === lz.first && lz.runs === 1,
+    "a script loaded on first use that throws as it runs is a failed load to whoever asked, and isn't run again (" + JSON.stringify(lz) + ")");
+
+  // a browser older than the site supports (without what Safari 15.4 and its day's Chrome and Firefox all
+  // have) can't read the scripts: its first error is reported as that, once, and the page says so
+  had = Object.keys(await reportsNow("clientErrors"));
+  const oldPage = await telContext.newPage(); // no error listener: these errors are on purpose
+  await oldPage.addInitScript(() => { Object.hasOwn = undefined; });
+  await oldPage.route("**/js/helpers.js*", (route) => route.fulfill(stopped));
+  await openPage(oldPage, SITE + "#live");
+  await oldPage.waitForSelector("#oldBrowserNote", { timeout: 10000 }).catch(() => {});
+  const oldNote = await oldPage.evaluate(() => {
+    const n = document.getElementById("oldBrowserNote");
+    if (!n) return null;
+    const b = n.querySelector("button"), box = n.getBoundingClientRect(), tap = b.getBoundingClientRect();
+    const seen = { text: n.firstChild.nodeValue, role: n.getAttribute("role"), top: Math.round(box.top), wide: box.width >= innerWidth - 1, label: b.getAttribute("aria-label"), tap: Math.min(tap.width, tap.height),
+      onTop: document.elementFromPoint(innerWidth / 2, box.top + 6) === n, script: !!document.querySelector('script[src$="js/old-browser.js"]') };
+    b.click();
+    seen.closed = !document.getElementById("oldBrowserNote");
+    return seen;
+  });
+  const afterOld = await newReports("clientErrors", had, 1);
+  await sleep(600);
+  const afterOldAll = await newReports("clientErrors", had, 2);
+  await telContext.close();
+  check(afterOldAll.length === 1 && /^This browser is older than the site supports: .*SyntaxError/.test(afterOld[0].m) && /^js\/helpers\.js/.test(afterOld[0].f),
+    "a browser older than the site supports: its first error is reported as that, once (" + JSON.stringify(afterOldAll.map((e) => e.m + " @ " + e.f)) + ")");
+  check(!!oldNote && /too old to run this page/.test(oldNote.text) && oldNote.role === "status" && oldNote.top === 0 && oldNote.wide && oldNote.onTop && oldNote.label === "Close this note" && oldNote.tap >= 44 && oldNote.script && oldNote.closed,
+    "and the page says so in a strip along the top, with a button to close it (" + JSON.stringify(oldNote) + ")");
+
   // touch screens: a row's icons and the play button on its small cover have the invisible tap area
   const tContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const tPage = await tContext.newPage();
@@ -6748,6 +6825,24 @@ try {
     "built again from the same data, no page counts as changed and the sitemap's dates stand (" + out2.trim() + ")");
   check(/Library pages: [1-9]\d* from the last run's copy, 0 read from the database/.test(out2),
     "the second build reads the library's pages from the first one's copy, not the database (" + (out2.match(/Library pages:[^\n]*/) || [""])[0] + ")");
+  // the deploy's way: the live site's own files fetched ahead over SFTP (--site-files), so a web host
+  // that doesn't answer this machine over HTTPS doesn't stop the build (nothing listens at this address)
+  const fsx = await import("fs");
+  const siteFiles = fsx.mkdtempSync(join((await import("os")).tmpdir(), "site-files-"));
+  const awayOut = fsx.mkdtempSync(join((await import("os")).tmpdir(), "plain-away-"));
+  fsx.mkdirSync(join(siteFiles, "music"), { recursive: true });
+  fsx.writeFileSync(join(siteFiles, "config.js"), CONFIG);
+  fsx.copyFileSync(join(ROOT, "music/pages.json"), join(siteFiles, "music/pages.json"));
+  const away = await new Promise((resolve) => execFile(process.execPath,
+    [join(ROOT, "tools/plain-pages.mjs"), "--site", "http://127.0.0.1:9/", "--site-files", siteFiles, "--out", awayOut, "--template", join(ROOT, "index.html"), "--sounds", "indie dance, nu-disco", "--cache", plainCache],
+    { env: { ...process.env, FIREBASE_DATABASE_URL: DB + "?ns=" + NS }, timeout: 60000 },
+    (err, stdout, stderr) => resolve(err ? "failed: " + err.message + stderr : stdout)));
+  check(/plain pages: \d+ pages/.test(away) && existsSync(join(awayOut, ".built")) && existsSync(join(awayOut, "genres/nu-disco/index.html")),
+    "with the site's own files fetched ahead, the pages are built though the site itself doesn't answer (" + away.trim().split("\n").pop() + ")");
+  const noFiles = await new Promise((resolve) => execFile(process.execPath,
+    [join(ROOT, "tools/plain-pages.mjs"), "--site", "http://127.0.0.1:9/", "--out", awayOut + "-none", "--template", join(ROOT, "index.html"), "--cache", plainCache],
+    { env: { ...process.env, FIREBASE_DATABASE_URL: DB + "?ns=" + NS }, timeout: 60000 }, (err) => resolve(err ? "failed" : "built")));
+  check(noFiles === "failed" && !existsSync(join(awayOut + "-none", ".built")), "without them it fails, and says so by its exit (the deploy then uploads nothing): " + noFiles);
   await put("/discover/lib/meta/at", null);
   await plain.exposeFunction("__cspViolation", (v) => violations.push("Plain pages: " + v));
   await plain.addInitScript(() => {

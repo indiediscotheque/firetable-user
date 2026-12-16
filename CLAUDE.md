@@ -16,7 +16,9 @@ The deploy also serves the stylesheets with CSS nesting flattened (`tools/flatte
 
 Lint fails when what the home page loads first grows past `tools/size-budget.json` (`tools/size-budget.mjs`). Prefer loading new parts on first use (`js/lazy.js`); raise the budget only on purpose, in the same pull request, saying why.
 
-`music/` (the library's plain pages) isn't in git: the deploy builds it with `tools/plain-pages.mjs` and uploads it in its own step, deleting pages no longer built. The main upload skips it.
+`music/` (the library's plain pages) isn't in git: the deploy builds it with `tools/plain-pages.mjs` and uploads it in its own step, deleting pages no longer built. The main upload skips it. Those pages name the site's scripts, so they're always rebuilt with them: the build reads the live site's own files over SFTP (`--site-files`; DreamHost's firewall refuses GitHub's machines over HTTPS now and then), and if it fails the deploy stops before uploading anything. (December 2026: three deploys uploaded new scripts under pages they couldn't rebuild, and every library page's script failed for 30 hours.) Scripts go up before the pages that name them, so for the minutes an upload takes an old page loads new scripts: a script that starts needing another file must still run on a page that doesn't load that file yet.
+
+`js/telemetry.js` and `js/old-browser.js` run in browsers older than the site supports (they notice one, and say so on the page): nothing newer than ES5 in them (`tools/minify.mjs` fails otherwise).
 
 ## jQuery
 jQuery is gone (December 1, 2026): no script uses it, `index.html` doesn't load it and the CSP doesn't allow it. Don't bring it back, or a library like it:

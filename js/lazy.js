@@ -22,7 +22,14 @@ var ftLazy = (function () {
   };
   var loading = {};
 
-  /** Add a script to the page (once per key); resolves when it has run. */
+  /**
+   * Add a script to the page (once per key); resolves when it has run.
+   * A script that threw as it ran (something it builds on isn't there, a
+   * syntax this browser doesn't know) still counts as loaded to the browser,
+   * with nothing of what it was to define: here that's a script that didn't
+   * load, so whoever asked hears of it instead of calling what isn't there.
+   * It isn't tried again (it would throw again); one the network lost is.
+   */
   function script(key, src, integrity) {
     if (loading[key]) return loading[key];
     loading[key] = new Promise(function (resolve, reject) {
@@ -32,8 +39,16 @@ var ftLazy = (function () {
         s.integrity = integrity;
         s.crossOrigin = "anonymous";
       }
-      s.onload = function () { resolve(); };
+      var threw = false;
+      var watch = function (e) { if (e.filename && e.filename.split(/[?#]/)[0] === s.src.split(/[?#]/)[0]) threw = true; };
+      window.addEventListener("error", watch);
+      s.onload = function () {
+        window.removeEventListener("error", watch);
+        if (threw) reject(new Error(src + " didn't run"));
+        else resolve();
+      };
       s.onerror = function () {
+        window.removeEventListener("error", watch);
         delete loading[key]; // try again next time
         s.remove();
         reject(new Error("couldn't load " + src));
