@@ -27,6 +27,9 @@ out="${GITHUB_ENV:-/dev/null}"
 sftp_ok() { lftp -c "set net:max-retries 1; set net:timeout 15; open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; cls -1 ." >/dev/null 2>&1; }
 site_ok() { curl -fsS -o /dev/null -m 15 "${SITE}config.js" 2>/dev/null; }
 
+# TEMPORARY, for one live test of the hand-over: the first machine of a "busy" dry run pretends SFTP is down
+if [ "$attempt" = "1" ] && [ "${DRY_RUN:-}" = "true" ] && [ "${KIND:-}" = "busy" ]; then sftp_ok() { false; }; pause=1; fi
+
 why=""
 for try in 1 2 3; do
   why=""
