@@ -44,6 +44,13 @@
 # Manual run: Actions → "Social posting" → Run workflow. Pick a kind and
 # "Post even if it isn't due" to send one now; "Dry run" draws and prints
 # every platform's words and the post kit without uploading or posting.
+#
+# DreamHost's firewall refuses a GitHub machine now and then, for minutes at a
+# time (1 run in 14, December 2026: SFTP, or the site itself, timing out while
+# the next hour's run is fine). So a run first checks it can reach both. If it
+# can't, nothing has been drawn or posted yet: it starts the run again on
+# another machine and ends quietly with a warning. The third machine in a row
+# that can't reach the server fails the run, so a real outage still emails.
 
 name: Social posting
 
@@ -65,6 +72,10 @@ on:
         description: "Dry run (draw and print, post nothing)"
         type: boolean
         default: true
+      attempt:
+        description: "Leave at 1 (a run that can't reach the server starts the next one itself)"
+        type: string
+        default: "1"
 
 concurrency:
   group: social
@@ -73,6 +84,8 @@ concurrency:
 permissions:
   # write: the post images and videos go on the social-media branch, which GitHub Pages serves
   contents: write
+  # write: a run that can't reach the server starts itself again on another machine
+  actions: write
 
 jobs:
   post:
@@ -94,6 +107,8 @@ jobs:
       MEDIA_HOST: ${{ vars.SOCIAL_MEDIA_HOST || 'pages' }}
       PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+      # which machine in a row this is (1 to 3): see "Reach the server"
+      ATTEMPT: ${{ inputs.attempt || '1' }}
       # settings (repository variables)
       TZ: ${{ vars.TZ || 'America/Detroit' }}
       SOCIAL_SPOTLIGHT_HOUR: ${{ vars.SOCIAL_SPOTLIGHT_HOUR }}
@@ -209,8 +224,17 @@ jobs:
           echo "SITE=${site:-$SITE_URL}" >> "$GITHUB_ENV"
           node tools/social/run.mjs platforms
 
+      # Can this machine reach the server, by SFTP (what's been posted) and over HTTPS
+      # (the site's config.js, which says where the room's data is)? Asked before
+      # anything is drawn: a machine DreamHost refuses hands the run to another one.
+      - name: Reach the server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/social-reach.sh
+
       # Stop here if the server can't be read: starting from nothing would post things twice
       - name: Fetch what's been posted
+        if: env.REACHED == 'true'
         run: |
           remote() { lftp -c "open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; $1"; }
           if remote "cd firetable-social" >/dev/null 2>&1; then
@@ -227,6 +251,7 @@ jobs:
           fi
 
       - name: Draw what's due
+        if: env.REACHED == 'true'
         run: |
           flags="--kind $KIND"
           [ "$FORCE" = "true" ] && flags="$flags --force"
@@ -234,7 +259,7 @@ jobs:
           node tools/social/run.mjs render --site "$SITE" --state social-state.json --out social-out $flags
 
       - name: Upload the files and save the queue
-        if: env.DRY_RUN != 'true'
+        if: env.REACHED == 'true' && env.DRY_RUN != 'true'
         run: |
           remote() { lftp -c "open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; $1"; }
           if [ "$MEDIA_HOST" = "site" ] && ls social-out/*.jpg social-out/*.mp4 >/dev/null 2>&1; then
@@ -251,7 +276,7 @@ jobs:
       # them). Turn Pages on once: Settings → Pages → Deploy from a branch →
       # social-media, / (root).
       - name: Put the files on GitHub Pages
-        if: env.DRY_RUN != 'true' && env.MEDIA_HOST == 'pages'
+        if: env.REACHED == 'true' && env.DRY_RUN != 'true' && env.MEDIA_HOST == 'pages'
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_AUTHOR_NAME: github-actions[bot]
@@ -300,6 +325,7 @@ jobs:
           echo "::warning::GitHub Pages isn't serving ${PAGES_URL}social/$first yet. If Pages isn't on: Settings → Pages → Deploy from a branch → social-media, / (root). The posts wait and are tried again next run."
 
       - name: Post
+        if: env.REACHED == 'true'
         env:
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
           INSTAGRAM_COLLAB: ${{ vars.INSTAGRAM_COLLAB }}
