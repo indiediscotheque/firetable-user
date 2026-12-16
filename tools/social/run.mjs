@@ -25,7 +25,7 @@
 //   node tools/social/run.mjs platforms        which platforms have their keys set
 //   node tools/social/run.mjs old-media --state FILE   files on the server to delete (older than 10 days)
 //   node tools/social/run.mjs keep-media --state FILE  files still needed (the GitHub Pages copy keeps only these)
-//   node tools/social/run.mjs check [DIR]      draw a song and a chart from the site's own images (CI)
+//   node tools/social/run.mjs check [DIR]      draw a song and a chart from the site's own images (to try the drawing)
 //
 // --dry-run (render and publish) changes nothing anywhere: publish prints
 // what it would send. The workflow (.github/workflows/social.yml) runs

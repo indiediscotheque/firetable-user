@@ -334,7 +334,7 @@ function sb_lookup(string $key, string $url): array
     return $verdict['threats'];
 }
 
-if (PHP_SAPI === 'cli' && getenv('FIRETABLE_SB_TEST') === '1') return; // tools/safebrowsing-test.php loads the functions alone
+if (PHP_SAPI === 'cli' && getenv('FIRETABLE_SB_TEST') === '1') return; // loaded for its functions alone: nothing is answered
 
 proxy_run(function (): void {
     check_caller();

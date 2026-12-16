@@ -9,6 +9,21 @@
 - Don't merge with CI red or a conflict: fix the cause (never skip or disable a test), push, and merge when it's green.
 - After merging, say what's needed to put it live (a bot restart, a workflow run, a deploy).
 
+## Tests
+Only what the room can't do without is tested before a deploy, and only that gets a new test (December 16, 2026: the owner had the tests cut to this; a deploy had been waiting on thirteen browser jobs). A test earns its place when its failure, live, would be one of:
+- **The room stops:** a page doesn't load or throws, the security policy blocks something, the players or the service worker fail, a member can't sign in, chat, queue or DJ, or the deploy's own build breaks (`tests/smoke.mjs` on the site as it's served, `tests/rules.mjs`, lint's build checks).
+- **The bill:** a visit or a deploy downloads more from the database (`tests/downloads.mjs`, `tools/lib-cache.test.mjs`, the reads in `tests/find.test.mjs` and `tests/lib.test.mjs`).
+- **A hole:** what someone types runs as markup, a read or write passes that the rules should refuse, a token or a visit leaves the page that shouldn't (`tests/unit.test.mjs`, `tests/analytics.test.mjs`, `tests/rules.mjs`, the CSP scope check).
+- **It can't be taken back:** a social post that goes out twice, too often, from a rehearsal, or with a key in the log (`tools/social/*.test.mjs`).
+- **One night only:** the year-end countdown (`tests/countdown.mjs`), which can't be run again.
+
+And so:
+- A feature's details don't get a test: where a button sits, what a menu says, how a list sorts, what a page looks like. Lint and the smoke test's "no page errors" catch what breaks it; try the change by running it (the emulators, below). When in doubt, no test.
+- Never change one of these tests to make it pass: no loosened check, longer wait, re-recorded figure (`downloads.json`, a budget, an allowlist), or case skipped or deleted. A failure there means the change is wrong: fix the change. A test changes only when what it protects changed on purpose, and the pull request says so.
+- A test that no longer protects one of the five is deleted, not kept running.
+- Lint's rules for the code (size budget, jQuery, file size, the interface's floor, the palette) aren't tests of the site: they're the owner's rules, checked in half a minute, and stay.
+- `reach.mjs`, `a11y.mjs`, `avatars.mjs` and `screens.mjs` never run before a deploy: they're for design work (below), run by hand.
+
 ## Deploy
 `.github/workflows/deploy.yml` uploads everything in the repo except what it lists in two exclude lists (the `skip=` upload line and the `case` line in the remove step). When you add a file that shouldn't be served on the site (docs, tooling), add it to both lists, and to `NOT_DEPLOYED` in `.github/scripts/check-htaccess-scope.py` (the lint check fails otherwise).
 
@@ -47,7 +62,7 @@ Firebase gives the room's database 10 GB of downloads a month and 1 GB stored fr
 `tools/ui-tells.mjs` (lint) fails on a placeholder-only label, an image without `alt`, an unreachable `role="button"`, a focus outline removed with nothing in its place, disabled zoom, `transition: all`, endless animation without a reduced-motion rule, "Oops"/"Something went wrong", and buzzwords. Fix the cause; mark a real exception where it is with `ui-tells-ok: <rule>: why`. A load that failed is never shown as "nothing here": say what failed and offer to try again (Discover's `failNote`, `ytAPI`'s `error`).
 
 ## Design work
-The redesign (November 2026) is finished and its plan (`docs/redesign/`) was removed on December 7, 2026; `git log -- docs/redesign` has it if you need why something is the way it is. Don't offer its dropped steps again. New design work goes in small steps on top of what exists, never a rewrite, and drops no feature: `tests/reach.mjs` is the list of every control and how it's reached, and a change that moves one updates its route there. Element ids are an API (JS and the tests bind to them): never rename or delete one; move an element by CSS or by re-parenting it, never by cloning. `docs/` is never deployed.
+The redesign (November 2026) is finished and its plan (`docs/redesign/`) was removed on December 7, 2026; `git log -- docs/redesign` has it if you need why something is the way it is. Don't offer its dropped steps again. New design work goes in small steps on top of what exists, never a rewrite, and drops no feature: `tests/reach.mjs` is the list of every control and how it's reached, and a change that moves one updates its route there. It isn't run before a deploy: run it by hand (`cd tests && npm run reach`, and `npm run a11y`; `npm run screens` for pictures) before the change and after, and nothing that passed before may fail after. Element ids are an API (JS and the tests bind to them): never rename or delete one; move an element by CSS or by re-parenting it, never by cloning. `docs/` is never deployed.
 
 ## Running the checks in a Claude cloud session
 The Firebase emulator's own requests trip the network proxy: start the emulators without it, then run the browser suites against them:

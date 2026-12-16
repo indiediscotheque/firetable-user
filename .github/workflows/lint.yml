@@ -1,12 +1,18 @@
-# Checks every pull request (and master, before each deploy): ESLint on the site's scripts, that the
-# stylesheets flatten for older Safari and every script and stylesheet minifies
-# (what the deploy serves), that the first load stays within its size budget
-# (tools/size-budget.mjs), that no script uses more jQuery than before
-# (tools/jquery-budget.mjs), that files and functions stay within their size
-# (tools/line-limits.mjs), that pages keep the interface's floor (tools/ui-tells.mjs), a PHP syntax
-# check on the API proxies, that their patterns compile (tools/php-patterns.php) and how the link checker reads Google (tools/safebrowsing-test.php), and that the CSP in .htaccess covers every
-# published path. Run the same locally with:
-#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node --test tools/ui-tells.test.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/social/social.test.mjs tools/social/reach.test.mjs && node tools/social/run.mjs check && node --test tools/lib-cache.test.mjs && php -l api/*.php && php tools/php-patterns.php && php tools/safebrowsing-test.php && python3 .github/scripts/check-htaccess-scope.py
+# Checks every pull request (and master, before each deploy), in half a minute:
+# - the scripts as written: ESLint, and that the stylesheets flatten for older
+#   Safari and every script and stylesheet minifies (what the deploy serves)
+# - the owner's rules for the code (CLAUDE.md): the first load within its size
+#   budget (tools/size-budget.mjs), no jQuery (tools/jquery-budget.mjs), files
+#   and functions within their size (tools/line-limits.mjs), the interface's
+#   floor (tools/ui-tells.mjs), greys from the palette (tools/check-colours.mjs)
+# - the deploy's own steps: a share image draws (tools/share-cards.mjs), and its
+#   copy of the database's pages reads only what's new (tools/lib-cache.mjs)
+# - the social posting where a mistake goes out in public (tools/social/)
+# - the API proxies: PHP syntax, and that their patterns compile
+#   (tools/php-patterns.php)
+# - the CSP in .htaccess covers every published path
+# Run the same locally with:
+#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/lib-cache.test.mjs tools/social/social.test.mjs tools/social/reach.test.mjs && php -l api/*.php && php tools/php-patterns.php && python3 .github/scripts/check-htaccess-scope.py
 
 name: Lint
 
@@ -61,9 +67,7 @@ jobs:
 
       # labels, alt text, focus you can see, zoom, calm motion, and errors that say what failed
       - name: The interface's floor
-        run: |
-          node --test tools/ui-tells.test.mjs
-          node tools/ui-tells.mjs
+        run: node tools/ui-tells.mjs
 
       - name: Greys come from the palette
         run: node tools/check-colours.mjs
@@ -76,18 +80,16 @@ jobs:
       - name: The deploy reads only what's new
         run: node --test tools/lib-cache.test.mjs
 
-      # the social posts (tools/social/): their captions, signing and routing, and the pictures
-      # (and a video where ffmpeg is installed) drawn as .github/workflows/social.yml draws them
+      # the social posts (tools/social/), where a mistake goes out in public: a song posted once, each
+      # platform kept to its few a day, a rehearsal never posted, keys out of the logs, and a run handed
+      # from machine to machine never without end
       - name: Social posting
-        run: |
-          node --test tools/social/social.test.mjs tools/social/reach.test.mjs
-          node tools/social/run.mjs check
+        run: node --test tools/social/social.test.mjs tools/social/reach.test.mjs
 
       - name: PHP syntax
         run: |
           for f in api/*.php api/*.php.example; do php -l "$f"; done
           php tools/php-patterns.php
-          php tools/safebrowsing-test.php
 
       - name: CSP scope in .htaccess
         run: python3 .github/scripts/check-htaccess-scope.py

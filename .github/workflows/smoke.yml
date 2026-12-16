@@ -1,33 +1,36 @@
 # Browser tests in Chromium, under the real Content-Security-Policy from
-# .htaccess, on every pull request (a newer push to it stops the older run):
-# - unit: the site's own functions (escaping, the chat formatter, keys, ...)
-# - smoke: the site against a local database emulator. Fails on page errors
-#   or anything the policy blocks, and checks the stage effects load on first use
-# - reach ("nothing lost"): every control people use is still there and can
-#   be reached, as a visitor, a member, the DJ on deck and a supermod, at 390,
-#   1024 and 1440 wide (the redesign's step 0.4)
-# - a11y: axe-core and a contrast check in each main view, as a visitor, a
-#   member and a supermod, at 390 and 1440 wide; fails on a serious or
-#   critical finding not in its allowlist (the redesign's step 0.6)
-# - rules: the site's reads and writes, as real signed-in accounts, against
-#   the hostbot's database rules (firetable-hostbot master). Fails on any write
-#   or read the rules refuse
+# .htaccess, on every pull request (a newer push to it stops the older run).
+# Only what the room can't do without (CLAUDE.md, "Tests"), each on its own
+# runner, side by side:
+# - smoke: the site as the deploy serves it (stylesheets flattened, everything
+#   minified), against a local database emulator. Fails on a page error or
+#   anything the policy blocks: Live and Discover as a visitor, the players,
+#   the sign-in form, the service worker, the library's plain pages as the
+#   deploy builds them, an older iPad, the stage other sites embed. With it,
+#   unit: what people type is never run as markup, and what never leaves the
+#   page or is read twice from the database
+# - rules: what a member and a mod do (sign in, chat, playlists, the decks,
+#   cards), as real signed-in accounts, against the hostbot's database rules
+#   (firetable-hostbot master), on the site as the deploy serves it. Fails on
+#   any write or read the rules refuse, and on any page error
 # - downloads: what a visit downloads from the database (a first visit, a
 #   return, a library page as a person and as a search engine's robot, what
 #   an open page is sent as the room goes on, and an hour left open: what it
 #   asks for by itself, and what fifteen songs cost it), measured under the
 #   hostbot's rules and held to tests/downloads.json. Fails when a visit
 #   downloads more, opens another connection or follows something new
+# - countdown: the year-end countdown (the promo, the stage on the night, the
+#   list's page), which happens one night a year and can't be run again
 # Run the same locally (Java 21 needed):
-#   cd tests && npm ci && npx playwright install chromium && npm run unit && npm run smoke && npm run reach && npm run a11y && npm run avatars
+#   cd tests && npm ci && npx playwright install chromium && npm run unit && npm run smoke && npm run countdown
 #   HOSTBOT_RULES=../../firetable-hostbot/firebase-rules.json npm run rules
 #   HOSTBOT_RULES=../../firetable-hostbot/firebase-rules.json npm run downloads
-# Each suite runs as its own job, side by side, and reach (the slowest by far)
-# as one job per role, so a run takes about as long as one role's reach. They
-# load the CDN libraries and YouTube's player API, so each job gets a second
-# try before it fails.
+# They load the CDN libraries and YouTube's player API, so each job gets a
+# second try before it fails.
 # On master they run as part of the deploy
 # (.github/workflows/deploy.yml), which only publishes if they pass.
+# Not here, and never before a deploy: reach, a11y, avatars and screens
+# (tests/), which are run by hand for design work (CLAUDE.md, "Design work").
 
 name: Browser tests
 
@@ -47,41 +50,25 @@ jobs:
   # Each suite on its own runner, at the same time: one slow suite (or a retry)
   # can't push the others past the time limit, and the whole run is quicker.
   browser:
-    name: ${{ matrix.suite }}${{ matrix.roles && format(' ({0})', matrix.roles) || '' }}${{ matrix.looks && format(' ({0})', matrix.looks) || '' }}${{ matrix.built && format(' ({0})', matrix.built) || '' }}
+    name: ${{ matrix.suite }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - suite: smoke
-          # the site as the deploy serves it: stylesheets flattened, scripts and
+          # built: the site as the deploy serves it, stylesheets flattened, scripts and
           # stylesheets minified (tools/flatten-css.mjs, tools/minify.mjs)
           - suite: smoke
-            built: as deployed
-          - suite: reach
-            roles: visitor
-          - suite: reach
-            roles: member
-          - suite: reach
-            roles: dj
-          - suite: reach
-            roles: mod
-          # the dark site and light mode at the same time, each its own runner
-          - suite: a11y
-            looks: dark
-          - suite: a11y
-            looks: light
+            built: true
           - suite: rules
+            built: true
           # what a visit downloads from the database, against tests/downloads.json
           - suite: downloads
-          - suite: avatars
           # the year-end countdown: the promo, the stage on the night, the list's page
           - suite: countdown
     env:
       SUITE: ${{ matrix.suite }}
-      ROLES: ${{ matrix.roles }} # reach only: the roles this job checks (all when empty)
-      LOOKS: ${{ matrix.looks }} # a11y only: dark or light mode (both when empty)
     steps:
       - uses: actions/checkout@v7
         with:

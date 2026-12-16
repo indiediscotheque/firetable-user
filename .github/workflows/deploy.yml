@@ -17,9 +17,11 @@
 # with a server error the old file is put back and the run fails.
 #
 # It runs the lint checks (.github/workflows/lint.yml) and the browser tests
-# (.github/workflows/smoke.yml: unit and smoke, nothing lost, accessibility and
-# the database rules test, side by side, each tried twice since they load CDNs
-# and YouTube) first, and only publishes if
+# (.github/workflows/smoke.yml: only what the room can't do without, CLAUDE.md
+# "Tests": the site loads and plays as it's served, a member's reads and writes
+# pass the database rules, a visit downloads no more from the database, and the
+# year-end countdown; side by side, each tried twice since they load CDNs and
+# YouTube) first, and only publishes if
 # they pass. A manual run can skip the browser tests ("Skip the browser
 # tests"), e.g. while a CDN is down. Each "?v=" link in the pages and stylesheets is set
 # to a hash of the file it points at (.github/scripts/cache-bust.py), so
@@ -161,8 +163,7 @@ jobs:
       # Then every script and stylesheet is minified (tools/minify.mjs, about
       # 40% less to download), each script with a source map beside it (for the
       # browser's tools and the hostbot's Site health report; not in git). The source keeps its nesting and stays readable;
-      # the browser tests check the source, and the smoke test also checks this
-      # build ("smoke (as deployed)" in smoke.yml).
+      # the smoke and rules tests run on this build (smoke.yml).
       - uses: actions/setup-node@v7
         with:
           node-version: 22
