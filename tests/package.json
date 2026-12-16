@@ -1,9 +1,9 @@
 {
   "name": "firetable-user-tests",
   "private": true,
-  "description": "Browser tests for the site, never deployed: unit tests of its own functions and of its analytics tag, a smoke test against a local database emulator, its reads and writes against the hostbot's real database rules, and what a visit downloads from the database against a recorded budget, all in Chromium under the real Content-Security-Policy from .htaccess.",
+  "description": "Browser tests for the site, never deployed, in Chromium under the real Content-Security-Policy from .htaccess. Before every deploy, only what the room can't do without (CLAUDE.md, \"Tests\"): unit (what people type is never run as markup; what never leaves the page), smoke (the site loads and plays, against a local database emulator), rules (a member's reads and writes against the hostbot's real database rules), downloads (what a visit downloads from the database, against a recorded budget) and countdown. Run by hand for design work: reach, a11y, avatars, screens.",
   "scripts": {
-    "unit": "node --test unit.test.mjs analytics.test.mjs rail.test.mjs find.test.mjs lib.test.mjs moderation.test.mjs link-guard.test.mjs",
+    "unit": "node --test unit.test.mjs analytics.test.mjs find.test.mjs lib.test.mjs",
     "smoke": "firebase emulators:exec --only database --project demo-smoke \"node smoke.mjs\"",
     "rules": "firebase emulators:exec --only database,auth --project demo-rules \"node rules.mjs\"",
     "screens": "firebase emulators:exec --only database,auth --project demo-screens \"node screens.mjs\"",

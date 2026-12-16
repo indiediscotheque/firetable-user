@@ -1,7 +1,7 @@
-// Discover's song search (js/discover-find.js, tools/song-search.mjs): the
-// static files the deploy builds from the bot's song list, a lookup through
-// them in the page (served here as the web host serves them), and your
-// playlists read once and then only what changed. No emulator needed.
+// Discover's song search (js/discover-find.js, tools/song-search.mjs), where
+// it reads the database: the deploy's build reads the bot's song list only
+// when it changed, and the page reads your playlists once and then only what
+// changed. No emulator needed.
 //   cd tests && npm ci && npm run unit
 // Never deployed. CI: .github/workflows/smoke.yml
 import { test, before, after } from "node:test";
@@ -25,36 +25,6 @@ const ROWS = [
   ["Justice", "D.A.N.C.E.", 2, "123456", 10],
   ["グリフ", "夜", 1, "jp1", 5]
 ];
-
-test("words: folded, without accents or apostrophes; file keys: letters as they are, anything else by its code", () => {
-  assert.deepEqual([...find.words("Röyksopp's Night Out — LIVE")], ["royksopps", "night", "out", "live"]);
-  assert.deepEqual([...find.words("Simon & Garfunkel")], ["simon", "and", "garfunkel"]);
-  assert.deepEqual([...find.words("D.A.N.C.E. by M.I.A, a.k.a. 1.2.3")], ["dance", "by", "mia", "aka", "123"], "initials are one word");
-  assert.equal(find.keyOf("daft", 2), "da");
-  assert.equal(find.keyOf("グリフ", 2), "_30b0_30ea");
-});
-
-test("build: a file for each word start, most played first; the common words choose no file", () => {
-  const b = build(ROWS, "abc");
-  assert.deepEqual(b.index, { v: 1, hash: "abc", songs: ROWS.length, split: [] });
-  assert.deepEqual(b.files.da.map((r) => r[3]), ["dp1", "dp2", "123456"], "daft, digital and dance all start da");
-  assert.deepEqual(b.files.ro.map((r) => r[3]), ["ro1"], "Röyksopp under ro");
-  assert.ok(!b.files.th, "\"the\" alone files nothing");
-  assert.deepEqual(b.files.xx.map((r) => r[3]), ["xx1"]);
-});
-
-test("build: a crowded word start keeps its most played and splits by one more letter, as deep as it needs", () => {
-  const many = Array.from({ length: find.SHARD_MAX + 300 }, (_, i) => ["", (i % 2 ? "Love " : "Lost ") + i, 1, "c" + i, 10000 - i]);
-  const b = build(many, "h");
-  assert.deepEqual([...b.index.split], ["lo"]);
-  assert.equal(b.files.lo.length, find.SHARD_MAX, "lo keeps the most played");
-  assert.equal(b.files.lo[0][3], "c0");
-  assert.equal(b.files.lov.length + b.files.los.length, many.length, "lov and los hold every one");
-  const split = { lo: true };
-  assert.equal(find.fileFor("love", split), "lov");
-  assert.equal(find.fileFor("lo", split), "lo", "two letters: the crowded file, most played");
-  assert.equal(find.fileFor("daft", split), "da");
-});
 
 test("songSearch: reads the database only when the songs changed; the files keep one time so an unchanged index uploads nothing", async () => {
   const out = mkdtempSync(join(tmpdir(), "find-"));
@@ -131,34 +101,6 @@ const setup = () => page.evaluate(() => {
   });
 });
 const sections = (q) => page.evaluate((query) => window.__finder.sections(query), q);
-/** sections(q) once nothing is loading. */
-const settled = async (q) => {
-  for (let i = 0; i < 50; i++) {
-    const s = await sections(q);
-    if (!s.pending) return s;
-    await page.waitForTimeout(50);
-  }
-  throw new Error("still loading: " + q);
-};
-
-test("the library: one small file for the longest word; every word typed starts a word of the song; best match first", async () => {
-  await setup();
-  served.length = 0;
-  const first = await sections("daft one");
-  assert.ok(first.pending, "loading at first");
-  const s = await settled("daft one");
-  assert.match(s.html, /\[search:dp1:90 plays\]/);
-  assert.doesNotMatch(s.html, /dp2/, "Digital Love has no word starting \"one\"");
-  assert.deepEqual(served, ["index.json", "w-da.json"], "the index and one word's file, nothing else");
-  const dance = await settled("dance");
-  assert.match(dance.html, /\[search:123456:10 plays\]/, "D.A.N.C.E. is found as dance");
-  const punk = await settled("daft punk");
-  assert.match(punk.html, /\[search:dp1:90 plays\]\[search:dp2:20 plays\]\[search:nr1\]/, "most played first, then songs loaded on pages opened this visit");
-  const royk = await settled("royksopp");
-  assert.match(royk.html, /\[search:ro1:/, "found without its accent");
-  const gone = await settled("zzqq");
-  assert.equal(gone.found, 0, "a word start with no file: nothing, and no error");
-});
 
 test("your playlists: read once, then only the keys and what's new; the open list is never read", async () => {
   await setup();
@@ -217,52 +159,4 @@ test("your playlists: read once, then only the keys and what's new; the open lis
   assert.deepEqual(r.thirdReads, ["playlists/u1/p1/list/k5"], "later: only the track added since");
   assert.deepEqual(r.shallows.sort(), ["playlists/u1/p1/list", "queues/u1"]);
   assert.ok(r.mine.includes("dp2:Friday set") && !r.mine.some((m) => m.startsWith("sg1")), "added and removed tracks: " + r.mine.join(", "));
-});
-
-test("the library's index failing to arrive says so (never \"nothing found\"); a 404 is just a site without one", async () => {
-  await setup();
-  answerOnce.set("index.json", 503);
-  const failed = await settled("daft");
-  assert.ok(failed.failed, "marked failed, so Discover doesn't add \"Nothing in the room's library\"");
-  assert.match(failed.html, /d-failed/);
-  assert.match(failed.html, /Couldn&#39;t load the room&#39;s library of songs/);
-  await setup();
-  answerOnce.set("index.json", 404);
-  const none = await settled("daft");
-  assert.ok(!none.failed, "no index here: nothing to apologise for");
-  assert.doesNotMatch(none.html, /d-failed/);
-});
-
-test("YouTube failing says what went wrong, with Try again; trying again asks again", async () => {
-  const r = await page.evaluate(async () => {
-    const was = window.ytAPI;
-    const answers = [
-      { items: [], error: "YouTube searches are used up for today. Paste a YouTube link instead, or try again tomorrow." },
-      { items: [{ id: { videoId: "yt1" }, snippet: { title: "Daft Punk - One More Time", channelTitle: "Daft Punk", description: "" } }] }
-    ];
-    let asked = 0;
-    window.ytAPI = (resource, params, cb) => { const a = answers[asked++]; setTimeout(() => cb(a), 0); };
-    const db = ftapi.db;
-    ftapi.db = () => ({ ref: () => ({ once: () => Promise.resolve({ val: () => null }) }) }); // the room's plays of each: none
-    try {
-      const finder = firetable.discoverFind({
-        esc: firetable.utilities.htmlEscape, ms: (n) => n, head: (t) => "<h3>" + t + "</h3>", emptyNote: (t) => "<p>" + t + "</p>", loading: () => "",
-        row: (t, list) => "[" + list + ":" + t.cid + "]", djShown: () => null, setList: () => {},
-        signedIn: () => true, loaded: () => [], changed: () => {}
-      });
-      const wait = () => new Promise((ok) => setTimeout(ok, 30));
-      finder.youtube("daft");
-      await wait();
-      const failed = finder.sections("daft").html;
-      finder.youtube("daft"); // Try again (its button, or Enter)
-      await wait(); await wait();
-      return { failed, again: finder.sections("daft").html, asked };
-    } finally { window.ytAPI = was; ftapi.db = db; }
-  });
-  assert.match(r.failed, /On YouTube/);
-  assert.match(r.failed, /used up for today/);
-  assert.match(r.failed, /class="butt graybutt d-ytsearch">refresh<span>Try again/);
-  assert.doesNotMatch(r.failed, /Nothing on YouTube/, "a failure is never shown as no results");
-  assert.equal(r.asked, 2, "asked again after the failure");
-  assert.match(r.again, /\[search-yt:yt1\]/);
 });

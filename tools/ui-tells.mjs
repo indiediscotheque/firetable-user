@@ -22,7 +22,7 @@
 //   node tools/ui-tells.mjs          check the site (lint runs it on every pull request)
 //   node tools/ui-tells.mjs --list   the rules and their fixes
 //
-// Never deployed (tools/). Tests: node --test tools/ui-tells.test.mjs
+// Never deployed (tools/).
 import { execFileSync } from "child_process";
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
