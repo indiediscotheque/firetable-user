@@ -43,10 +43,14 @@ ftapi.connection = (function () {
   function hasAccount() {
     try { return !!localStorage.getItem("ft-has-account"); } catch (e) { return false; } // js/auth-forms.js AUTH_KNOWN_KEY
   }
+  /** @returns {boolean} this browser names itself a robot (js/telemetry.js asks too: a robot's page isn't a visit) */
+  C.named = function () {
+    var ua = navigator.userAgent || "";
+    return ROBOT.test(ua) && !NOT_ROBOT.test(ua);
+  };
   /** @returns {boolean} this browser says it's a robot, or is driven by a script */
   C.robot = function () {
-    var ua = navigator.userAgent || "";
-    return (ROBOT.test(ua) && !NOT_ROBOT.test(ua)) || (!!navigator.webdriver && !local);
+    return C.named() || (!!navigator.webdriver && !local);
   };
   /**
    * The room sounds on this page, or would the moment a song comes on: Live

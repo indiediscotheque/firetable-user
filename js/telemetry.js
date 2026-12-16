@@ -79,9 +79,13 @@
 
   function signedIn() { return !!(window.ftapi && window.ftapi.uid); }
 
-  /** A robot's page (js/ft-connection.js tells, once it has run): not a visit. */
+  // A robot's page isn't a visit: a browser driven by a script (unless the
+  // database is on this computer: the tests), or one that names itself a
+  // robot (js/ft-connection.js knows the names, once it has run).
+  var scripted = !!navigator.webdriver && !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(base);
   function robot() {
-    try { return !!(window.ftapi && window.ftapi.connection && window.ftapi.connection.robot()); } catch (e) { return false; }
+    if (scripted) return true;
+    try { return !!(window.ftapi && window.ftapi.connection && window.ftapi.connection.named()); } catch (e) { return false; }
   }
 
   // Older than the site supports (tools/minify.mjs: Safari 15.4, and the Chrome

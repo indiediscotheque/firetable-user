@@ -5801,22 +5801,26 @@ try {
     }
     return got;
   };
+  await sleep(1500); // (the pages closed above have sent theirs)
   let had = Object.keys(await reportsNow("clientVitals"));
   const bgPage = await context.newPage();
   await bgPage.addInitScript(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); });
   await openPage(bgPage, SITE + "#live");
   await sleep(1500);
   await bgPage.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-  const bg = (await newReports("clientVitals", had, 1))[0] || null;
+  const bgAll = await newReports("clientVitals", had, 1);
+  const bg = bgAll[0] || null;
   await bgPage.close();
-  check(typeof v0.fcp === "number" && v0.fcp > 0 && !!bg && typeof bg.ttfb === "number" && typeof bg.cls === "number" && !("fcp" in bg) && !("lcp" in bg),
+  check(typeof v0.fcp === "number" && v0.fcp > 0 && bgAll.length === 1 && typeof bg.ttfb === "number" && typeof bg.cls === "number" && !("fcp" in bg) && !("lcp" in bg),
     "a page in view has its paints timed; a tab opened in the background doesn't, and still reports the rest (in view " + JSON.stringify({ fcp: v0.fcp, lcp: v0.lcp }) + ", background " + JSON.stringify(bg) + ")");
 
   // a script that stops while the page is loading leaves every script after it without what it
   // defines: the first error is the cause and is reported, the ones that follow it aren't
   const stopped = { status: 200, contentType: "text/javascript", body: "firetable.utilities = {};\nvar stopped = ;\n" };
   had = Object.keys(await reportsNow("clientErrors"));
-  const stopPage = await context.newPage(); // no error listener: these errors are on purpose
+  // (a context of its own, without the service worker: what it serves, a route can't stand in for)
+  const telContext = await browser.newContext({ serviceWorkers: "block" });
+  const stopPage = await telContext.newPage(); // no error listener: these errors are on purpose
   await stopPage.route("**/js/helpers.js*", (route) => route.fulfill(stopped));
   await stopPage.route("**/js/lazy-throws.js*", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "window.lazyThrowsRuns = (window.lazyThrowsRuns || 0) + 1; throw new Error('lazy threw');" }));
   await openPage(stopPage, SITE + "#live");
@@ -5837,7 +5841,7 @@ try {
   // a browser older than the site supports (without what Safari 15.4 and its day's Chrome and Firefox all
   // have) can't read the scripts: its first error is reported as that, once, and the page says so
   had = Object.keys(await reportsNow("clientErrors"));
-  const oldPage = await context.newPage(); // no error listener: these errors are on purpose
+  const oldPage = await telContext.newPage(); // no error listener: these errors are on purpose
   await oldPage.addInitScript(() => { Object.hasOwn = undefined; });
   await oldPage.route("**/js/helpers.js*", (route) => route.fulfill(stopped));
   await openPage(oldPage, SITE + "#live");
@@ -5855,7 +5859,7 @@ try {
   const afterOld = await newReports("clientErrors", had, 1);
   await sleep(600);
   const afterOldAll = await newReports("clientErrors", had, 2);
-  await oldPage.close();
+  await telContext.close();
   check(afterOldAll.length === 1 && /^This browser is older than the site supports: .*SyntaxError/.test(afterOld[0].m) && /^js\/helpers\.js/.test(afterOld[0].f),
     "a browser older than the site supports: its first error is reported as that, once (" + JSON.stringify(afterOldAll.map((e) => e.m + " @ " + e.f)) + ")");
   check(!!oldNote && /too old to run this page/.test(oldNote.text) && oldNote.role === "status" && oldNote.top === 0 && oldNote.wide && oldNote.onTop && oldNote.label === "Close this note" && oldNote.tap >= 44 && oldNote.script && oldNote.closed,
