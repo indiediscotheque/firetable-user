@@ -47,7 +47,7 @@ firetable.discoverFull = (function () {
   }
   /** What the full player shows: what the bar shows, what you hear. */
   function fullKind() { return barKind(); }
-  var F = { open: false, closing: null, idle: null, from: null, shown: null, art: null, bgLayer: 0, lock: null };
+  var F = { open: false, closing: null, idle: null, from: null, shown: null, art: null, bgLayer: 0 };
 
   function fullTrack() {
     var k = fullKind();
@@ -158,7 +158,6 @@ firetable.discoverFull = (function () {
     var fs = document.getElementById("pv-ffs");
     if (fs && document.documentElement.requestFullscreen && document.fullscreenEnabled) fs.hidden = false;
     document.addEventListener("fullscreenchange", renderFsButton);
-    document.addEventListener("visibilitychange", function () { if (F.open && document.visibilityState === "visible") keepScreenOn(true); });
   }
 
   /** The room's theme, as the header shows it. */
@@ -536,19 +535,13 @@ firetable.discoverFull = (function () {
     }, 3500);
   }
 
-  /** Keep a TV's screen on while the player is open (where the browser can). */
+  /**
+   * Keep a TV's screen on while the player is open, where the browser can and
+   * whatever "Keep the screen on" says in Settings (js/keep-awake.js, which
+   * holds it while the page is in front and asks again when it's back).
+   */
   function keepScreenOn(on) {
-    if (!on) {
-      if (F.lock) F.lock.release().catch(function () {});
-      F.lock = null;
-      return;
-    }
-    if (F.lock || !navigator.wakeLock || document.visibilityState !== "visible") return;
-    navigator.wakeLock.request("screen").then(function (lock) {
-      if (!F.open) return lock.release();
-      F.lock = lock;
-      lock.addEventListener("release", function () { if (F.lock === lock) F.lock = null; });
-    }).catch(function () { /* not allowed here; the screen may sleep */ });
+    ftLazy.own("keep-awake-js", "js/keep-awake.js").then(function () { firetable.keepAwake.want("full", on && F.open); }, function () { /* the screen may sleep */ });
   }
 
   return function (d) {

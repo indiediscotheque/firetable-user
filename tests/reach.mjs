@@ -119,6 +119,8 @@ const FEATURES = [
   // your listening stats, kept for you alone (js/listen-log.js adds both once you're signed in; December 2026)
   { row: "SE-21", name: "Keep my listening stats (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#listenToggle" },
   { row: "SE-21", name: "Clear my listening history (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#listenClear" },
+  // the screen kept on while the app is in front (js/keep-awake.js adds its switch once the page is up; December 2026)
+  { row: "SE-22", name: "Keep the screen on (Settings: Playback and display)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#keepAwakeToggle" },
   { row: "MO-05", name: "Mod tools: everyone's avatar style (supermods)", who: ["mod"], via: [...account, '#nav-accountMenu [data-acct="mod-tab"]'], target: "#mo-avatarStyle" },
   { row: "MO-01", name: "Mod tools: suspend a user (supermods)", who: ["mod"], via: [...account, '#nav-accountMenu [data-acct="mod-tab"]'], target: "#supercopSearch" },
 

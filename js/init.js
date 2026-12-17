@@ -190,6 +190,8 @@ firetable.init = function () {
   firetable.cast.init();
   firetable.push.init();
   firetable.snow.init();
+  // the screen stays on while the app is in front (js/keep-awake.js, with its switch in Settings): once the page is up
+  setTimeout(function () { ftLazy.own("keep-awake-js", "js/keep-awake.js").catch(function () { /* offline: the next visit */ }); }, 2000);
   if (firetable.tt) firetable.tt.init();
   if (firetable.ol) firetable.ol.init();
 };

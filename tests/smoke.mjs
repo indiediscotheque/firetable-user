@@ -9,6 +9,8 @@
 //   - the library's plain pages, built as the deploy builds them, and a
 //     build that can't finish says so (the deploy then uploads nothing)
 //   - an older iPad (no popover in the browser), and the stage other sites embed
+//   - a phone: a tap on Listen live reaches it (there that tap is the only
+//     way to hear the room)
 // What a member does (signing in, chat, playlists, the decks, cards) is
 // rules.mjs: real accounts, under the hostbot's real database rules.
 // Only what the room can't do without is here (CLAUDE.md, "Tests"): a
@@ -236,6 +238,31 @@ try {
   check(false, "the older iPad threw: " + e.message);
 } finally {
   await oldContext.close();
+}
+
+// A phone holds sound back until the page is tapped, on every first visit, and
+// Listen live is that tap: the only way to hear the room there. In December
+// 2026 the song's card lay over the button at a phone's width; it was drawn,
+// and a tap on it did nothing. Playwright's tap fails when something else
+// would take it.
+console.log("-- a phone: Listen live");
+const phoneContext = await visitor({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+try {
+  const phone = await watched(phoneContext, "A phone");
+  await openPage(phone, SITE + "#live");
+  check(await songShows(phone, "Smoke Song"), "the site starts, and the song shows");
+  await phone.evaluate(() => {
+    const m = firetable.media;
+    m.refresh = () => {}; // sound held back, as the page marks it, whatever YouTube does here meanwhile
+    m.tapToPlay = () => { window.__listened = true; };
+    document.body.classList.add("yt-stalled", "media-blocked");
+  });
+  await phone.tap("#tapToPlay", { timeout: 5000 }).catch(() => {});
+  check(await phone.evaluate(() => window.__listened === true), "a tap on Listen live reaches it: nothing lies over it");
+} catch (e) {
+  check(false, "the phone threw: " + e.message);
+} finally {
+  await phoneContext.close();
 }
 
 // The live stage other sites embed (embed/stage/), under its own policy from
