@@ -399,7 +399,7 @@ firetable.media = {
   ytState: null,
   /** @type {boolean}  The current video failed to load */
   ytError: false,
-  /** @type {boolean}  User asked to reveal YouTube's own player (autoplay still blocked) */
+  /** @type {boolean}  YouTube's own player is up to be tapped: Listen live couldn't start it (js/yt-tap.js sets both) */
   directTap: false,
   /** @type {boolean}  Screen was lowered only so the user could tap YouTube's play button */
   forcedScreen: false,
@@ -543,11 +543,11 @@ firetable.media = {
     }
     if (m._isPlaying(state)) {
       m.ytError = false;
-      m.directTap = false;
-      clearTimeout(m._tapTimer);
-      if (m.forcedScreen) {
-        m.forcedScreen = false;
-        firetable.ui.applyScreenSetting && firetable.ui.applyScreenSetting();
+      // really playing (a held-back video says "buffering" first, then stops): Listen live did it,
+      // or YouTube's own play button, which goes back out of reach (js/yt-tap.js)
+      if (state === 1) {
+        clearTimeout(m._tapTimer);
+        if (m.ytTap) m.ytTap(false);
       }
       m.refresh();
       return;
@@ -687,6 +687,7 @@ firetable.media = {
     m.ytState = null;
     m.ytError = false;
     m.roomPlayed = false;
+    if (m.ytTap) m.ytTap(false); // the last song's player isn't left up to be tapped (js/yt-tap.js)
     m.hideVideo(); // hide the video again until the new one has been playing a moment
     clearTimeout(m._scTimer);
     m.scBlocked = false;
@@ -731,14 +732,9 @@ firetable.media = {
     m._tapTimer = setTimeout(function () {
       if (!(firetable.song && firetable.song.type == MEDIA_YOUTUBE)) return; // YouTube-only fallback
       if (m._isPlaying(m.ytState)) return;
-      // Still blocked (some phones only accept a tap inside the video itself):
-      // lower the screen so YouTube's own play button can be tapped.
-      m.directTap = true;
-      if (!document.body.classList.contains('screen')) {
-        m.forcedScreen = true;
-        firetable.utilities.screenDown();
-      }
-      m.refresh();
+      // Still held back (some browsers only take a tap inside the video itself): the
+      // screen comes down, in front of the DJs, with YouTube's own play button to tap
+      ftLazy.own("yt-tap-js", "js/yt-tap.js").then(function () { m.ytTap(true); }, function () {});
     }, 2500);
   }
 };

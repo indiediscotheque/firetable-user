@@ -2154,7 +2154,14 @@ html[data-avatars="pixel-art"] {
     margin-right: var(--pad5);
     padding: var(--pad4) 0 2.5rem var(--pad4);
     transition: gap 300ms ease;
+    /* Its box lies over the stage (a layer of its own, under this one), and
+       its empty lower part over the stage's lower left, where Listen live and
+       "You're not listening live" are: only the cover and the words take a
+       tap, never the space around them. On a phone that space covered Listen
+       live, and tapping it did nothing (December 16, 2026). */
+    pointer-events: none;
 }
+#nowplaying > * { pointer-events: auto; }
 
 #albumArt {
     flex-shrink: 0;
