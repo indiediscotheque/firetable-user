@@ -9,10 +9,13 @@
  * player (a video blocked here, a SoundCloud track held back on an iPhone).
  * The stream runs a few seconds behind the stage.
  *
- * Its button (#radioBtn, beside cast; R) turns it on and off, remembered on
- * this device (STORAGE.radio). js/lazy.js sets firetable.radioOn at start
- * (so the room's first song never starts in a player) and loads this file on
- * the button's first press, or with the page when it was left on.
+ * It's for members: its button (#radioBtn, beside cast; R) shows only while
+ * someone's signed in, and turns it on and off, remembered on this device
+ * (STORAGE.radio). js/lazy.js sets firetable.radioOn at start (so the room's
+ * first song never starts in a player), loads this file on the button's
+ * first press or at sign-in when it was left on, and passes on signing in
+ * and out (member()): signed out, the players play and the radio stays
+ * saved on for the next sign-in.
  *
  * The rest of the room's sound works as before, on the radio:
  * - the volume, Mute and Snooze (firetable.utilities.setPlayersVolume);
@@ -51,7 +54,7 @@ firetable.radio = (function () {
   // ─── The stream ─────────────────────────────────────────────────────────
 
   /** Should the radio be sounding now? (Not under a preview or Discover's song.) */
-  function due() { return !!firetable.radioOn && !firetable.preview && !ftPopout; }
+  function due() { return !!firetable.radioOn && !!ftapi.uid && !firetable.preview && !ftPopout; }
 
   /** The <audio>, made the first time (in the page, where AirPlay and Cast can find it). */
   function el() {
@@ -179,6 +182,8 @@ firetable.radio = (function () {
     document.body.classList.toggle("radio-on", on);
     var castWords = document.querySelector("#st-castRadioBtn span");
     if (castWords) castWords.textContent = on ? "Send the radio to a speaker" : "Turn on the radio and send it to a speaker";
+    var castBox = byId("st-castRadio");
+    if (castBox) castBox.hidden = !ftapi.uid; // members' too
   }
 
   /**
@@ -186,12 +191,14 @@ firetable.radio = (function () {
    * and the stream plays (now, in this press). Off: the stream goes and the
    * room's song comes back in its player, where the room is now.
    * @param {boolean} on
-   * @param {boolean} [quiet] - no toast (a speaker's prompt follows)
+   * @param {boolean} [quiet] - no toast (a speaker's prompt follows, or a sign-in or out)
+   * @param {boolean} [unsaved] - leave what's saved as it is (signing in and out)
    */
-  function set(on, quiet) {
-    on = !!on && !ftPopout;
+  function set(on, quiet, unsaved) {
+    on = !!on && !ftPopout && !!ftapi.uid;
+    if (!on && !firetable.radioOn && unsaved) return render(); // signed out with it off: the players play on
     firetable.radioOn = on;
-    try { localStorage.setItem(STORAGE.radio, on ? "1" : "0"); } catch (e) { /* private window: this visit only */ }
+    if (!unsaved) try { localStorage.setItem(STORAGE.radio, on ? "1" : "0"); } catch (e) { /* private window: this visit only */ }
     render();
     firetable.media.songChanged(); // the stage starts afresh with the new source: no stale stall, the screen's cover
     if (on) {
@@ -204,7 +211,14 @@ firetable.radio = (function () {
     if (!quiet) firetable.ui.toast(on ? "Radio on: the room's stream, a few seconds behind the stage, with Eve between songs" : "Radio off: back to YouTube and SoundCloud");
   }
 
-  function toggle() { set(!firetable.radioOn); }
+  function toggle() { if (ftapi.uid) set(!firetable.radioOn); }
+
+  /** Signed in (the radio as it was left on this device) or out (the players; it stays saved). */
+  function member(on) {
+    var saved = false;
+    try { saved = localStorage.getItem(STORAGE.radio) === "1"; } catch (e) { /* off */ }
+    set(on && saved, true, true);
+  }
 
   // ─── A speaker of its own (Remote Playback) ─────────────────────────────
 
@@ -214,7 +228,7 @@ firetable.radio = (function () {
 
   /** Send the radio to a Google Cast or AirPlay speaker: on first (in this press), then the browser's own picker. */
   function cast() {
-    if (!castable()) return;
+    if (!castable() || !ftapi.uid) return;
     if (!firetable.radioOn) set(true, true);
     else play();
     var dlg = byId("st-castBox");
@@ -281,6 +295,7 @@ firetable.radio = (function () {
 
   return {
     toggle: toggle,
+    member: member,
     set: set,
     play: play,
     stop: stop,

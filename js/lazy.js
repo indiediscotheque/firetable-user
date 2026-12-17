@@ -585,19 +585,30 @@ firetable.popout = (function () {
 
 /*
  * Radio (js/radio.js): the room from its radio stream instead of YouTube's
- * and SoundCloud's players. Left on, it's on before the room's first song
- * (so the players never start) and loads with the page; otherwise the first
- * time its button (beside cast) or R is pressed. Once here it's pressed at
+ * and SoundCloud's players, for members only: its button (beside cast; R)
+ * shows once someone signs in, and goes again when they sign out. A member
+ * who left it on has it on from the start (so the room's first song never
+ * starts in a player), and it loads and plays once they're signed in; a
+ * visitor (or a member signed out) gets the players back, and the radio
+ * stays saved on for their next sign-in. Once loaded, a press reaches it at
  * once, so the browser counts the press as what starts the sound.
  */
 (function () {
   var btn = document.getElementById("radioBtn");
   var load = function () { return ftLazy.own("radio-js", "js/radio.js"); };
-  try { firetable.radioOn = !ftPopout && localStorage.getItem(STORAGE.radio) === "1"; } catch (e) { /* storage blocked: off */ }
-  if (firetable.radioOn) load().catch(function () {
-    firetable.radioOn = false; // the players, then
-    firetable.utilities.resumeCurrentSong();
-  });
+  var saved = function () { try { return !ftPopout && localStorage.getItem(STORAGE.radio) === "1"; } catch (e) { return false; } };
+  firetable.radioOn = saved();
+  /** Signed in (true) or out: the button, and the radio as it was left (or the players). */
+  function member(on) {
+    if (btn) btn.hidden = btn.disabled = !on;
+    if (firetable.radio) return firetable.radio.member(on);
+    if (!on && firetable.radioOn) {
+      firetable.radioOn = false;
+      firetable.utilities.resumeCurrentSong();
+    } else if (on && saved()) load().then(function () { firetable.radio.member(true); }, function () { member(false); });
+  }
+  ftapi.events.on("loggedIn", function () { member(true); });
+  ftapi.events.on("loggedOut", function () { member(false); });
   if (btn) btn.addEventListener("click", function () {
     if (firetable.radio) return firetable.radio.toggle();
     load().then(function () { firetable.radio.toggle(); }, function () {
