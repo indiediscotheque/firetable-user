@@ -13,7 +13,8 @@
  * Shown in the people list's header (#usersStats) and under the members
  * (#pe-audience; the members' own rows are js/people.js),
  * in a visitor's list (#pe-here, users.js) and the Turntable theme's People
- * (ttskin.js, on "audienceChanged").
+ * (ttskin.js, on "audienceChanged"). The radio's listeners are for members:
+ * signed out, every one of those sees the counts without them (shown()).
  */
 firetable.audience = (function () {
   var POLL_MS = 60000;  // the server reuses its answer for a minute anyway
@@ -128,6 +129,13 @@ firetable.audience = (function () {
     render();
   }
 
+  /** The counts as this page may show them: the radio's listeners only while signed in. */
+  function shown() {
+    var d = A.data;
+    if (!d || ftapi.uid || !d.stream) return d;
+    return Object.assign({}, d, { stream: null });
+  }
+
   function render() {
     renderStats();
     var box = byId("pe-audience");
@@ -137,7 +145,7 @@ firetable.audience = (function () {
       if (box.innerHTML !== html) { box.innerHTML = html; emojify(box); }
     }
     if (firetable.ui.renderRoomPulse) firetable.ui.renderRoomPulse(); // a visitor's list (#pe-here)
-    ftapi.events.emit("audienceChanged", A.data);
+    ftapi.events.emit("audienceChanged", shown());
   }
 
   /** Members online, not counting the room's bot. */
@@ -154,7 +162,7 @@ firetable.audience = (function () {
   function renderStats() {
     var box = byId("usersStats");
     if (!box) return;
-    var d = A.data;
+    var d = shown();
     box.classList.toggle("is-on", !!d);
     if (!d) return;
     var plural = firetable.utilities.pluralize;
@@ -196,7 +204,7 @@ firetable.audience = (function () {
    * @returns {string} HTML, or "" before the counts arrive
    */
   function section(p) {
-    var d = A.data;
+    var d = shown();
     if (!d) return "";
     var html = "";
     var row = function (c) {
@@ -235,12 +243,13 @@ firetable.audience = (function () {
       });
       window.addEventListener("pagehide", function () { if (guest()) leave(true); });
       window.addEventListener("pageshow", function (e) { if (e.persisted) tick(); });
-      ftapi.events.on("loggedIn", function () { leave(false); });
-      ftapi.events.on("loggedOut", function () { setTimeout(tick, 0); });
+      // (and the radio's listeners shown, or put away)
+      ftapi.events.on("loggedIn", function () { leave(false); if (A.data) render(); });
+      ftapi.events.on("loggedOut", function () { if (A.data) render(); setTimeout(tick, 0); });
       ftapi.events.on("usersChanged", firetable.utilities.oncePerFrame(renderStats));
     },
-    /** The latest counts: {guests, guestsLive, stream: {listeners, unplaced, countries: [{code, name, n}]} | null}, or null. */
-    data: function () { return A.data; },
+    /** The latest counts: {guests, guestsLive, stream: {listeners, unplaced, countries: [{code, name, n}]} | null}, or null (stream null signed out). */
+    data: shown,
     /** The radio and guests rows (see section). */
     html: section,
     emojify: emojify,
