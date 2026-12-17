@@ -2349,11 +2349,11 @@ firetable.discover = (function () {
   // (its Video is the stage's screen down; on phones it's the only player with
   // room for them). In the bar they keep one order, with a Discover song's own
   // reload (#pv-dtools) where the room's is, and the volume before full
-  // screen: screen · reload · cast · volume · full screen. Reload rests out of
+  // screen: screen · reload · cast · radio · volume · full screen. Reload rests out of
   // sight there and shows when YouTube stops on the song (css/discover.css); a
   // pick's is in its ⋮ too (openMenu).
   var STAGE_TOOLS = [["screenControl", "screenControlTip", "pv-tools", "pv-fscreen"], ["reloadtrack", "tip-reloadtrack", "pv-tools", "pv-fscreen"],
-    ["snoozeBtn", "tip-snoozeBtn", "pv-cast", "pv-fcast"], ["st-cast", "tip-st-cast", "pv-cast", "pv-fcast"], ["fullscreenBtn", "tip-fullscreenBtn", "pv-fs", null]];
+    ["snoozeBtn", "tip-snoozeBtn", "pv-cast", "pv-fcast"], ["st-cast", "tip-st-cast", "pv-cast", "pv-fcast"], ["radioBtn", "tip-radioBtn", "pv-cast", "pv-fcast"], ["fullscreenBtn", "tip-fullscreenBtn", "pv-fs", null]];
   // a Discover song's reload, the same in the bar and the full-screen player
   var RELOAD_SONG = '<button type="button" class="butt graybutt iconbutt d-reload" title="Reload audio (if it stalls)" aria-label="Reload audio">' + ms("refresh") + "</button>";
   // Where the stage's buttons are: in the bar along the bottom, or in the

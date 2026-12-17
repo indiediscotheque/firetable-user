@@ -148,6 +148,7 @@ firetable.lastfm = {
 
   /** Is the room's player really sounding this song right now? */
   _sounding: function (p) {
+    if (p.source === "live" && firetable.radioOn) return !!(firetable.radio && firetable.radio.sounding()); // the radio (js/radio.js)
     if (p.type === MEDIA_YOUTUBE) {
       if (!firetable.ytLoaded || typeof player === "undefined" || !player.getPlayerState) return false;
       if (player.getPlayerState() !== 1) return false; // PLAYING (not buffering, paused, ended…)

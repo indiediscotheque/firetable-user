@@ -32,6 +32,7 @@ firetable.overlayPreview = (function () {
     var want = down ? Math.round(v * DUCK) : v;
     if (firetable.ytLoaded) player.setVolume(want);
     if (firetable.scLoaded && firetable.scwidget) firetable.scwidget.setVolume(want);
+    if (firetable.radio) firetable.radio.volume(want);
   }
   function make(cb) {
     pending = cb;

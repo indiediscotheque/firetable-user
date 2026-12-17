@@ -158,6 +158,8 @@
 	<!-- SoundCloud's own play button for iPhones: js/player.js loads these the first time it's needed -->
 	<meta name="sc-tap-js" content="js/sc-tap.js?v=01.12.08" />
 	<meta name="sc-tap-css" content="css/sc-tap.css?v=01.12.08" />
+	<!-- Radio: js/lazy.js loads it -->
+	<meta name="radio-js" content="js/radio.js?v=01.12.08" />
 	<!-- YouTube's own play button, when Listen live can't start it: js/player.js loads it then -->
 	<meta name="yt-tap-js" content="js/yt-tap.js?v=01.12.08" />
 	<!-- The screen kept on while the app is in front, and its switch in Settings: js/init.js loads it once the page is up -->
@@ -321,6 +323,10 @@
 					<i class="material-symbols-outlined" aria-hidden="true">cast</i>
 				</button>
 				<span id="tip-st-cast" role="tooltip" class="ft-tip" style="position-anchor: --tip-st-cast">Play on a speaker or TV</span>
+				<button type="button" class="butt graybutt iconbutt" id="radioBtn" aria-label="Radio" aria-pressed="false" hidden disabled style="anchor-name: --tip-radioBtn" aria-describedby="tip-radioBtn">
+					<i class="material-symbols-outlined" aria-hidden="true">radio</i>
+				</button>
+				<span id="tip-radioBtn" role="tooltip" class="ft-tip" style="position-anchor: --tip-radioBtn">Radio</span>
 				<button type="button" class="butt graybutt iconbutt" id="snoozeBtn" aria-label="Snooze this song" aria-pressed="false" style="anchor-name: --tip-snoozeBtn" aria-describedby="tip-snoozeBtn">
 					<i class="material-symbols-outlined" aria-hidden="true">music_off</i>
 				</button>
@@ -1454,6 +1460,7 @@
 					<dt><kbd>G</kbd></dt><dd>Grab it to the playlist you grabbed to last</dd>
 					<dt><kbd>M</kbd></dt><dd>Mute or unmute</dd>
 					<dt><kbd>Z</kbd></dt><dd>Snooze the room's song (quiet for you until the next one), or unsnooze it</dd>
+					<dt><kbd>R</kbd></dt><dd>Radio (members): the room's stream, not YouTube and SoundCloud</dd>
 					<dt><kbd>F</kbd></dt><dd>The full-screen player; <kbd>V</kbd> there turns the video on or off</dd>
 					<dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
 					<dt><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd>The previous or next song in Discover</dd>

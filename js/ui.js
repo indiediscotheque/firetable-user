@@ -645,7 +645,7 @@ function bindKeys() {
     if (k === "?") { e.preventDefault(); firetable.ui.openHelp(); }
     else if (k === "h" && press("fire")) e.preventDefault();
     else if (k === "g" && press("grab")) e.preventDefault();
-    else if ((k === "m" && press("volstatus")) || (k === "z" && press("snoozeBtn"))) e.preventDefault();
+    else if ((k === "m" && press("volstatus")) || (k === "z" && press("snoozeBtn")) || (k === "r" && press("radioBtn"))) e.preventDefault();
     else if (k === "l") { e.preventDefault(); firetable.ui.toggleLook(); }
     else if (k === "t" && queue && queue.classList.contains("cr-selecting") && press("cr-bulkTop")) e.preventDefault();
   });

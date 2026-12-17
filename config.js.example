@@ -34,8 +34,10 @@ var ftconfigs = {
     authDomain: "xxxxxxxxxxxxxxxxx.firebaseapp.com",
     databaseURL: "https://xxxxxxxxxxxxx.firebaseio.com"
   },
-  // stageStreamURL: "https://radio.example.com/stream.ogg", // optional: the radio stream the live stage for other sites plays
-  //   (embed/stage/; default: the room's Icecast stream). Add a new host to media-src in that page's policy in .htaccess.
+  // radioStreamURL: "https://radio.example.com/stream.ogg", // optional: the room's radio stream, for Radio on the stage
+  //   (js/radio.js) and the live stage for other sites (default: RADIO_STREAM_URL in js/constants.js, the room's Icecast stream)
+  // stageStreamURL: "https://radio.example.com/stream.ogg", // optional: another stream for the live stage for other sites alone
+  //   (embed/stage/). Add a new host to media-src in that page's policy in .htaccess.
   // signInProviders: ["google"], // optional: show "Continue with Google" on the login screen.
   //   Turn it on first in the Firebase console (Authentication > Sign-in method), and make sure
   //   this site's domain is listed under Authentication > Settings > Authorized domains.

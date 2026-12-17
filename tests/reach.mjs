@@ -138,6 +138,9 @@ const FEATURES = [
   { row: "ST-08", name: "Full screen (phone: tap the bar)", who: ALL, widths: PHONE, via: full, target: "#pv-full" },
   { row: "ST-08b", name: "Play on a speaker or TV", who: ALL, widths: WIDE, via: ["#st-cast"], target: "#st-castWays" },
   { row: "ST-08b", name: "Play on a speaker or TV (phone: from the full-screen player)", who: ALL, widths: PHONE, via: [...full, "#st-cast"], target: "#st-castWays" },
+  // Radio: the room from its stream instead of the players (js/radio.js), beside cast; members only
+  { row: "ST-08c", name: "Radio", who: IN, widths: WIDE, target: "#radioBtn" },
+  { row: "ST-08c", name: "Radio (phone: in the full-screen player)", who: IN, widths: PHONE, via: full, target: "#radioBtn" },
   { row: "ST-09", name: "Fire", who: IN, target: "#fire" },
   { row: "ST-11", name: "Grab to a playlist", who: IN, via: ["#grab"], target: "#stealpicker" },
   { row: "ST-11", name: "Grab: choose the playlist (▾)", who: IN, widths: WIDE, via: ["#st-grabPick"], target: "#stealpicker" },

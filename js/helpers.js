@@ -826,7 +826,7 @@ firetable.utilities = {
     // nothing playing (the bot's stand-in for none has cid 0): a preview that ends, or is
     // stopped, stops the room's players too, rather than playing on to its end (js/player.js)
     if (!firetable.song || firetable.song.cid == 0) return firetable.media.hush();
-    if (firetable.preview) return; // don't interrupt a preview
+    if (firetable.preview || firetable.media.toRadio()) return; // a preview isn't interrupted; with the radio on it plays instead (js/radio.js)
 
     var data = firetable.song;
     var timeSince = ftapi.now() - data.started;

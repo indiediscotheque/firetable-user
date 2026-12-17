@@ -44,7 +44,7 @@
   /** The room's SoundCloud song should be sounding here (not a preview, not Discover, media not turned off). */
   function roomSong() {
     var s = firetable.song;
-    return !firetable.preview && !firetable.disableMediaPlayback && !!(s && s.type == MEDIA_SOUNDCLOUD && s.cid != 0);
+    return !firetable.preview && !firetable.disableMediaPlayback && !firetable.radioOn && !!(s && s.type == MEDIA_SOUNDCLOUD && s.cid != 0);
   }
 
   /** An iPhone or iPad that hasn't played SoundCloud yet this visit. */
