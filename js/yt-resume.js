@@ -31,7 +31,7 @@
   m.selfResume = function () {
     var song = firetable.song;
     // (still paused: this file may have only just loaded)
-    if (m.ytState !== 2 || firetable.preview || firetable.disableMediaPlayback || !m.roomPlayed || !firetable.ytLoaded) return false;
+    if (m.ytState !== 2 || firetable.preview || firetable.disableMediaPlayback || firetable.radioOn || !m.roomPlayed || !firetable.ytLoaded) return false;
     if (!song || song.type !== MEDIA_YOUTUBE || song.cid == 0 || m.songEnding()) return false;
     var data = player.getVideoData && player.getVideoData();
     if (data && data.video_id && data.video_id !== song.cid) return false;

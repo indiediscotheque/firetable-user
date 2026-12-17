@@ -44,6 +44,7 @@ var STORAGE = {
   volume:             "firetableVol",
   mute:               "firetableMute",
   disableMedia:       "firetableDisableMedia",
+  radio:              "firetableRadio",       // "1": the room plays from its radio stream here (js/radio.js)
   showImages:         "firetableShowImages",
   showImagesOn:       "firetableShowImagesOn", // "1": this device got pictures' new default, on (js/settings.js)
   showGifs:           "firetableShowGifs",
@@ -140,6 +141,13 @@ var SC_RESOLVE_URL = "https://thompsn.com/resolvesc/";
 var SC_PROXY_URL = "https://thompsn.com/soundcloud/";
 /** SoundCloud API track base URL (for the player widget; opening it in a tab gives 401) */
 var SC_API_TRACK_URL = "https://api.soundcloud.com/tracks/";
+/**
+ * The room's radio: its Icecast stream, every song whatever it plays from,
+ * with Eve between songs (id-broadcast-pal plays the room into it). Radio on
+ * the site (js/radio.js) and the live stage for other sites (embed/stage/)
+ * play it; config.js radioStreamURL changes it.
+ */
+var RADIO_STREAM_URL = "https://radio.howtojointheindiediscothequewaitlist.com/stream.ogg";
 /** SoundCloud's player page: a working link for tracks saved without their page URL */
 var SC_PLAYER_PAGE_URL = "https://w.soundcloud.com/player/?visual=true&url=";
 /**

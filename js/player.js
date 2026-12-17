@@ -123,6 +123,7 @@ firetable.ui = firetable.ui || {};
 firetable.utilities.setPlayersVolume = function (vol) {
   if (firetable.ytLoaded && player && player.setVolume) player.setVolume(vol);
   if (firetable.scwidget) firetable.scwidget.setVolume(vol);
+  if (firetable.radio) firetable.radio.volume(vol); // the radio, when it's what plays the room (js/radio.js)
   // An iPhone or iPad ignores the volume a page asks for, in SoundCloud's player too: whoever has just
   // set it by hand (the slider, Mute, Snooze) during a SoundCloud song is told so (js/ios-volume.js)
   if (!ftLazy.ios() || !firetable.scLoaded || (navigator.userActivation && !navigator.userActivation.isActive)) return;
@@ -376,6 +377,7 @@ firetable.ui.reloadSpinner = function (on) {
  */
 firetable.actions.reloadtrack = function () {
   firetable.ui.reloadSpinner(true);
+  if (firetable.media.toRadio(true)) return; // the radio: a fresh connection at the stream's live edge
   firetable.utilities.resumeCurrentSong();
 };
 
@@ -497,7 +499,7 @@ firetable.media = {
     var m = firetable.media, b = document.body.classList;
     if (!m._poster) {
       if (!b.contains('screen') && !b.contains('pv-full-video')) return;
-      if (!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD)) return;
+      if (!(firetable.song && (firetable.song.type == MEDIA_SOUNDCLOUD || firetable.radioOn))) return; // the radio has no video either
       m._poster = ftLazy.own('poster-js', 'js/screen-poster.js');
     }
     m._poster.then(function () { firetable.screenPoster.sync(); }, function () { m._poster = null; });
@@ -696,12 +698,28 @@ firetable.media = {
     m.refresh();
   },
 
+  /**
+   * With the radio on (js/radio.js), the room's song plays from its stream,
+   * not these players: they stop, and the radio plays, at once, so a tap
+   * like Listen live is what starts it (until it's loaded, js/lazy.js has it
+   * coming, and it starts itself). False with the radio off, or while a
+   * preview or Discover's song has the players.
+   * @param {boolean} [fresh] - join the stream again at its live edge (Reload audio)
+   */
+  toRadio: function (fresh) {
+    if (!firetable.radioOn || firetable.preview) return false;
+    firetable.media.hush();
+    if (firetable.radio) firetable.radio.play(fresh);
+    return true;
+  },
+
   /** Re-evaluate the body classes. */
   refresh: function () {
     var m = firetable.media;
+    var radio = !!firetable.radioOn && !firetable.preview; // the room's song is the radio's, not the players'
     var ytActive = firetable.preview
       ? firetable.previewType === MEDIA_YOUTUBE
-      : !!(firetable.song && firetable.song.type === MEDIA_YOUTUBE && firetable.song.cid != 0);
+      : !radio && !!(firetable.song && firetable.song.type === MEDIA_YOUTUBE && firetable.song.cid != 0);
     var s = m.ytState;
     var known = s !== null && s !== undefined;
     // The room's video ran out as its song ends: that's between songs, not a stall,
@@ -710,8 +728,9 @@ firetable.media = {
     var stalled = ytActive && known && !m._isPlaying(s) && !m.directTap && !between;
     var blocked = stalled && !firetable.preview && !firetable.disableMediaPlayback &&
       !m.ytError && (s === -1 || s === 2 || s === 5); // UNSTARTED, PAUSED, CUED
-    var scActive = !firetable.preview && !!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD);
+    var scActive = !firetable.preview && !radio && !!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD);
     if (scActive && m.scBlocked && !firetable.disableMediaPlayback) blocked = true;
+    if (radio && firetable.radio && firetable.radio.held()) blocked = true; // the browser held the radio back, or it was paused from outside
     if (firetable.scTap) firetable.scTap.sync();
     else if (scActive && m.scBlocked && !firetable.disableMediaPlayback) m.scTap(function (t) { t.sync(); });
     document.body.classList.toggle('yt-stalled', stalled);
@@ -727,6 +746,7 @@ firetable.media = {
     document.body.classList.remove('media-blocked');
     firetable.utilities.resumeCurrentSong();
     clearTimeout(m._tapTimer);
+    if (firetable.radioOn) return; // the radio: this tap started it, no player's own button needed
     // SoundCloud's fallback: its own play button (an iPhone can't be started by this tap)
     if (firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD) return m.scTap(function (t) { t.tapped(); });
     m._tapTimer = setTimeout(function () {

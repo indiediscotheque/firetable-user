@@ -584,6 +584,29 @@ firetable.popout = (function () {
 })();
 
 /*
+ * Radio (js/radio.js): the room from its radio stream instead of YouTube's
+ * and SoundCloud's players. Left on, it's on before the room's first song
+ * (so the players never start) and loads with the page; otherwise the first
+ * time its button (beside cast) or R is pressed. Once here it's pressed at
+ * once, so the browser counts the press as what starts the sound.
+ */
+(function () {
+  var btn = document.getElementById("radioBtn");
+  var load = function () { return ftLazy.own("radio-js", "js/radio.js"); };
+  try { firetable.radioOn = !ftPopout && localStorage.getItem(STORAGE.radio) === "1"; } catch (e) { /* storage blocked: off */ }
+  if (firetable.radioOn) load().catch(function () {
+    firetable.radioOn = false; // the players, then
+    firetable.utilities.resumeCurrentSong();
+  });
+  if (btn) btn.addEventListener("click", function () {
+    if (firetable.radio) return firetable.radio.toggle();
+    load().then(function () { firetable.radio.toggle(); }, function () {
+      firetable.ui.toast("Couldn't load the radio. Check your connection and try again.", "error");
+    });
+  });
+})();
+
+/*
  * Sharing a playlist (js/playlist-share.js), the first time Share is chosen
  * in the playlist's ⋮ or All playlists' row ⋮. A shared playlist's link,
  * <site>/?list=<uid>.<listId>, opens its page in Discover

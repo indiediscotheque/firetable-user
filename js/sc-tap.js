@@ -96,7 +96,7 @@ firetable.scTap = (function () {
   function stillWanted(why) {
     if (firetable.disableMediaPlayback || !firetable.scLoaded) return false;
     if (why === "room") {
-      return !firetable.preview && !!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD && firetable.song.cid != 0);
+      return !firetable.preview && !firetable.radioOn && !!(firetable.song && firetable.song.type == MEDIA_SOUNDCLOUD && firetable.song.cid != 0);
     }
     return !!why && firetable.preview === why && firetable.previewType == MEDIA_SOUNDCLOUD;
   }

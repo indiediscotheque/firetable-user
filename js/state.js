@@ -97,6 +97,8 @@ var firetable = {
   screenSyncPos: false,
   /** @type {boolean}  Should media playback be completely disabled? */
   disableMediaPlayback: false,
+  /** @type {boolean}  Radio on: the room's song plays from its radio stream, not the players (js/radio.js; js/lazy.js sets it at start) */
+  radioOn: false,
   /** @type {boolean}  Show avatar images in chat? */
   showAvatars: true,
   /** @type {boolean}  Show automatic now-playing song announcements in chat? */

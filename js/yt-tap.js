@@ -38,7 +38,7 @@
   /** Is the room's YouTube song still waiting to start here? */
   function heldBack() {
     var s = firetable.song;
-    return !firetable.preview && !firetable.disableMediaPlayback && !!(s && s.type == MEDIA_YOUTUBE && s.cid != 0) && !m._isPlaying(m.ytState);
+    return !firetable.preview && !firetable.disableMediaPlayback && !firetable.radioOn && !!(s && s.type == MEDIA_YOUTUBE && s.cid != 0) && !m._isPlaying(m.ytState);
   }
 
   /**

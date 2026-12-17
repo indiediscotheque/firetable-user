@@ -10,7 +10,7 @@
  * bobbing to the beat, the others in line, the times and the theme, in the
  * playing song's colours) and scales as one picture to any size of box
  * (stage.css). The sound is the room's radio stream (Icecast, STREAM below;
- * config.js stageStreamURL to change it): it starts by itself where the
+ * config.js stageStreamURL or radioStreamURL to change it): it starts by itself where the
  * browser allows, else with "Listen live".
  *
  * It reads the room's public nodes over Firebase's REST streaming API
@@ -42,7 +42,7 @@
   var q = new URLSearchParams(location.search);
   // the room's radio: every song, whatever it plays from (another host needs
   // adding to media-src in .htaccess)
-  var STREAM = absoluteUrl(cfg.stageStreamURL || "https://radio.howtojointheindiediscothequewaitlist.com/stream.ogg");
+  var STREAM = absoluteUrl(cfg.stageStreamURL || cfg.radioStreamURL || RADIO_STREAM_URL);
   var AUTOPLAY = q.get("autoplay") !== "0";
   var VOL_KEY = "ft-stage-volume", MUTE_KEY = "ft-stage-muted";
   var YT_TYPE = typeof MEDIA_YOUTUBE !== "undefined" ? MEDIA_YOUTUBE : 1;

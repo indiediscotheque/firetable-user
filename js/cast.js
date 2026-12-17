@@ -4,6 +4,7 @@
  * The room's sound comes from YouTube's and SoundCloud's own players, which
  * no web casting API can hand to a speaker, so the cast button (#st-cast, on
  * the stage or in the player along the bottom) opens a guide (#st-castBox)
+ * (first, where the browser can, sending the radio itself: js/radio.js)
  * to sending this device's sound there: Google Cast from Chrome or Edge,
  * AirPlay, Android's Google Home app, or Bluetooth. The way that fits this
  * device and browser comes first and opens; the others stay one tap away.
@@ -46,6 +47,7 @@ firetable.cast = {
       box.appendChild(d);
     });
     if (!dlg.open) dlg.showModal();
+    ftLazy.own("radio-js", "js/radio.js").catch(function () { /* the guide alone */ });
   },
 
   init: function () {

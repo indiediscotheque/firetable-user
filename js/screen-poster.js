@@ -6,8 +6,10 @@
  * title card and not a stuck picture (css/screen-poster.css). The cover is
  * put up only once it's decoded, so the cut never shows a blank frame.
  *
- * A YouTube song never gets a still: its video shows from the moment it plays
- * to its end (player.js), and the screen is black while it loads.
+ * A YouTube song gets no still while its video plays: the video shows from
+ * the moment it plays to its end (player.js), and the screen is black while
+ * it loads. With the radio on (js/radio.js) there's no video, so a YouTube
+ * song shows its thumbnail the same way, at the biggest size it has.
  *
  * player.js loads this the first time a SoundCloud song comes with the screen
  * down (firetable.media.poster), then calls sync() on every song change and
@@ -42,19 +44,31 @@ firetable.screenPoster = (function () {
   }
 
   /**
-   * The room's song when it's a SoundCloud one (Discover's picks on the
-   * screen are YouTube's videos), or null: nothing to show.
+   * The room's song when it's a SoundCloud one, or any song on the radio
+   * (Discover's picks on the screen are YouTube's videos), or null: nothing to show.
    * @returns {{type: number, cid: string, image?: string}|null}
    */
   function current() {
     if (firetable.preview === "discover") return null;
     var song = firetable.song;
-    return song && song.cid && song.cid != 0 && Number(song.type) === MEDIA_SOUNDCLOUD ? song : null;
+    return song && song.cid && song.cid != 0 && (Number(song.type) === MEDIA_SOUNDCLOUD || firetable.radioOn) ? song : null;
   }
 
-  /** A SoundCloud song's cover at its biggest, or "" for none. */
+  /** A SoundCloud song's cover at its biggest, a YouTube one's widescreen thumbnail, or "" for none. */
   function cover(song) {
+    if (Number(song.type) === MEDIA_YOUTUBE) return "https://i.ytimg.com/vi/" + encodeURIComponent(song.cid) + "/maxresdefault.jpg";
     return String(song.image || "").replace("-large", "-t500x500");
+  }
+
+  /**
+   * A YouTube thumbnail: the widescreen one (maxresdefault), or where a video
+   * has none (YouTube sends a 120-pixel stand-in) the 4:3 one every video has.
+   */
+  function decodedThumb(src) {
+    var small = src.replace("/maxresdefault.jpg", "/hqdefault.jpg");
+    return decoded(src).then(function (img) {
+      return img.naturalWidth > 120 ? img : decoded(small);
+    }, function () { return decoded(small); });
   }
 
   /** An image, loaded and decoded, ready to show at once. */
@@ -88,16 +102,16 @@ firetable.screenPoster = (function () {
     while (b.firstChild) b.removeChild(b.firstChild);
   }
 
-  /** Show this SoundCloud song's cover (null, or a YouTube song: none). Asking again for the one wanted does nothing. */
+  /** Show this song's cover (null, or a YouTube song with the radio off: none). Asking again for the one wanted does nothing. */
   function show(song) {
     var b = el();
     if (!b) return;
-    var src = song && Number(song.type) === MEDIA_SOUNDCLOUD ? cover(song) : "";
+    var src = song && (Number(song.type) === MEDIA_SOUNDCLOUD || firetable.radioOn) ? cover(song) : "";
     var key = src ? song.cid + ":" + src : null;
     if (key === want) return;
     want = key;
     if (!src) return clear(b);
-    decoded(src).then(function (img) {
+    (/ytimg\.com/.test(src) ? decodedThumb(src) : decoded(src)).then(function (img) {
       if (want === key) put(b, img); // else another song came first
     }, function () {
       if (want === key) clear(b); // no cover: black

@@ -433,7 +433,7 @@ firetable.ui.setupRoomEvents = function () {
         var thevol = firetable.utilities.getEffectiveVolume(true);
         player.setVolume(thevol);
         if (firetable.scwidget) firetable.scwidget.setVolume(thevol);
-        if (!firetable.disableMediaPlayback) player.loadVideoById(data.cid, secSince, "large");
+        if (!firetable.disableMediaPlayback && !firetable.radioOn) player.loadVideoById(data.cid, secSince, "large"); // the radio plays it instead (js/radio.js)
       }
 
     } else if (data.type === MEDIA_SOUNDCLOUD) {
@@ -450,7 +450,7 @@ firetable.ui.setupRoomEvents = function () {
       if (!firetable.preview) {
         if (firetable.ytLoaded) player.stopVideo();
         firetable.scSeek = timeSince;
-        if (!firetable.disableMediaPlayback) {
+        if (!firetable.disableMediaPlayback && !firetable.radioOn) { // the radio plays it instead (js/radio.js)
           firetable.media.scLoad(data.cid, {
             auto_play: true,
             single_active: false,
