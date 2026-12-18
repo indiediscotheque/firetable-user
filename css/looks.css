@@ -8179,6 +8179,9 @@ body.ft-discover #pe-here { display: none !important; }
    theme's People */
 #pe-audience { padding: 0 var(--pad4) var(--pad4); }
 #pe-audience[hidden] { display: none; }
+/* the members' list above already ends 24px down: a second 24px over its
+   first heading made the gap before "On the radio" twice every other one */
+#pe-audience > .pe-audHead:first-child { padding-top: 0; }
 .pe-audHead {
     display: flex;
     align-items: center;
