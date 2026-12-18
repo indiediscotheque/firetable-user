@@ -6,9 +6,11 @@
  * CC BY-NC-SA 3.0 FR), every one it has, under their own names in
  * img/bouletmaton/: skin-tone parts in peau1-4/, hair and beards in their 12
  * colours in coul1-12/, the rest at the top. Each is a 550 × 626 transparent
- * PNG (a few hang lower, 550 × 636) that lines up with the others when
- * stacked. They're stacked in the Bouletmaton's own order (PARTS), hair
- * lifted 15px as it does, on a transparent background: there is no background.
+ * PNG (a few hang lower, 550 × 636, and long hair 23 is 641 so it still
+ * reaches the bottom once lifted) that lines up with the others when
+ * stacked; every body reaches the bottom edge (tools/bouletmaton-flush.py).
+ * They're stacked in the Bouletmaton's own order (PARTS), hair lifted 15px as
+ * it does, on a transparent background: there is no background.
  *
  * A member's Bouletmaton is 19 numbers in a dot-separated code
  * (users/<uid>/boulet): skin tone (1-4), hair colour (1-12), beard colour
@@ -148,9 +150,12 @@
    * sandboxed frame (QueUp shows the stage in one) the page's origin is
    * "null", every drawing counts as another site's, and without CORS the
    * canvas is tainted and can't be turned into a picture. ?cors keeps these
-   * apart from copies cached before the header was sent.
+   * apart from copies cached before the header was sent; its number goes up
+   * when drawings are redrawn (2: tools/bouletmaton-flush.py), so browsers
+   * fetch them again.
    */
-  function corsUrl(url) { return url + (url.indexOf("?") === -1 ? "?" : "&") + "cors"; }
+  var DRAWINGS = "cors=2";
+  function corsUrl(url) { return url + (url.indexOf("?") === -1 ? "?" : "&") + DRAWINGS; }
   function load(url) {
     if (!images[url]) {
       images[url] = new Promise(function (ok) {
