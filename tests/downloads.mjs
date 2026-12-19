@@ -139,16 +139,29 @@ const got = {};
 /** page -> its requests to the auth emulator still on their way (pages on a clock the test runs ahead) */
 const signingIn = new WeakMap();
 
+/**
+ * Where a page's clock starts: two hours back, so that run ahead it's never past the database's own
+ * time (the rules refuse a time from the future), and never where its two hours would cross midnight,
+ * where Discover rightly asks for the new day's "On this day" (in CI, on UTC, any run from about
+ * midnight to two). Then a whole day's span earlier, still in the past.
+ */
+const PAGE_SPAN = 140 * 60000; // the hour left open, the hour of songs, and the moments between
+function clockStart() {
+  const start = new Date(Date.now() - 125 * 60000);
+  const midnight = new Date(start.getTime() + PAGE_SPAN);
+  midnight.setHours(0, 0, 0, 0);
+  return midnight > start ? new Date(midnight.getTime() - PAGE_SPAN) : start;
+}
+
 /** A page of the site, measured from its first request. */
 async function open(address, { userAgent, clock } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...(userAgent ? { userAgent } : {}) });
   await cachePictures(context);
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("  page error (" + address + "): " + e.message));
-  // the page's timers on a clock the test can run ahead: it starts two hours back, so that run
-  // ahead it's never past the database's own time (the rules refuse a time from the future)
+  // the page's timers on a clock the test can run ahead (clockStart)
   if (clock) {
-    await page.clock.install({ time: new Date(Date.now() - 125 * 60000) });
+    await page.clock.install({ time: clockStart() });
     const busy = new Set(), done = (r) => busy.delete(r);
     signingIn.set(page, busy);
     page.on("request", (r) => { if (r.url().startsWith(AUTH)) busy.add(r); });
@@ -191,7 +204,7 @@ async function visit(who) {
     m.take();
   }
 
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await reload(page);
   if (who === "member") await signedIn();
   await settled(m, { quiet: 4000 });
   got[who + ": back again"] = scene(m.take());
@@ -201,12 +214,22 @@ async function visit(who) {
     await page.evaluate(() => firetable.ui.pickList("p1"));
     await settled(m, { quiet: 1500 });
     m.take();
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await reload(page);
     await signedIn();
     await settled(m, { quiet: 4000 });
     got["member: back again, another list open"] = scene(m.take());
   }
   await context.close();
+}
+
+/**
+ * The page again, as a reload, waited for as a first visit is (openPage): its load event too, up to 15s.
+ * What starts on load (a mod's tag fixes, js/discover-play.js) otherwise fell outside the measure
+ * whenever a picture from a CDN was slow.
+ */
+async function reload(page) {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("load", { timeout: 15000 }).catch(() => {});
 }
 
 /**
