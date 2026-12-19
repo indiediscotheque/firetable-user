@@ -2131,24 +2131,30 @@ firetable.discover = (function () {
     if (!auto) announce("Playing " + t.t + (t.a ? " by " + t.a : "") + ", from " + (list.label || "Discover"));
   }
 
-  /** The phone's lock screen, headphones and media keys follow what the bar plays. */
+  /** The cover cut square, or null (js/square-art.js, loaded the first time): a lock screen or a car stretches what it's given to a square. */
+  function squareArt(t) {
+    return ftLazy.own("square-js", "js/square-art.js").then(function () { return window.ftSquareArt(artOf(t)); }, function () { return null; });
+  }
+
+  /**
+   * The phone's lock screen, headphones and media keys follow what the bar
+   * plays, and so does a car over Bluetooth. The song shows once its square
+   * cover is ready (a car may only fetch the art once a song); if that takes
+   * over 1.5s, the original goes up meanwhile. Live has no previous or next.
+   */
   function mediaSession(t, live) {
     var session = navigator.mediaSession;
     if (!session || typeof MediaMetadata !== "function") return;
     try {
-      session.metadata = t ? new MediaMetadata({ title: t.t || "", artist: t.a || "", album: (ftconfigs.roomName || "") + (live ? " · Live" : " · Discover"), artwork: [{ src: artOf(t), sizes: "320x180", type: "image/jpeg" }] }) : null;
+      var k = mediaSession.k = t ? (live ? "L" : "D") + t.type + ":" + t.cid : "";
+      var meta = function (src, wide) { try { if (mediaSession.k === k) session.metadata = new MediaMetadata({ title: t.t || "", artist: t.a || "", album: (ftconfigs.roomName || "") + (live ? " · Live" : " · Discover"), artwork: [{ src: src, sizes: wide ? "320x180" : "512x512", type: "image/jpeg" }] }); } catch (e) { /* none */ } };
+      if (!t) session.metadata = null;
+      else { var late = setTimeout(function () { meta(artOf(t), true); }, 1500); squareArt(t).then(function (sq) { clearTimeout(late); meta(sq || artOf(t), !sq); }); }
       var on = function (action, fn) { try { session.setActionHandler(action, fn); } catch (e) { /* not on this browser */ } };
-      if (live) {
-        on("play", t ? listenIn : null);
-        on("pause", t ? stopRoom : null);
-        on("nexttrack", null);
-        on("previoustrack", null);
-      } else {
-        on("play", t ? function () { if (P.paused) togglePause(); } : null);
-        on("pause", t ? function () { if (!P.paused) togglePause(); } : null);
-        on("nexttrack", t ? function () { step(1); } : null);
-        on("previoustrack", t ? function () { step(-1); } : null);
-      }
+      on("play", !t ? null : live ? listenIn : function () { if (P.paused) togglePause(); });
+      on("pause", !t ? null : live ? stopRoom : function () { if (!P.paused) togglePause(); });
+      on("nexttrack", t && !live ? function () { step(1); } : null);
+      on("previoustrack", t && !live ? function () { step(-1); } : null);
       session.playbackState = !t ? "none" : live ? "playing" : P.paused ? "paused" : "playing";
     } catch (e) { /* a browser without it */ }
   }
