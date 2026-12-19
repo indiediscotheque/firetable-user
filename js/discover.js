@@ -2136,13 +2136,14 @@ firetable.discover = (function () {
     var session = navigator.mediaSession;
     if (!session || typeof MediaMetadata !== "function") return;
     try {
-      session.metadata = t ? new MediaMetadata({ title: t.t || "", artist: t.a || "", album: (ftconfigs.roomName || "") + (live ? " · Live" : " · Discover"), artwork: [{ src: artOf(t), sizes: "320x180", type: "image/jpeg" }] }) : null;
+      session.metadata = t ? new MediaMetadata({ title: t.t || "", artist: t.a || "", album: (ftconfigs.roomName || "") + (live ? " · Live" : " · Discover"), artwork: [{ src: artOf(t) }] }) : null;
+      // the thumbnail until a square cover's ready: a car or lock screen stretches a 16:9 frame (js/session-art.js)
+      if (t) ftLazy.own("session-art-js", "js/session-art.js").then(function () { firetable.sessionArt.apply(session, t, artOf(t)); }, function () { /* the thumbnail stays */ });
       var on = function (action, fn) { try { session.setActionHandler(action, fn); } catch (e) { /* not on this browser */ } };
       if (live) {
         on("play", t ? listenIn : null);
         on("pause", t ? stopRoom : null);
-        on("nexttrack", null);
-        on("previoustrack", null);
+        on("nexttrack", null); on("previoustrack", null); // live can't be skipped
       } else {
         on("play", t ? function () { if (P.paused) togglePause(); } : null);
         on("pause", t ? function () { if (!P.paused) togglePause(); } : null);
