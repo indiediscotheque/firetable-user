@@ -29,7 +29,7 @@
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from "fs";
 import { join, resolve } from "path";
 import { chromium } from "playwright";
-import { ROOT, policy, config, putAs, serveSite, launchOptions, sleep, authAccount, useAuthEmulator, logInAs, cachePictures, openPage, DB } from "./harness.mjs";
+import { ROOT, policy, config, putAs, serveSite, launchOptions, sleep, authAccount, useAuthEmulator, logInAs, cachePictures, openPage, DB, AUTH } from "./harness.mjs";
 import { livedIn, VIDS, art } from "./seed.mjs";
 import { meter, settled } from "./db-meter.mjs";
 
@@ -136,6 +136,9 @@ const { server, SITE } = await serveSite({ csp: policy({ auth: true }), configJs
 const browser = await chromium.launch(launchOptions());
 const got = {};
 
+/** page -> its requests to the auth emulator still on their way (pages on a clock the test runs ahead) */
+const signingIn = new WeakMap();
+
 /** A page of the site, measured from its first request. */
 async function open(address, { userAgent, clock } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...(userAgent ? { userAgent } : {}) });
@@ -144,7 +147,14 @@ async function open(address, { userAgent, clock } = {}) {
   page.on("pageerror", (e) => console.log("  page error (" + address + "): " + e.message));
   // the page's timers on a clock the test can run ahead: it starts two hours back, so that run
   // ahead it's never past the database's own time (the rules refuse a time from the future)
-  if (clock) await page.clock.install({ time: new Date(Date.now() - 125 * 60000) });
+  if (clock) {
+    await page.clock.install({ time: new Date(Date.now() - 125 * 60000) });
+    const busy = new Set(), done = (r) => busy.delete(r);
+    signingIn.set(page, busy);
+    page.on("request", (r) => { if (r.url().startsWith(AUTH)) busy.add(r); });
+    page.on("requestfinished", done);
+    page.on("requestfailed", done);
+  }
   const m = meter(page);
   await useAuthEmulator(page);
   await openPage(page, SITE + address);
@@ -199,10 +209,22 @@ async function visit(who) {
   await context.close();
 }
 
-/** The hour runs on the page's own clock, in seconds: five minutes at a time, with a moment for what was asked to come back. */
+/**
+ * The hour runs on the page's own clock, in seconds: five minutes at a time, with a moment for what was asked to come back.
+ * Each five minutes is run in steps shorter than the sign-in's own 30-second request timeout, and a request
+ * to the auth emulator started in one step is answered before the next: run in one go, the page's clock
+ * passed that timeout while the real request was still on its way, so a member's hourly token refresh
+ * (and the database's re-auth, about 590 B) failed, retried, and fell in or out of the hour by chance.
+ */
+const STEP = 25000;
 async function runAhead(page, minutes) {
   for (let done = 0; done < minutes; done += Math.min(5, minutes - done)) {
-    await page.clock.runFor(Math.min(5, minutes - done) * 60000);
+    const span = Math.min(5, minutes - done) * 60000;
+    for (let t = 0; t < span; t += STEP) {
+      await page.clock.runFor(Math.min(STEP, span - t));
+      const busy = signingIn.get(page);
+      for (let i = 0; busy && busy.size && i < 100; i++) await sleep(50);
+    }
     await sleep(400);
   }
 }
