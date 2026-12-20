@@ -32,17 +32,25 @@ firetable.countdownStage = (function () {
   "use strict";
   var HOUR = 3600000;
   var STAGE_DAYS = 14; // the stage's note: December's last 14 days (Discover's card has all of December)
-  var S = { info: null, song: null, el: null, timer: null, said: "", party: null, started: false, hiddenNow: "", watched: null };
+  var S = { info: null, song: null, el: null, timer: null, said: "", party: null, started: false, hiddenNow: "", watched: null, cssReady: false };
   var byId = function (id) { return document.getElementById(id); };
   var calm = function () { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; };
 
+  /**
+   * Its stylesheet. The note's room is only measured once it's in (S.cssReady):
+   * before, the note is a plain block as wide as the stage, and the song's
+   * words were moved clear of all of it, a letter a line, until the next
+   * redraw (December 20, 2026, on a slow load). Its arrival redraws.
+   */
   function css() {
-    if (byId("countdown-css")) return;
+    var have = byId("countdown-css");
+    if (have) { S.cssReady = !!have.sheet; return; }
     var meta = document.querySelector('meta[name="countdown-css"]');
     var link = document.createElement("link");
     link.id = "countdown-css";
     link.rel = "stylesheet";
     link.href = meta ? meta.content : "css/countdown.css";
+    link.addEventListener("load", function () { S.cssReady = true; render(); });
     document.head.appendChild(link);
   }
 
@@ -199,6 +207,7 @@ firetable.countdownStage = (function () {
    */
   function makeRoom(wrap, on) {
     var body = document.body, np = byId("nowplaying");
+    if (!S.cssReady) on = false; // unstyled, it measures the stage's width
     if (on && np) {
       var reach = np.getBoundingClientRect().right + (parseFloat(getComputedStyle(np).marginRight) || 0);
       on = reach > wrap.getBoundingClientRect().left;
