@@ -10,6 +10,7 @@
  * between two bands of colour, so the cut is the cover itself. A YouTube
  * song uses its sharpest still: maxres, else sd or hq (4:3, with the 16:9
  * frame letterboxed inside: the bars are cut off too), else the 320px one.
+ * A SoundCloud song uses its 500px art, not the 100px copy saved with it.
  *
  * One engine for both stages, as js/flame.js is: js/discover.js loads it the
  * first time a song plays (js/lazy.js, the square-js meta in index.html), and
@@ -28,7 +29,8 @@
   /** What to try, best first. box: a 4:3 still with the 16:9 frame letterboxed inside. min: YouTube answers a missing size with a 120px grey stand-in. */
   function candidates(url) {
     var yt = /^https?:\/\/(?:i\.ytimg|img\.youtube)\.com\/vi(?:_webp)?\/([\w-]{6,})\//.exec(url);
-    if (!yt) return [{ src: url, min: 1 }];
+    // SoundCloud's art is already square: take its 500px copy rather than blow up the 100px one, else the url as given
+    if (!yt) return /-large\.(jpg|png)/.test(url) ? [{ src: url.replace(/-large\.(jpg|png)/, "-t500x500.$1"), min: 1 }, { src: url, min: 1 }] : [{ src: url, min: 1 }];
     var base = "https://i.ytimg.com/vi/" + yt[1] + "/";
     return [
       { src: base + "maxresdefault.jpg", min: 121 },
