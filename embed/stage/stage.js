@@ -529,15 +529,26 @@
   audio.addEventListener("waiting", function () { if (S.sound) root.classList.add("is-buffering"); });
   ["error", "ended", "stalled"].forEach(function (t) { audio.addEventListener(t, reconnect); });
 
-  /** The song on the listener's lock screen and media keys. */
+  /**
+   * The song on the listener's lock screen and media keys (and a car over
+   * Bluetooth), with its cover cut square (js/square-art.js): those screens
+   * stretch what they're given to a square. It shows once the square is
+   * ready; if that takes over 1.5s, the original goes up meanwhile.
+   */
   function mediaSession() {
     if (!("mediaSession" in navigator)) return;
-    var s = S.song;
+    var s = S.song, key = S.key;
+    var meta = function (src) {
+      try {
+        if (S.key === key) navigator.mediaSession.metadata = new MediaMetadata({ title: text(s.title), artist: text(s.artist), album: ROOM + " · live", artwork: [{ src: src, sizes: "512x512" }] });
+      } catch (e) { /* not supported here */ }
+    };
     try {
-      navigator.mediaSession.metadata = s ? new MediaMetadata({
-        title: text(s.title), artist: text(s.artist), album: ROOM + " · live",
-        artwork: [{ src: artFor(s), sizes: "512x512" }]
-      }) : null;
+      if (!s) navigator.mediaSession.metadata = null;
+      else {
+        var late = setTimeout(function () { meta(artFor(s)); }, 1500);
+        (window.ftSquareArt ? window.ftSquareArt(artFor(s)) : Promise.resolve(null)).then(function (sq) { clearTimeout(late); meta(sq || artFor(s)); });
+      }
       navigator.mediaSession.playbackState = S.sound ? "playing" : "paused";
       navigator.mediaSession.setActionHandler("play", function () { listen(); });
       navigator.mediaSession.setActionHandler("pause", function () { stopListening(); });
