@@ -838,7 +838,8 @@ ftapi.lookup = {
       ? db.ref("nameClaim/" + lower).once("value").then(function(snap) { return snap.val(); }, function() { return null; })
       : Promise.resolve(null);
     claimHolder.then(function(holder) {
-      if (typeof holder !== "string" || holder === ftapi.uid) return false;
+      // "-gone": the name of someone who deleted their account (the hostbot's lib/goodbye.js), taken for good
+      if (typeof holder !== "string" || holder === ftapi.uid || holder === "-gone") return holder === "-gone";
       // a claim only counts while its holder still goes by that name
       return db.ref("users/" + holder + "/username").once("value").then(function(snap) {
         return typeof snap.val() === "string" && snap.val().toLowerCase() === lower;

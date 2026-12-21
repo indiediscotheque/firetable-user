@@ -1,7 +1,7 @@
 // Google Analytics (js/analytics.js), where it touches people's privacy: a
 // one-time ?token= in the address never leaves the page, and a browser that
-// asks not to be tracked (Global Privacy Control) loads nothing. As on the
-// live site, under the real Content-Security-Policy from .htaccess. Google's
+// asks not to be tracked (Global Privacy Control) loads nothing, and in Europe
+// nothing loads before the visitor says yes. As on the live site, under the real Content-Security-Policy from .htaccess. Google's
 // hosts are stand-ins here, so no visit is ever counted. No emulator needed.
 //   cd tests && npm ci && npm run unit
 // Never deployed. CI: .github/workflows/smoke.yml
@@ -12,7 +12,7 @@ import { join } from "path";
 import { chromium } from "playwright";
 import { ROOT, policy, config, serveSite, launchOptions } from "./harness.mjs";
 
-const TAG = /<script async src="(?:\.\.\/)?js\/analytics\.js\?v=[^"]*" data-id="([^"]+)"><\/script>/g;
+const TAG = /<script async src="(?:\.\.\/)?js\/analytics\.js\?v=[^"]*" data-id="([^"]+)"(?: data-ask="[^"]*")?><\/script>/g;
 // a name that isn't this computer's own, as the live site's isn't (harness.mjs maps it here)
 const LIVE = "live.test";
 // where Google's tag reports: its two collectors, their regional copies, and Google signals'
@@ -41,8 +41,8 @@ after(async () => {
 });
 
 /** Open `path` on `host`; resolves the page, what it asked Google for, and what the policy blocked. */
-async function visit(host, path, { gpc = false } = {}) {
-  const context = await browser.newContext();
+async function visit(host, path, { gpc = false, zone = "America/New_York" } = {}) {
+  const context = await browser.newContext({ timezoneId: zone });
   const asked = [], blocked = [];
   await context.route(GOOGLE, (route) => {
     const url = new URL(route.request().url());
@@ -77,4 +77,31 @@ test("a browser sending Global Privacy Control loads nothing", async () => {
   assert.deepEqual(v.asked, []);
   assert.equal(await v.page.evaluate(() => typeof window.gtag), "undefined");
   await v.close();
+});
+
+test("in Europe nothing of Google's loads before a yes, and a no is kept", async () => {
+  for (const zone of ["Europe/Paris", "Atlantic/Canary", "UTC"]) {
+    const v = await visit(LIVE, "about/", { zone });
+    await v.page.locator("#ft-consent").waitFor();
+    await v.page.waitForTimeout(200);
+    assert.deepEqual(v.asked, [], zone + ": nothing before an answer");
+    await v.page.locator('#ft-consent [data-count="no"]').click();
+    await v.page.reload({ waitUntil: "load" });
+    await v.page.waitForTimeout(300);
+    assert.deepEqual([v.asked, await v.page.locator("#ft-consent").count()], [[], 0], zone + ": no means no, and it isn't asked again");
+    await v.close();
+  }
+  const yes = await visit(LIVE, "privacy/", { zone: "Europe/Berlin" });
+  await yes.page.locator('#ft-consent [data-count="yes"]').click();
+  await yes.page.waitForFunction(() => window.__tag, null, { timeout: 10000 });
+  await yes.page.reload({ waitUntil: "load" });
+  await yes.page.waitForFunction(() => window.__tag, null, { timeout: 10000 });
+  // turned off again (Settings › Privacy): Google's own switch, and nothing loads next time
+  yes.asked.length = 0;
+  assert.ok(await yes.page.evaluate((all) => { window.ftAnalytics.set(false); return all.every((id) => window["ga-disable-" + id] === true); }, ids()));
+  await yes.page.reload({ waitUntil: "load" });
+  await yes.page.waitForTimeout(300);
+  assert.deepEqual(yes.asked, []);
+  assert.deepEqual(yes.blocked, [], "and the security policy has nothing against the question");
+  await yes.close();
 });

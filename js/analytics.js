@@ -15,6 +15,12 @@
  *   (localhost, 127.0.0.1: development and the browser tests).
  * - Not for a browser that sends Global Privacy Control ("don't sell or share
  *   my data"): Google's script is never fetched.
+ * - Asked first in Europe (the law there wants a yes before its cookies): a
+ *   browser whose clock is set to Europe, or doesn't say, loads nothing until
+ *   its visitor answers "May we count your visit?" (js/consent.js, loaded only
+ *   for them, from data-ask). Everywhere else it loads, and Settings › Privacy
+ *   (js/settings.js) turns it off or on for anyone. The answer is kept on the
+ *   device ("ftAnalytics"). The clock's time zone is read here and sent nowhere.
  * - A private part of the address never leaves: with a one-time ?token= (the
  *   way back from Last.fm, js/ui.js checkLastfmToken) the page is reported
  *   with only its campaign parameters (utm_…, gclid and the like).
@@ -37,7 +43,7 @@
   var host = location.hostname;
   if (!/^https?:$/.test(location.protocol) || host === "localhost" || /\.localhost$/.test(host) ||
       host === "127.0.0.1" || host === "[::1]") return;
-  // the visitor's browser says not to
+  // the visitor's browser says not to (js/settings.js says so by its switch)
   if (navigator.globalPrivacyControl === true) return;
 
   var PRIVATE = /^(token)$/i;                                    // never reported
@@ -57,18 +63,67 @@
     return url.href;
   }
 
-  // Google's snippet, as it gives it
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
-  window.gtag("js", new Date());
-  var clean = cleaned();
-  ids.forEach(function (id) {
-    if (clean) window.gtag("config", id, { page_location: clean });
-    else window.gtag("config", id);
-  });
+  /** Google's snippet, as it gives it (once). */
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+    window.gtag("js", new Date());
+    var clean = cleaned();
+    ids.forEach(function (id) {
+      if (clean) window.gtag("config", id, { page_location: clean });
+      else window.gtag("config", id);
+    });
 
-  var lib = document.createElement("script");
-  lib.async = true;
-  lib.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(ids[0]);
-  document.head.appendChild(lib);
+    var lib = document.createElement("script");
+    lib.async = true;
+    lib.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(ids[0]);
+    document.head.appendChild(lib);
+  }
+
+  /** Stop: nothing more is sent (Google's own switch), and its cookies go. */
+  function stop() {
+    ids.forEach(function (id) { window["ga-disable-" + id] = true; });
+    var parts = host.split("."), names = document.cookie.split(/;\s*/).map(function (c) { return c.split("=")[0]; });
+    names.filter(function (name) { return /^_ga(_|$)/.test(name); }).forEach(function (name) {
+      for (var i = 0; i < parts.length; i++) {
+        document.cookie = name + "=; path=/; max-age=0" + (i ? "; domain=" + parts.slice(i - 1).join(".") : "");
+      }
+    });
+  }
+
+  var KEY = "ftAnalytics", loaded = false;
+  var answer = null;
+  try { answer = localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
+
+  /** Whether this browser's clock is in Europe (its islands and overseas parts too), or keeps its place to itself. */
+  function asksFirst() {
+    var zone = "";
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* unknown */ }
+    return !zone || /^(Europe\/|Etc\/|UTC$|GMT$|Arctic\/|Atlantic\/(Azores|Canary|Faroe|Madeira|Reykjavik)$|Asia\/(Nicosia|Famagusta)$|Africa\/Ceuta$|America\/(Cayenne|Guadeloupe|Marigot|Martinique)$|Indian\/(Mayotte|Reunion)$)/.test(zone);
+  }
+
+  // for the question (js/consent.js) and Settings: whether visits from here are counted, and changing it
+  window.ftAnalytics = {
+    on: function () { return answer ? answer === "yes" : loaded; },
+    set: function (yes) {
+      answer = yes ? "yes" : "no";
+      try { localStorage.setItem(KEY, answer); } catch (e) { /* storage blocked: for this page only */ }
+      if (yes) {
+        ids.forEach(function (id) { window["ga-disable-" + id] = false; });
+        load();
+      } else stop();
+      document.dispatchEvent(new Event("ft-analytics"));
+    }
+  };
+
+  if (answer === "yes" || (answer !== "no" && !asksFirst())) return load();
+  var ask = answer !== "no" && tag.getAttribute("data-ask");
+  if (!ask) return;
+  var question = document.createElement("script");
+  question.src = new URL(ask, document.baseURI).href;
+  var show = function () { document.head.appendChild(question); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show);
+  else show();
 })();
