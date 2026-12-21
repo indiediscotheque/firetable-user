@@ -8,7 +8,8 @@
 //   node tools/size-budget.mjs           check, and list the biggest files
 //   node tools/size-budget.mjs --write   set the budget to today's sizes plus 5%
 //
-// Counted: index.html, the site's own <script src> and stylesheets it links,
+// Counted: index.html, the site's own <script src> (joined as the deploy joins
+// them: tools/bundle.mjs) and stylesheets it links,
 // and what it preloads (fonts, emoji data). Not counted: other sites' scripts
 // (Firebase, Floating UI, the players: pinned versions, cached across sites), what
 // loads later on first use (js/lazy.js), pictures, and config.js (server-only).
@@ -16,6 +17,7 @@
 import { readFileSync, writeFileSync } from "fs";
 import { gzipSync } from "zlib";
 import { minified, minifiable } from "./minify.mjs";
+import { fromSource, joined, plan } from "./bundle.mjs";
 import postcss from "postcss";
 import nesting from "postcss-nesting";
 
@@ -37,7 +39,14 @@ files.push({ file: "index.html", kind: "other" });
 
 const minify = new Set(minifiable());
 const rows = [];
+// the scripts the deploy joins, as one download each; what each adds is its own size within it
+const bundles = plan(html), inBundle = new Set(bundles.flatMap((b) => b.parts)), parts = [];
+for (const b of bundles) {
+  rows.push({ file: b.file, kind: "scripts", size: gzipSync((await joined(b, fromSource)).code, { level: 9 }).length });
+  for (const file of b.parts) parts.push({ file: "  in " + b.file + ": " + file, size: gzipSync((await fromSource(file)).code, { level: 9 }).length });
+}
 for (const f of files) {
+  if (inBundle.has(f.file)) continue;
   let body = readFileSync(f.file);
   if (minify.has(f.file)) {
     let src = body.toString("utf8");
@@ -72,7 +81,7 @@ for (const k of [...Object.keys(KINDS), "total"]) {
   console.log("  " + (ok ? "ok   " : "OVER ") + (KINDS[k] || "in all").padEnd(40) + kb(totals[k]).padStart(10) + "  of " + budget[k] + " KB");
 }
 console.log("Biggest:");
-rows.sort((a, b) => b.size - a.size).slice(0, 8).forEach((r) => console.log("  " + kb(r.size).padStart(9) + "  " + r.file));
+[...rows, ...parts].sort((a, b) => b.size - a.size).slice(0, 12).forEach((r) => console.log("  " + kb(r.size).padStart(9) + "  " + r.file));
 if (over) {
   console.log("::error::The site's first load is over its budget (tools/size-budget.json). Make it lighter (load it on first use: js/lazy.js), or raise the budget in the same pull request and say why.");
   process.exit(1);

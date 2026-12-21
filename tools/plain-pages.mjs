@@ -668,6 +668,24 @@ page({
 // (Discover shows once it knows whether you're signed in, so Live's regulars
 // never see it flash by).
 let homeHtml = null;
+/**
+ * The home page with the year-end countdown on it, while there's one around:
+ * what the show is (countdown/info), and its part of the site loaded with the
+ * page instead of after the database answers, so its card is atop Home the
+ * moment Home shows. Coming a second later it pushed the whole page down, just
+ * as someone went to tap (js/countdown-stage.js early()).
+ */
+async function withCountdown(html) {
+  const i = await readDb("countdown/info").catch(() => null);
+  if (!i || !i.start || !i.midnight || i.rehearsal || i.status === "stopped" || Date.now() > i.midnight + 7 * 86400000) return html;
+  const link = (name) => (html.match(new RegExp(`<meta name="${name}" content="([^"]+)"`)) || [])[1];
+  const css = link("countdown-css"), js = link("countdown-js"), last = [...html.matchAll(/<script\b[^>]*\bsrc="js\//g)].pop();
+  if (!css || !js || !last) return html;
+  const info = Object.fromEntries(["key", "name", "size", "since", "year", "start", "midnight", "tz", "status", "revealed"].filter((k) => i[k] != null).map((k) => [k, i[k]]));
+  // before the last of the site's scripts, which starts the page
+  return (html.slice(0, last.index) + `<script src="${js}"></script>\n\t` + html.slice(last.index))
+    .replace("</head>", () => `\t<meta name="countdown-info" content="${esc(JSON.stringify(info))}" />\n\t<link id="countdown-css" rel="stylesheet" href="${css}" type="text/css" />\n</head>`);
+}
 if (HOME) {
   const about = (TEMPLATE.match(/<meta name="description" content="([^"]*)"/i) || [])[1] || "";
   // Discover's pages as tiles first, as the site draws them at the top of its Home (js/discover-tabs.js,
@@ -683,6 +701,7 @@ if (HOME) {
     `<div class="d-headrow"><h2>${esc(ROOM)}</h2></div>${about ? `<p class="d-fact">${about}</p>` : ""}` +
     shelves.fresh + shelves.chart + shelves.rising + shelves.genres + shelves.djs + shelves.years + shelves.artists + shelves.nights +
     `<p class="d-fact d-plainfoot"><a href="${BASE}">The whole library</a> · <a href="about/">About the room</a></p>`, false);
+  homeHtml = await withCountdown(homeHtml);
 }
 
 // ---------------------------------------------------------------- write

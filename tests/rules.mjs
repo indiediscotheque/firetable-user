@@ -10,6 +10,7 @@
 // Never deployed. CI: .github/workflows/smoke.yml
 import { readFileSync, existsSync } from "fs";
 import { join, resolve } from "path";
+import { SourceMap } from "module";
 import { chromium } from "playwright";
 import { ROOT, DB, AUTH, policy, config, putAs, serveSite, launchOptions, sleep, authAccount, useAuthEmulator, logInAs, openPage, stubAvatars } from "./harness.mjs";
 
@@ -548,6 +549,13 @@ try {
   await vctx.close();
 
   console.log("-- the writes landed");
+  // the script a reported error is in: the site is served with its scripts joined (tools/bundle.mjs), so the
+  // report names a bundle, and its map says which script and line (as the hostbot's Site health reads it)
+  const scriptOf = (e) => {
+    const file = String(e.f || "").split("?")[0], map = join(ROOT, file + ".map");
+    if (!/^js\/app-\w+\.js$/.test(file) || !existsSync(map)) return file;
+    return new SourceMap(JSON.parse(readFileSync(map, "utf8"))).findEntry(e.l - 1, e.c - 1).originalSource || "";
+  };
   const db = await (await fetch(DB + "/.json?ns=" + NS, { headers: { Authorization: "Bearer owner" } })).json();
   const mine = Object.values(db.chatData || {}).filter((m) => m.id === FAN);
   const me = db.users[FAN] || {};
@@ -569,7 +577,7 @@ try {
     modLog: ["delete", "newaccount", "links", "words", "slow", "resident", "unresident", "mute", "unmute"].every((act) => Object.values(db.modLog || {}).some((e) => e.act === act && e.by === MOD)),
     moderation: db.roomSettings.slowSeconds === 30 && db.modSettings.words === "badword\nworse*" && db.muted[FAN].until <= Date.now() && db.users[FAN].resident === false &&
       typeof (db.lastChat || {})[FAN] === "number" && mine.some((m) => m.txt === "after the mute") && !mine.some((m) => m.txt === "while muted" || m.txt === "too soon"),
-    reports: Object.values(db.clientErrors || {}).some((e) => /apply/.test(e.m) && /^js\/helpers\.js/.test(e.f) && e.u === false) &&
+    reports: Object.values(db.clientErrors || {}).some((e) => /apply/.test(e.m) && scriptOf(e) === "js/helpers.js" && e.u === false) &&
       Object.values(db.clientVitals || {}).some((v) => v.view === "live" && typeof v.ttfb === "number"),
     cards: (db.cardWants || {}).card2 && db.cardWants.card2[FAN] === true && ((db.wishlist || {})[FAN] || {}).card2 === true && me.shareRookie === true &&
       ["accepted", "cancelled", "declined"].every((st) => Object.values(db.cardTrades || {}).some((t) => t.from === FAN && t.to === MOD && t.give === "card1" && t.state === st && typeof t.at === "number")),

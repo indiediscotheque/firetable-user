@@ -231,6 +231,10 @@ jobs:
           # Give each file its last-commit time, so only files changed in git
           # differ from the server copy on later runs.
           python3 .github/scripts/commit-times.py .
+          # The scripts every page loads, joined into five files (tools/bundle.mjs), each as
+          # new as its newest script. Every script is still uploaded by itself as well: the
+          # pages on the server name them until the new ones are up.
+          node tools/bundle.mjs
           # Version links from file contents (only rewritten files get a new time)
           python3 .github/scripts/cache-bust.py .
           # "/indiediscotheque.com" (FTP style) means the folder in the home directory

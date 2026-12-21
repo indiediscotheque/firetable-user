@@ -58,7 +58,7 @@ jobs:
       matrix:
         include:
           # built: the site as the deploy serves it, stylesheets flattened, scripts and
-          # stylesheets minified (tools/flatten-css.mjs, tools/minify.mjs)
+          # stylesheets minified, the scripts joined (tools/flatten-css.mjs, tools/minify.mjs, tools/bundle.mjs)
           - suite: smoke
             built: true
           - suite: rules
@@ -100,6 +100,7 @@ jobs:
           npm ci --no-audit --no-fund --ignore-scripts
           node tools/flatten-css.mjs
           node tools/minify.mjs --maps
+          node tools/bundle.mjs
 
       - name: Unit tests
         if: ${{ matrix.suite == 'smoke' }}
