@@ -5,7 +5,8 @@
  * - The menu: your name and email, its items, arrow keys between them
  * - The dialog's tabs (arrow keys move between them)
  * - Profile: change your username (the avatar beside the box previews it)
- * - Account: how you sign in, member since, change password or email
+ * - Account: how you sign in, member since, change password or email, delete
+ *   the account (js/delete-account.js)
  * - Mod (supermods): suspend an account, in two steps
  * - Signed out: nothing of the last account stays in the forms or the menu
  *
@@ -219,6 +220,41 @@ firetable.ui = firetable.ui || {};
     });
   }
 
+  // ── Delete account (the form and the deleting: js/delete-account.js) ──
+
+  function setupDelete(tab) {
+    var section = document.createElement("section");
+    section.className = "ac-section";
+    section.setAttribute("aria-labelledby", "ac-deleteLabel");
+    section.innerHTML = '<h3 class="ac-label" id="ac-deleteLabel">Delete account</h3>' +
+      '<p class="settingHint">Everything that\'s yours here goes for good. You\'ll see what goes and what stays before anything happens.</p>' +
+      '<div class="ac-actions"><button type="button" class="butt graybutt" id="ac-deleteOpen">Delete my account</button></div>' +
+      '<form id="ac-deleteForm" class="authForm" aria-labelledby="ac-deleteLabel" hidden novalidate></form>';
+    tab.insertBefore(section, tab.querySelector(".ac-legal"));
+    byId("ac-deleteOpen").addEventListener("click", function () {
+      ftLazy.own("deleteaccount-js", "js/delete-account.js").then(function () { firetable.ui.deleteAccountForm(true); }, function () {
+        firetable.ui.toast("Couldn't load that. Check your connection and try again.", "error");
+      });
+    });
+  }
+
+  // ── Settings › Privacy: Google Analytics on this device (js/analytics.js) ──
+
+  function setupCounted() {
+    var after = byId("shareRookieHint"), counted = window.ftAnalytics;
+    if (!after || byId("countVisitsToggle")) return;
+    var told = navigator.globalPrivacyControl === true;
+    after.insertAdjacentHTML("afterend", '<div class="settingline"><input type="checkbox" id="countVisitsToggle" aria-describedby="countVisitsHint">' +
+      '<label for="countVisitsToggle">Count my visits with Google Analytics</label></div><p class="settingHint" id="countVisitsHint">' + (told
+      ? "Off: your browser asks sites not to track you (Global Privacy Control), so nothing of it loads."
+      : "It shows us how many people come by and which pages they open. Kept on this device; turning it off removes its cookies.") + "</p>");
+    var box = byId("countVisitsToggle");
+    var show = function () { box.checked = !!counted && counted.on(); box.disabled = !counted; };
+    box.addEventListener("change", function () { counted.set(box.checked); });
+    document.addEventListener("ft-analytics", show);
+    show();
+  }
+
   /** Account tab: show password, change password, a reset link, change email. */
   function setupAccountTab() {
     var tab = byId("account-tab");
@@ -238,6 +274,7 @@ firetable.ui = firetable.ui || {};
       });
     });
     byId("ac-emailForm").addEventListener("submit", submitEmail);
+    setupDelete(tab);
   }
 
   // ── Profile: change your username ──
@@ -341,6 +378,7 @@ firetable.ui = firetable.ui || {};
   setupMenu();
   setupTabKeys();
   setupAccountTab();
+  setupCounted();
   setupNameChange();
   setupSuspend();
   forgetOnLogout();

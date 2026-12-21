@@ -584,6 +584,20 @@ firetable.popout = (function () {
 })();
 
 /*
+ * A new member's first steps, over the chat (js/first-steps.js): an account
+ * signing in for the first time (made today, with no "joined" yet), then on this
+ * device until they're done or put away.
+ */
+ftapi.events.on("loggedIn", function (me) {
+  if (ftPopout) return; // the chat in a window of its own: they're on the page
+  var left = null, made = Date.parse(firebase.app("firetable").auth().currentUser.metadata.creationTime);
+  var isNew = !(me.user && me.user.joined) && Date.now() - made < 86400000;
+  try { left = JSON.parse(localStorage.getItem("firetableFirstSteps")); } catch (e) { /* storage blocked */ }
+  if (!isNew && !(left && left.uid === me.uid)) return;
+  ftLazy.own("firststeps-js", "js/first-steps.js").then(function () { if (ftapi.uid === me.uid) firetable.firstSteps.start(me.uid); }, function () { /* offline: the room works without them */ });
+});
+
+/*
  * Radio (js/radio.js): the room from its radio stream instead of YouTube's
  * and SoundCloud's players, for members only: its button (beside cast; R)
  * shows once someone signs in, and goes again when they sign out. A member

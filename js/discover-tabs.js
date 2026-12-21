@@ -25,6 +25,7 @@ firetable.discoverTabs = (function () {
     { id: "library", label: "Library", icon: "library_music" },
     { id: "you", label: "You", icon: "account_circle" }
   ];
+  var INTRO = "firetableIntro"; // "0": the visitors' intro is put away on this device
   var deps = null;
   var lastLiveTab = "mmchat";
 
@@ -60,7 +61,29 @@ firetable.discoverTabs = (function () {
     var pages = deps.views().filter(function (v) { return v.id !== "home"; });
     return '<nav class="d-tiles" aria-label="Discover\'s pages">' + pages.map(function (v) {
       return '<a class="d-tile" data-view="' + v.id + '" href="' + deps.hrefTo("discover/" + v.id) + '">' + deps.ms(v.icon) + "<span>" + deps.esc(v.label) + "</span></a>";
-    }).join("") + "</nav>";
+    }).join("") + "</nav>" + intro();
+  }
+
+  /**
+   * What this place is, for a visitor who's new to it: under the tiles, so
+   * nothing already on the page moves. Not once they've signed in on this
+   * device, or put it away.
+   */
+  function intro() {
+    var skip = deps.state().signedIn;
+    try { skip = skip || !!localStorage.getItem("ft-has-account") || localStorage.getItem(INTRO) === "0"; } catch (e) { /* storage blocked: shown */ }
+    return skip ? "" : '<section class="d-intro" aria-labelledby="d-introTitle"><div class="d-head"><h2 id="d-introTitle">Songs picked by people, live</h2></div>' +
+      '<p class="d-fact">Members take turns on the decks, and everyone in the room hears the same song at the same time. Listening is free, and you don\'t need an account.</p>' +
+      '<div class="d-actions"><button type="button" class="butt d-listen">' + deps.ms("play_arrow") + "<span>Listen live</span></button>" +
+      '<button type="button" class="butt graybutt d-createaccount">Join</button><button type="button" class="linkButton d-introgone">Not now</button></div></section>';
+  }
+
+  /** "Not now": put away on this device. */
+  function introGone(e) {
+    var b = e.target.closest && e.target.closest(".d-introgone");
+    if (!b) return;
+    try { localStorage.setItem(INTRO, "0"); } catch (err) { /* gone for this page */ }
+    b.closest(".d-intro").remove();
   }
 
   function render() {
@@ -131,6 +154,7 @@ firetable.discoverTabs = (function () {
   function create(d) {
     deps = d;
     document.addEventListener("click", toPanel);
+    document.addEventListener("click", introGone);
     return { html: html, tiles: tiles, render: render, go: go, lit: function () { return lit(now()); } };
   }
   /** For tests: which tab is lit, for a given state (see lit). */

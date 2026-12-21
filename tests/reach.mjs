@@ -111,11 +111,13 @@ const FEATURES = [
   // AU-08, members choosing their avatar style: retired (the owner, November 19, 2026); a supermod sets everyone's (MO-05)
   { row: "AU-12", name: "Profile: build your Bouletmaton", who: IN, via: [...account, '#nav-accountMenu [data-acct="profile-tab"]', "#ac-bouletEdit"], target: "#bm-builderBox #bm-save" },
   { row: "AU-11", name: "Account: email, password", who: IN, via: [...account, '#nav-accountMenu [data-acct="account-tab"]'], target: "#ac-passForm" },
+  { row: "AU-13", name: "Account: delete my account", who: IN, via: [...account, '#nav-accountMenu [data-acct="account-tab"]', "#ac-deleteOpen"], target: "#ac-deleteForm" },
   { row: "AU-09", name: "Log out", who: IN, via: account, target: "#nav-logout" },
   { row: "CH-13", name: "Shortcuts and commands", who: IN, via: [...account, "#nav-acctHelp"], target: "#helpBox .helpKeys" },
   { row: "SE-*", name: "Settings", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#densityPicker" },
   { row: "TB-10", name: "Light mode (Settings: Look)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#lookPicker" },
   { row: "SE-20", name: "Post my rookie card on social media (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#shareRookieToggle" },
+  { row: "SE-23", name: "Count my visits with Google Analytics (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#countVisitsToggle" },
   // your listening stats, kept for you alone (js/listen-log.js adds both once you're signed in; December 2026)
   { row: "SE-21", name: "Keep my listening stats (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#listenToggle" },
   { row: "SE-21", name: "Clear my listening history (Settings: Privacy)", who: IN, via: [...account, '#nav-accountMenu [data-acct="settings-tab"]'], target: "#listenClear" },
