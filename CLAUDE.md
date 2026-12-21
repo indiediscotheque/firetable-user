@@ -27,7 +27,7 @@ And so:
 ## Deploy
 `.github/workflows/deploy.yml` uploads everything in the repo except what it lists in two exclude lists (the `skip=` upload line and the `case` line in the remove step). When you add a file that shouldn't be served on the site (docs, tooling), add it to both lists, and to `NOT_DEPLOYED` in `.github/scripts/check-htaccess-scope.py` (the lint check fails otherwise).
 
-The deploy also serves the stylesheets with CSS nesting flattened (`tools/flatten-css.mjs`), for older iPads, then minifies every script and stylesheet with a source map beside each script (`tools/minify.mjs --maps`); the source keeps its nesting and stays readable. Don't hand-minify source files.
+The deploy also serves the stylesheets with CSS nesting flattened (`tools/flatten-css.mjs`), for older iPads, then minifies every script and stylesheet with a source map beside each script (`tools/minify.mjs --maps`), and joins the scripts `index.html` loads from `js/firetable.js` to `js/init.js` into five (`tools/bundle.mjs`; `js/app-*.js`, never in git); the source keeps its nesting, its one script per part, and stays readable. Between those two only the site's own scripts can go (another site's goes before them), none with a file-wide `"use strict"`. Don't hand-minify source files.
 
 Lint fails when what the home page loads first grows past `tools/size-budget.json` (`tools/size-budget.mjs`). Prefer loading new parts on first use (`js/lazy.js`); raise the budget only on purpose, in the same pull request, saying why.
 

@@ -51,8 +51,9 @@ firetable.discoverRoom = (function () {
         : next ? '<span class="pe-next">Next</span>' : "") + "</li>";
   }
 
-  /** Who's on the decks, the DJ playing first; the stage's words when nobody is. */
+  /** Who's on the decks, the DJ playing first; the stage's words when nobody is (once the room has loaded). */
   function decks() {
+    if (firetable.tableData === undefined) return '<p class="d-fact">Checking who\'s on the decks…</p>';
     var list = deps.deckList();
     if (!list.length) return '<p class="d-fact">The decks are open.</p>';
     var song = deps.liveTrack();

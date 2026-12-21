@@ -487,5 +487,26 @@ firetable.countdownStage = (function () {
     render();
   }
 
+  /**
+   * The home page as the deploy builds it, while there's a countdown around
+   * (tools/plain-pages.mjs): it carries the show as it was then, and this file
+   * and its stylesheet load with it. The card goes atop Home as Discover makes
+   * its page (js/discover.js build), before anything is painted, so nothing
+   * moves when the database answers. start() then follows the show itself.
+   */
+  function early() {
+    var meta = document.querySelector('meta[name="countdown-info"]'), grid = byId("mainGrid");
+    if (!meta || !grid || typeof MutationObserver === "undefined") return;
+    try { S.info = JSON.parse(meta.content); } catch (e) { return; }
+    var made = new MutationObserver(function () {
+      if (!firetable.started) return;
+      made.disconnect();
+      css();
+      if (!S.started) renderPromo(ftapi.now(), promoPhase(S.info, ftapi.now()));
+    });
+    made.observe(grid, { childList: true });
+  }
+  early();
+
   return { start: start, render: render, moveText: moveText, clockText: clockText };
 })();

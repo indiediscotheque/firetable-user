@@ -15,3 +15,5 @@ social-check/
 social-state.json*
 # source maps: the deploy makes them (tools/minify.mjs --maps)
 *.js.map
+# the scripts every page loads, joined: the deploy makes them (tools/bundle.mjs)
+js/app-*.js

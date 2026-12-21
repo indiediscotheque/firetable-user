@@ -33,7 +33,8 @@ firetable.ui.renderStageState = function () {
   var table = firetable.tableData || {};
   for (var k in table) if (table.hasOwnProperty(k) && table[k]) djs.push(table[k]);
   var mine = djs.some(function (d) { return d.id === ftapi.uid; });
-  var state = !djs.length ? "open" : null;
+  // (before the room has loaded nobody knows who's on the decks: no note)
+  var state = !djs.length && firetable.tableData !== undefined ? "open" : null;
   var stage = document.getElementById("djStage");
   if (stage) {
     stage.classList.toggle("st-empty", state === "open");

@@ -27,6 +27,7 @@
   function load(info) {
     if (loaded) return;
     loaded = true;
+    if (firetable.countdownStage) return firetable.countdownStage.start(info); // the home page brought it (tools/plain-pages.mjs)
     ftLazy.own("countdown-js", "js/countdown-stage.js").then(function () {
       firetable.countdownStage.start(info);
     }, function () {
@@ -40,7 +41,8 @@
     watching = true;
     ftapi.db().ref("countdown/info").on("value", function (snap) {
       var info = snap.val();
-      if (near(info)) load(info);
+      // (a show called off since the home page was built: its card, already there, goes)
+      if (near(info) || firetable.countdownStage) load(info);
     }, function () { /* older rules: nothing to show */ });
   });
 })();

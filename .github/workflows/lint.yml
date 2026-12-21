@@ -1,6 +1,7 @@
 # Checks every pull request (and master, before each deploy), in half a minute:
 # - the scripts as written: ESLint, and that the stylesheets flatten for older
-#   Safari and every script and stylesheet minifies (what the deploy serves)
+#   Safari, every script and stylesheet minifies, and the scripts every page
+#   loads join into a few (what the deploy serves)
 # - the owner's rules for the code (CLAUDE.md): the first load within its size
 #   budget (tools/size-budget.mjs), no jQuery (tools/jquery-budget.mjs), files
 #   and functions within their size (tools/line-limits.mjs), the interface's
@@ -12,7 +13,7 @@
 #   (tools/php-patterns.php)
 # - the CSP in .htaccess covers every published path
 # Run the same locally with:
-#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/lib-cache.test.mjs tools/social/social.test.mjs tools/social/reach.test.mjs && php -l api/*.php && php tools/php-patterns.php && python3 .github/scripts/check-htaccess-scope.py
+#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/bundle.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/lib-cache.test.mjs tools/social/social.test.mjs tools/social/reach.test.mjs && php -l api/*.php && php tools/php-patterns.php && python3 .github/scripts/check-htaccess-scope.py
 
 name: Lint
 
@@ -52,6 +53,10 @@ jobs:
 
       - name: Scripts and stylesheets minify (as the deploy serves them)
         run: node tools/minify.mjs --check
+
+      # the scripts every page loads, as the deploy joins them (tools/bundle.mjs)
+      - name: The first scripts join
+        run: node tools/bundle.mjs --check
 
       # what the home page loads first, minified and gzipped, against tools/size-budget.json
       - name: First load within its size budget

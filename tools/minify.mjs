@@ -8,7 +8,8 @@
 //   node tools/minify.mjs --maps     the same, and give each script a source map
 //   node tools/minify.mjs --check    minify in memory and fail if any file can't be
 //
-// Each file stays its own file (no bundling): scripts keep their own strict
+// Each file stays its own file here (tools/bundle.mjs then joins the ones every
+// page loads): scripts keep their own strict
 // mode, top-level names (the globals the files share) and document.currentScript,
 // and one script failing still leaves the others running. Only local names are
 // shortened. Nothing newer than the oldest browser the site supports (Safari 15.4,

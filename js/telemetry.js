@@ -70,9 +70,9 @@
     return (path + hash).slice(0, 80);
   }
 
-  /** The site's version: firetable.js's ?v= (the deploy sets it from the file). */
+  /** The site's version: the ?v= of the bundle firetable.js is in (tools/bundle.mjs), or its own (the deploy sets both from the file). */
   function version() {
-    var s = document.querySelector('script[src*="js/firetable.js"]');
+    var s = document.querySelector('script[src*="js/app-core.js"], script[src*="js/firetable.js"]');
     var m = s && /[?&]v=([0-9A-Za-z._-]{1,20})/.exec(s.getAttribute("src"));
     return m ? m[1] : "";
   }
