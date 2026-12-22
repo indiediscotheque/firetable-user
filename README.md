@@ -141,13 +141,17 @@ The library side of the site, always on (it was a `config.js` option until Novem
 **What search engines get** (all from `tools/plain-pages.mjs`; the smoke test builds them as the deploy does):
 - **Titles and descriptions** written for what people search ("Best Nu-Disco songs: the top 50, picked by DJs", "Cut Copy: top songs and similar artists", "New alternative dance and synthpop releases this week"), naming real songs. The deploy passes the room's sounds with `--sounds`.
 - **Structured data** on every page (schema.org JSON-LD): the page, its trail (Indie Discotheque > Library > Genres > Nu-Disco), and its songs as a playlist; hubs as lists; the site and its social accounts once, in `index.html`.
-- **`/music/sitemap.xml`** with every page, the home page and About. Each page's date is the day its own content last changed: the build keeps a hash of each page in `/music/pages.json` and reads the last one back from the live site, so a restyle of the site doesn't claim 5,000 pages changed.
+- **`/music/sitemap.xml`** with every page, the home page, About, the countdown's page and the three pages for newcomers (below). Each page's date is the day its own content last changed: the build keeps a hash of each page in `/music/pages.json` and reads the last one back from the live site, so a restyle of the site doesn't claim 5,000 pages changed.
 - **IndexNow:** the deploy sends the addresses that changed to Bing, Yandex, Naver and Seznam in one request. The key is `INDEXNOW_KEY` in the tool, public by design, served at `/music/<key>.txt`.
 - **The home page** as sent already holds the newest releases, this week's chart, Rising and links to every genre, year and the top DJs and artists (the build's `--home index.html`), so `/` isn't an empty page to a search engine and links into the library. It's in Discover's own column, hidden until the site knows whether to show Discover or Live. It starts with Discover's pages as tiles (Fresh among them), the same the site draws at the top of its Home, so a phone has them from the first paint (wider screens hide them).
 - **Feeds** (Atom): `/music/new/feed.xml` (new releases) and `/music/charts/feed.xml` (each week's chart), linked from every page's head. Feed readers, Discord and auto-posting tools can follow them.
 - **Artists:** each page lists their genres and "Sounds like" (artists the same DJs play, in the same genres; the bot works both out weekly), in Discover and as sent.
 - **Genres:** each page has a few sentences about the genre under its songs (the bot's `tools/history/genre-stories.md`: edit them there), and links to "The best of each year": a page for the genre's songs released in each year, most played here first ("Best Nu-Disco songs of 2014"). A year's page lists the genres with a page for that year. Both are in Discover and as sent.
 - **Share images:** what a pasted link shows in Discord, iMessage, Slack or a social post. The build draws one for each page (`--cards`, `tools/share-cards.mjs`, with `sharp`): 1200 × 630, the page's four covers, its name and a fact, the logo and the site's address, saved beside the page as `card.jpg`. Every page gets one except the artists past the 500 most played (`--card-artists`), which keep their top song's cover. An unchanged image is the same file with the same old date, so the upload sends only the ones that changed. `node tools/share-cards.mjs --check card.jpg` draws one to look at; the lint workflow runs the same check.
+
+**Pages for someone who's never been** (`turntable-fm-alternative/`, `listen-together/`, `nu-disco-radio/`, styled by `css/landing.css`): what the room is, in the words people search with, and a way in (Listen live). They're plain files, edited where they are. Each has a marker (`<!-- songs:chart -->` or `<!-- songs:nu-disco -->`) that the deploy fills with this week's chart or the genre's favorites from what it has already read (`tools/landing-songs.mjs`), so a visit reads nothing from the database. About links to them. A new one goes in `LANDING` there, in the page list in `.htaccess`, and on About.
+
+**An artist's Share** (their Discover page): a link, a picture of their most played songs here to post, and a badge (`img/badge.png`) for their own site that links to their page. Good to send an artist or label whose song is on the chart.
 
 Not from the repo, to do once by hand: add the site to Google Search Console and Bing Webmaster Tools (verify by DNS) and submit `/music/sitemap.xml` there.
 
@@ -204,13 +208,14 @@ No user id, name or IP address goes with them. Anyone can add a report; only the
 The deploy minifies the scripts (below) and gives each a **source map** beside it (`js/chat.js.map`, not in git; `tools/minify.mjs --maps`; the joined scripts' maps name the source's own files too, `tools/bundle.mjs`), so the browser's tools show the readable source, and the Site health report can say which line an error is on.
 
 ## analytics
-Google Analytics (GA4) counts visits: `js/analytics.js`, loaded with `async` from the `<head>` of `index.html` (and so the library's plain pages), `about/`, `privacy/` and `terms/`. It's Google's tag as a file, because the security policy runs no inline scripts. Not on the embeds, which show inside other sites.
-- **The measurement IDs** are on that `<script>`, in `data-id` (several with a space between: each stream gets the same visits). Change them in all four pages.
+Google Analytics (GA4) counts visits: `js/analytics.js`, loaded with `async` from the `<head>` of `index.html` (and so the library's plain pages), `about/`, `countdown/`, `privacy/`, `terms/` and the pages for newcomers. It's Google's tag as a file, because the security policy runs no inline scripts. Not on the embeds, which show inside other sites.
+- **The measurement IDs** are on that `<script>`, in `data-id` (several with a space between: each stream gets the same visits). Change them in all of those pages.
 - **Only on the live site:** nothing loads from `localhost` or `127.0.0.1`, so development and the browser tests are never counted.
 - **Europe is asked first:** where the browser's time zone is in Europe (or can't be told), nothing of Google's loads until the visitor says yes to "May we count your visit?" (`js/consent.js`, from the script tag's `data-ask`). The answer is kept on the device (localStorage `ftAnalytics`), and anyone, anywhere, can change it: members in Settings › Privacy, visitors on `privacy/` (`js/privacy-choice.js`). Turning it off stops the tag and removes its cookies.
 - **Global Privacy Control:** a browser that sends it never fetches Google's script. `privacy/` says so.
 - **Private addresses:** with a one-time `?token=` (the way back from Last.fm) the page is reported with only its campaign parameters (`utm_…`, `gclid`).
 - **Pages within the site** (Live to a library page and back, `history.pushState`) are counted by the stream's Enhanced measurement ("Page changes based on browser history events", on by default).
+- **Sign-ups:** `sign_up` when an account is made (with `method`, `password` or `google.com`), and `first_step` (with `step`: `hi`, `songs` or `decks`) the first time a new member chats, adds songs and takes a turn (`ftAnalytics.event`). Never who. To see which sites and posts bring members, mark `sign_up` as a key event in Analytics (Admin → Events), then Reports → Acquisition → Traffic acquisition.
 - **The policy** in `.htaccess` allows the tag's folder (`https://www.googletagmanager.com/gtag/`) in `script-src` and where it reports in `connect-src`. If the browser's console shows Google blocked there after a setting changes in Analytics, add that host.
 
 ## database costs
@@ -344,7 +349,7 @@ Posts name songs and artists, never the room's DJs, with one exception the DJ op
 - **Alt text** on every picture where the platform takes it.
 - **UTM tags** on every link, so the site's stats show what each platform sends.
 
-**Artists:** their accounts come from MusicBrainz (exact name matches only). They're @-mentioned and invited as Instagram collaborators (`INSTAGRAM_COLLAB=false` turns that off).
+**Artists:** their accounts come from `tools/social/handles.json` (saved by hand, for one MusicBrainz lacks or has wrong), then MusicBrainz (exact name matches only; asked five times when it's busy, and what it said last time is used if it still won't answer). They're @-mentioned and invited as Instagram collaborators (`INSTAGRAM_COLLAB=false` turns that off).
 
 **Design** (`render.mjs`; its colours and ground are `ground.mjs`, its parts `pieces.mjs`):
 - **One left edge:** everything hangs from it, so every post reads as one series. At the top the room's mark, and beside it what the post is as a tag in the post's colour ("New release", "Weekly chart · Nov 23–29"); then the album cover, the song, the artist and its facts as tags; at the foot a gold "Listen live" and the address. The record slides out of the sleeve to the right.

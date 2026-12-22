@@ -23,6 +23,8 @@ firetable.shareCss = firetable.shareCss || function () {
  * @param {string} o.credit - the chart's page, linked under it
  * @param {string} o.name - the room's name
  * @param {string} o.note - which chart it shows ("It shows this chart.")
+ * @param {string} [o.img] - instead of a chart, a picture that links to o.credit (an artist's badge)
+ * @param {string} [o.heading] - the dialog's title
  */
 firetable.chartEmbed = function (o) {
   "use strict";
@@ -31,6 +33,7 @@ firetable.chartEmbed = function (o) {
   // a line of credit under it, a real link to this chart's page (a link inside the frame doesn't count as one from their site)
   var code = '<iframe src="' + o.src + '" width="400" height="640" style="border:0;border-radius:8px" title="' + esc(o.name) + ' chart" loading="lazy"></iframe>' +
     '\n<p style="margin:4px 0 0;font:12px sans-serif"><a href="' + esc(o.credit) + '">' + esc(o.name) + " chart</a></p>";
+  if (o.img) code = '<a href="' + esc(o.credit) + '"><img src="' + esc(o.img) + '" width="240" height="64" alt="' + esc(o.name) + '" style="border:0"></a>';
   var dlg = document.getElementById("dEmbedBox");
   if (!dlg) {
     dlg = document.createElement("dialog");
@@ -47,11 +50,11 @@ firetable.chartEmbed = function (o) {
       }
     });
   }
-  dlg.innerHTML = '<div class="modalBox"><div class="modalHeader"><h2 id="dEmbedTitle">Put the chart on your site</h2>' +
+  dlg.innerHTML = '<div class="modalBox"><div class="modalHeader"><h2 id="dEmbedTitle">' + esc(o.heading || "Put the chart on your site") + "</h2>" +
     '<button type="button" class="butt graybutt iconbutt closeModal" title="Close" aria-label="Close"><i class="material-symbols-outlined" aria-hidden="true">close</i></button></div>' +
-    '<div class="modalContent d-embed"><p>Paste this where the chart should go. ' + esc(o.note) + " Each song links back here.</p>" +
+    '<div class="modalContent d-embed"><p>Paste this where ' + (o.img ? "the badge" : "the chart") + " should go. " + esc(o.note) + (o.img ? "" : " Each song links back here.") + "</p>" +
     '<textarea readonly rows="4" aria-label="The code">' + esc(code) + "</textarea>" +
     '<button type="button" class="butt d-copycode">Copy the code</button>' +
-    '<iframe src="' + esc(o.src) + '" width="400" height="640" title="Preview" loading="lazy"></iframe></div></div>';
+    (o.img ? '<img src="' + esc(o.img) + '" width="240" height="64" alt="Preview" />' : '<iframe src="' + esc(o.src) + '" width="400" height="640" title="Preview" loading="lazy"></iframe>') + "</div></div>";
   if (!dlg.open) dlg.showModal();
 };

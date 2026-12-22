@@ -7,11 +7,13 @@
  * Most visits never make one, so js/discover.js loads this the first time
  * (js/lazy.js, ftLazy.own) and hands it the chart:
  *   firetable.chartImage({ title, file, rows: [{ t, a, plays, art }] })
+ * or an artist's songs (js/chart-share.js), with their name as the heading and
+ * their page's address as the foot; square when there are few.
  * The ranks and the plays line up right: a canvas has no equal-width digits.
  */
 firetable.chartImage = (function () {
   "use strict";
-  var W = 1080, H = 1350, PAD = 72;
+  var W = 1080, PAD = 72;
   var TOP = PAD + 260, ROW_H = 86;  // where the songs start, and each one's height
   // a song's cover box, beside its rank, then where its words start and how wide they may be
   var AX = PAD + 64, AW = 112, AH = 63;
@@ -45,12 +47,12 @@ firetable.chartImage = (function () {
   }
 
   /** The dark page, the :id: logo, the room's name, "Room chart" and which one. */
-  function drawHead(g, logo, title) {
+  function drawHead(g, logo, title, heading) {
     g.fillStyle = "#181818";
-    g.fillRect(0, 0, W, H);
-    if (logo) g.drawImage(logo, PAD, PAD, 96, 48);
+    g.fillRect(0, 0, W, g.canvas.height);
+    if (logo) g.drawImage(logo, PAD, PAD, 96, 45);
     write(g, "700 22px Inter", "#b3b3b3", String(ftconfigs.roomName || "").toUpperCase(), PAD + 120, PAD + 34);
-    write(g, "700 64px Inter", "#ffffff", "Room chart", PAD, PAD + 150);
+    write(g, "700 64px Inter", "#ffffff", heading || "Room chart", PAD, PAD + 150, W - PAD * 2);
     write(g, "500 30px Inter", "#cc9933", title, PAD, PAD + 200, W - PAD * 2);
   }
 
@@ -72,12 +74,12 @@ firetable.chartImage = (function () {
   }
 
   /** The picture to a phone's share sheet, or saved as a file. */
-  function save(canvas, file, title) {
+  function save(canvas, file, name) {
     canvas.toBlob(function (blob) {
       if (!blob) return firetable.ui.toast("Couldn't make the image.", "error");
       var f = typeof File === "function" ? new File([blob], file, { type: "image/png" }) : null;
       if (f && navigator.canShare && navigator.canShare({ files: [f] }) && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) {
-        navigator.share({ files: [f], title: "Room chart · " + title }).catch(function () {});
+        navigator.share({ files: [f], title: name }).catch(function () {});
         return;
       }
       var a = document.createElement("a");
@@ -98,14 +100,14 @@ firetable.chartImage = (function () {
   return function (chart) {
     var canvas = document.createElement("canvas");
     canvas.width = W;
-    canvas.height = H;
+    canvas.height = chart.heading && chart.rows.length < 7 ? W : 1350;
     var g = canvas.getContext("2d");
     var fonts = document.fonts && document.fonts.load ? Promise.all(["700 40px Inter", "500 30px Inter", "400 24px Inter"].map(function (f) { return document.fonts.load(f); })) : Promise.resolve();
-    return Promise.all([fonts, load("img/idlogo.png")].concat(chart.rows.map(function (t) { return load(t.art); }))).then(function (got) {
-      drawHead(g, got[1], chart.title);
+    return Promise.all([fonts, load("img/idlogo2.png")].concat(chart.rows.map(function (t) { return load(t.art); }))).then(function (got) {
+      drawHead(g, got[1], chart.title, chart.heading);
       chart.rows.forEach(function (t, i) { drawRow(g, t, got[i + 2], i); });
-      write(g, "500 26px Inter", "#cc9933", location.host.replace(/^www\./, "") + "/music/charts/", PAD, H - PAD + 10);
-      save(canvas, chart.file, chart.title);
+      write(g, "500 26px Inter", "#cc9933", chart.foot || location.host.replace(/^www\./, "") + "/music/charts/", PAD, canvas.height - PAD + 10, W - PAD * 2);
+      save(canvas, chart.file, (chart.heading || "Room chart") + " · " + chart.title);
     });
   };
 })();

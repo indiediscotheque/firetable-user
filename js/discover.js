@@ -1422,7 +1422,7 @@ firetable.discover = (function () {
       '<div class="d-pagetext"><h2>' + esc(a.name) + "</h2>" + factChips(facts) +
       ((a.g || []).length ? '<p class="d-fact d-sound">' + a.g.map(function (g) { return '<a class="d-tag" href="' + hrefTo("discover/genres/" + genreSlug(g)) + '">' + esc(g) + "</a>"; }).join("") + "</p>" : "") +
       (a.first ? '<p class="d-fact">First played here ' + esc(firetable.utilities.shortDate(a.first)) + (firstDj ? " by " + nameLink(firstDj) : "") + "</p>" : "") +
-      '<div class="d-actions">' + playAllButton("artist", "Play all") + "</div></div></div>";
+      '<div class="d-actions">' + playAllButton("artist", "Play all") + '<button type="button" class="butt graybutt d-share" title="Share: a link, a picture or a badge for their site" aria-label="Share this artist\'s page">' + ms("share") + "<span>Share</span></button></div></div></div>";
     h += "<section>" + head("Most played here") + rankedRows(tracks, "artist") + "</section>";
     // artists the same DJs play (the weekly play history job works them out)
     var like = (a.sim || []).filter(function (x) { return x && x.k && x.n; });
@@ -3442,7 +3442,7 @@ firetable.discover = (function () {
     if (!m.hidden && menuButton === btn) return closeMenu();
     menuButton = btn;
     var item = function (icon, label, how) { return '<a role="menuitem" tabindex="-1" class="d-menuitem" href="#" data-share="' + how + '">' + ms(icon) + "<span>" + label + "</span></a>"; };
-    m.innerHTML = item("link", "Copy a link", "link") + item("image", "Save as an image", "image") + item("code", "Put it on your site", "embed");
+    m.innerHTML = item("link", "Copy a link", "link") + item("image", "Save as an image", "image") + item("code", D.view === "artist" ? "A badge for their site" : "Put it on your site", "embed");
     m.hidden = false;
     btn.setAttribute("aria-expanded", "true");
     var r = btn.getBoundingClientRect();
@@ -3451,12 +3451,12 @@ firetable.discover = (function () {
     m.querySelector("[role=menuitem]").focus();
   }
 
-  /** The chart on show as a picture (1080 × 1350) or the code to put it on another site: js/chart-share.js, loaded the first time. */
+  /** The chart (or the artist's songs) on show as a picture, or the code to put it (or their badge) on another site: js/chart-share.js, loaded the first time. */
   function shareChart(how) {
-    var period = D.chart.period, id = D.chart.id || currentId(period);
+    var period = D.chart.period, id = D.chart.id || currentId(period), artist = D.view === "artist" && lib("artist/" + D.sub);
     ftLazy.own("chart-share-js", "js/chart-share.js").then(function () {
-      firetable.chartShare(how, { period: period, id: id, picked: !!D.chart.id, title: chartTitle(period, id), room: ftconfigs.roomName || "Room", credit: location.origin + (pathOf(current()) || MUSIC_PATH + "charts/"),
-        rows: chartRows(D.data.charts[period + "/" + id]).slice(0, 10).map(function (t) { return { t: t.t, a: t.a, plays: t.plays, art: artOf(t) }; }) });
+      firetable.chartShare(how, { artist: artist && artist.name, slug: D.sub, period: period, id: id, picked: !!D.chart.id, title: chartTitle(period, id), room: ftconfigs.roomName || "Room", credit: location.origin + (pathOf(current()) || MUSIC_PATH + "charts/"),
+        rows: (artist ? withType(artist.rows) : chartRows(D.data.charts[period + "/" + id])).slice(0, 10).map(function (t) { return { t: t.t, a: t.a, plays: t.plays, art: artOf(t) }; }) });
     }, function () { firetable.ui.toast("Couldn't load that. Check your connection and try again.", "error"); });
   }
 

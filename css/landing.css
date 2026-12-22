@@ -1,0 +1,35 @@
+/* The pages that say what the room is to someone who's never been
+   (turntable-fm-alternative/, listen-together/, nu-disco-radio/). They load
+   css/looks.css for the palette and the buttons. */
+
+html.landing, html.landing body { height: auto; margin: 0; }
+html.landing body { display: block; overflow: auto; }
+
+html.landing :is(header, main, footer) { box-sizing: border-box; max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
+html.landing header { display: block; padding-top: 1.5rem; text-align: left; }
+html.landing header a { display: inline-block; }
+html.landing header img { display: block; width: 4.5rem; height: auto; filter: var(--logo-filter); }
+html.landing main { padding-top: 2.5rem; padding-bottom: 2rem; }
+html.landing footer { padding-top: 1.5rem; padding-bottom: 2.5rem; text-align: left; color: var(--color-text-muted); }
+
+html.landing h1 { margin: 0 0 1rem; font-size: clamp(2rem, 6vw, 3rem); line-height: 1.1; letter-spacing: var(--track-hero); text-wrap: balance; color: var(--color-text-light); }
+html.landing h2 { margin: 2.75rem 0 0.75rem; font-size: 1.375rem; line-height: 1.25; color: var(--color-text-light); }
+html.landing main :is(p, li) { font-size: 1rem; line-height: 1.6; }
+html.landing main > p { margin: 0 0 1rem; }
+html.landing main :is(ul, ol):not(.lp-songs) { margin: 0; padding-left: 1.25rem; }
+html.landing main :is(ul, ol):not(.lp-songs) > li { margin: 0.6rem 0; padding-left: 0.25rem; }
+html.landing main b { color: var(--color-text-light); }
+html.landing main a:not(.butt) { color: var(--color-text-light); text-decoration: underline; text-underline-offset: 0.15em; text-decoration-color: var(--color-accent); }
+html.landing a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 2px; }
+
+html.landing main .lp-lede { font-size: 1.1875rem; line-height: 1.55; }
+html.landing main .lp-go { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0 0.75rem; }
+.lp-go .butt { min-height: 2.75rem; padding: 0 1.25rem; font-size: 1rem; }
+html.landing main .lp-note { font-size: var(--fs-body); color: var(--color-text-muted); }
+
+.lp-songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem 1.25rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.lp-songs li { display: grid; grid-template-columns: 5rem 1fr; gap: 0.75rem; align-items: center; min-width: 0; }
+.lp-songs img { display: block; width: 5rem; height: 2.8125rem; object-fit: cover; border-radius: var(--radius-art); background: var(--color-bg-t3); }
+.lp-songs li > span { min-width: 0; line-height: 1.35; }
+.lp-songs b, .lp-songs li > span > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-songs li > span > span { font-size: var(--fs-body); }
