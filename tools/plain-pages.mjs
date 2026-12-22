@@ -52,6 +52,7 @@ import { dirname, join } from "path";
 import { createRequire } from "module";
 import { createHash } from "crypto";
 import { shareCards } from "./share-cards.mjs";
+import { LANDING, fillLanding } from "./landing-songs.mjs";
 import { songSearch } from "./song-search.mjs";
 import { writeLibCopies, monthDays } from "./lib-copies.mjs";
 import { createLibCache, finalCharts, finalNights } from "./lib-cache.mjs";
@@ -771,7 +772,7 @@ if (CARDS && cardJobs.length) {
 }
 writeFileSync(join(OUT, "pages.json"), JSON.stringify({ at: new Date().toISOString(), pages: Object.fromEntries(pages.map((p) => [p.path, [p.hash, p.lastmod]])) }));
 const newest = pages.reduce((m, p) => (p.lastmod > m ? p.lastmod : m), "");
-const others = [[SITE, newest], [SITE + "about/", null], [SITE + "countdown/", null]]; // the sitemap is named in robots.txt, so it may list the whole site
+const others = [[SITE, newest], [SITE + "about/", null], [SITE + "countdown/", null], ...LANDING.map((name) => [SITE + name + "/", null])]; // the sitemap is named in robots.txt, so it may list the whole site
 writeFileSync(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${others.map(([loc, mod]) => `<url><loc>${esc(loc)}</loc>${mod ? `<lastmod>${mod}</lastmod>` : ""}</url>`).join("\n")}
@@ -820,6 +821,14 @@ writeFileSync(join(OUT, INDEXNOW_KEY + ".txt"), INDEXNOW_KEY + "\n");
 writeFileSync(join(OUT, ".changed"), JSON.stringify({ host: new URL(SITE).host, key: INDEXNOW_KEY, keyLocation: abs(INDEXNOW_KEY + ".txt"), urlList: changed.slice(0, 10000) }) + "\n");
 if (homeHtml) writeFileSync(HOME, homeHtml);
 if (countdownHtml) writeFileSync(...countdownHtml);
+// the pages for someone who's never been: this week's chart, or a genre's favorites, among their words
+if (HOME) {
+  const lists = { chart: latestWeek && { title: "Most played this week", songs: latestWeek.c.rows, more: "This week's whole chart", path: BASE + "charts/" } };
+  fillLanding(dirname(HOME), (what) => {
+    const g = lib["discover/lib/genre/" + what], list = lists[what] || (g && have.genre.has(what) && { title: `${genres[what].name} the room plays most`, songs: g.fav || [], more: "All the favorites", path: BASE + "genres/" + what + "/" });
+    return list ? { ...list, songs: (list.songs || []).filter((t) => t && t.cid).slice(0, 10) } : null;
+  }, { esc, art, artistLine });
+}
 // the library's pages as files, for Discover to read instead of the database (tools/lib-copies.mjs)
 const metaNow = await readDb("discover/lib/meta"); // the same build from start to end, or no copies
 console.log(`Library copies: ${writeLibCopies(OUT, [meta && meta.at, libCache.at || (meta && meta.at), metaNow && metaNow.at], libPages)} pages in ${OUT}/lib/.`);
