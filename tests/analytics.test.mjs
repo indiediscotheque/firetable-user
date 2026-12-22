@@ -84,7 +84,8 @@ test("in Europe nothing of Google's loads before a yes, and a no is kept", async
     const v = await visit(LIVE, "about/", { zone });
     await v.page.locator("#ft-consent").waitFor();
     await v.page.waitForTimeout(200);
-    assert.deepEqual(v.asked, [], zone + ": nothing before an answer");
+    await v.page.evaluate(() => window.ftAnalytics.event("sign_up", { method: "password" })); // an account made before the answer
+    assert.deepEqual([v.asked, await queued(v.page)], [[], []], zone + ": nothing before an answer");
     await v.page.locator('#ft-consent [data-count="no"]').click();
     await v.page.reload({ waitUntil: "load" });
     await v.page.waitForTimeout(300);

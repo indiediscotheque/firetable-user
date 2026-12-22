@@ -28,6 +28,13 @@
  *   js/discover.js) is counted by Analytics itself: "Page changes based on
  *   browser history events" in the stream's Enhanced measurement, on by default.
  *
+ * - What someone does is counted by name only: ftAnalytics.event("sign_up",
+ *   { method: "password" }), when an account is made here (js/lazy.js), and
+ *   "first_step" as a new member chats, adds songs and hops on the first time
+ *   (js/first-steps.js), so Analytics can say which sites and posts bring
+ *   members and DJs. Never who: no name, email or id goes with it. Nothing
+ *   is sent (or kept for later) where visits aren't counted.
+ *
  * .htaccess allows Google's tag (script-src) and where it reports to
  * (connect-src). README, "analytics".
  */
@@ -107,6 +114,10 @@
   // for the question (js/consent.js) and Settings: whether visits from here are counted, and changing it
   window.ftAnalytics = {
     on: function () { return answer ? answer === "yes" : loaded; },
+    /** Count something done here, where visits are counted (never who did it). */
+    event: function (name, about) {
+      if (loaded && answer !== "no") window.gtag("event", name, about || {});
+    },
     set: function (yes) {
       answer = yes ? "yes" : "no";
       try { localStorage.setItem(KEY, answer); } catch (e) { /* storage blocked: for this page only */ }

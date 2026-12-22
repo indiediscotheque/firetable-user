@@ -1,0 +1,4 @@
+{
+  "//": "Artists' own accounts, for tagging them in posts (lookup.mjs). MusicBrainz is asked for everyone else; add one here when it has none, has the wrong one, or knows two artists by the name. Without the @. Platforms: instagram, threads, bluesky, tiktok, youtube, facebook. e.g. \"Artist Name\": { \"instagram\": \"theirhandle\", \"bluesky\": \"theirhandle.bsky.social\" }. Only accounts you've checked are theirs: a wrong tag goes out in public.",
+  "artists": {}
+}

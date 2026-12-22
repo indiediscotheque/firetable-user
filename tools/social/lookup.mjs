@@ -4,11 +4,14 @@
 //
 //   covers and previews: Apple's catalog (the iTunes Search API, no key), then
 //                        Deezer's (no key); the YouTube thumbnail as a last resort
-//   accounts:            MusicBrainz's links for the artist (1 request a second)
+//   accounts:            handles.json beside this file (saved by hand, and first),
+//                        then MusicBrainz's links for the artist (1 request a second)
 //
-// Lookups are kept in the state (state.mjs) for 30 days.
+// Lookups are kept in the state (state.mjs) for 30 days, and an artist's
+// accounts are used past that when MusicBrainz won't answer.
 // Never deployed (tools/).
 
+import { readFileSync } from "fs";
 import { http, bytes, plain, artists, sleep } from "./util.mjs";
 import { squareCover, plainCover } from "./render.mjs";
 
@@ -129,19 +132,38 @@ const SOCIAL = [
 ];
 let lastMb = 0;
 
+/** The handles saved by hand (handles.json), by plain name: they win over MusicBrainz's. */
+let saved = null;
+function savedHandles(name) {
+  if (!saved) {
+    saved = {};
+    try {
+      const all = JSON.parse(readFileSync(new URL("./handles.json", import.meta.url), "utf8")).artists || {};
+      for (const [artist, at] of Object.entries(all)) saved[plain(artist)] = Object.fromEntries(Object.entries(at).map(([site, h]) => [site, String(h).replace(/^@/, "")]));
+    } catch (err) { console.log("::warning::tools/social/handles.json can't be read, so its artists aren't tagged from it: " + err.message); }
+  }
+  return saved[plain(name)] || {};
+}
+
 async function mb(url) {
   const wait = lastMb + 1100 - Date.now();
   if (wait > 0) await sleep(wait);
   lastMb = Date.now();
-  return http(url, { tries: 2, headers: { "User-Agent": `IndieDiscothequeSocial/1.0 ( ${process.env.SOCIAL_SITE || "https://github.com/indiediscotheque/firetable-user"} )`, Accept: "application/json" } });
+  // it answers 503 when it's busy, usually for seconds: five tries, 2 to 8 seconds apart
+  return http(url, { tries: 5, timeout: 20000, headers: { "User-Agent": `IndieDiscothequeSocial/1.0 ( ${process.env.SOCIAL_SITE || "https://github.com/indiediscotheque/firetable-user"} )`, Accept: "application/json" } });
 }
 
 /**
- * The artist's handles on each platform, from their MusicBrainz entry. Only
- * an exact name match counts, so the wrong band never gets tagged.
+ * The artist's handles on each platform: those saved by hand, then their
+ * MusicBrainz entry's.
  * @returns {Promise<Record<string, string>>} e.g. {instagram: "breakbot", bluesky: "breakbot.bsky.social"}
  */
 export async function artistAccounts(name, state) {
+  return { ...await musicBrainzAccounts(name, state), ...savedHandles(name) };
+}
+
+/** From MusicBrainz: only an exact name match counts, so the wrong band never gets tagged. */
+async function musicBrainzAccounts(name, state) {
   const key = "artist:" + plain(name);
   const hit = state.cache[key];
   if (hit && Date.now() - hit.at < 30 * DAY) return hit.v;
@@ -163,8 +185,10 @@ export async function artistAccounts(name, state) {
       }
     }
   } catch (err) {
-    console.log("  MusicBrainz: " + err.message);
-    return v; // not cached: try again next time
+    // not cached: asked again next time; until then, the accounts it gave before
+    const before = hit && hit.v && Object.keys(hit.v).length ? hit.v : null;
+    console.log(`  MusicBrainz: ${err.message}${before ? ` (${name}'s accounts from last time are used)` : ""}`);
+    return before || v;
   }
   state.cache[key] = { at: Date.now(), v };
   return v;
