@@ -18,6 +18,8 @@
  *     ten wear gold. A bonus song (one that just missed the list) says so.
  *   - Number two ends exactly at midnight: its last ten seconds count down
  *     across the stage, one number a second, on the database's clock.
+ *   - A song cut short (the one before the show, and those that lose their
+ *     ending to keep number one on time) fades out over its last seconds.
  *   - Number one: "Happy New Year" over fireworks, then the card wears its
  *     crown. (A rehearsal: no new year, no fireworks.) Reduced motion: no
  *     fireworks and no movement, the same words.
@@ -32,7 +34,7 @@ firetable.countdownStage = (function () {
   "use strict";
   var HOUR = 3600000;
   var STAGE_DAYS = 14; // the stage's note: December's last 14 days (Discover's card has all of December)
-  var S = { info: null, song: null, el: null, timer: null, said: "", party: null, started: false, hiddenNow: "", watched: null, cssReady: false };
+  var S = { info: null, song: null, el: null, timer: null, said: "", party: null, started: false, hiddenNow: "", watched: null, cssReady: false, fade: null, faded: false };
   var byId = function (id) { return document.getElementById(id); };
   var calm = function () { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; };
 
@@ -451,6 +453,43 @@ firetable.countdownStage = (function () {
     if (canvas && canvas.getContext) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
   }
 
+  // ------------------------------------------------------------ the fade
+
+  /**
+   * When the song playing is cut short, or 0: a countdown song that loses its
+   * ending (cd.cut), or the song before the show, which the room ends at the
+   * start (firetable-hostbot, lib/countdown.js).
+   */
+  function cutAt(song, info) {
+    if (!song || !song.started || !song.duration) return 0;
+    var end = song.started + song.duration * 1000;
+    if (song.cd) return song.cd.cut ? end : 0;
+    if (!info || (info.status !== "planned" && info.status !== "live") || song.started >= info.start) return 0;
+    return end > info.start - 10000 ? Math.min(end, info.start) : 0;
+  }
+
+  /** The room's players at `part` of your volume (not a preview, the radio, or an iPhone, which has only its buttons). */
+  function volumeAt(part) {
+    if (firetable.preview || firetable.radioOn || ftLazy.ios()) return false;
+    firetable.utilities.setPlayersVolume(Math.round(firetable.utilities.getEffectiveVolume(true) * part));
+    return true;
+  }
+
+  /** That song fades out over its last seconds, rather than stopping dead; the next one is at your volume. */
+  function planFade() {
+    var FADE = 3500, at = cutAt(S.song, S.info), song = S.song;
+    clearTimeout(S.fade);
+    if (S.faded) { S.faded = false; volumeAt(1); }
+    if (!at || at - ftapi.now() < 1000) return;
+    var step = function () {
+      var left = at - ftapi.now();
+      if (S.song !== song || left < -8000) return planFade(); // the next song, or none came
+      if (left > 0 || !S.faded) S.faded = volumeAt(Math.max(0, Math.min(1, left / FADE)));
+      S.fade = setTimeout(step, 150);
+    };
+    S.fade = setTimeout(step, Math.max(0, at - FADE - ftapi.now()));
+  }
+
   // ------------------------------------------------------------ the clock
 
   function render() {
@@ -481,8 +520,13 @@ firetable.countdownStage = (function () {
     css();
     build();
     S.song = firetable.song || null;
-    ftapi.events.on("newSong", function (song) { S.song = song; render(); });
-    ftapi.db().ref("countdown/info").on("value", function (snap) { S.info = snap.val(); render(); }, function () {});
+    ftapi.events.on("newSong", function (song) { S.song = song; planFade(); render(); });
+    ftapi.db().ref("countdown/info").on("value", function (snap) {
+      var was = cutAt(S.song, S.info);
+      S.info = snap.val();
+      if (cutAt(S.song, S.info) !== was || !S.fade) planFade();
+      render();
+    }, function () {});
     window.addEventListener("hashchange", function () { render(); });
     render();
   }
@@ -508,5 +552,5 @@ firetable.countdownStage = (function () {
   }
   early();
 
-  return { start: start, render: render, moveText: moveText, clockText: clockText };
+  return { start: start, render: render, moveText: moveText, clockText: clockText, cutAt: cutAt };
 })();
