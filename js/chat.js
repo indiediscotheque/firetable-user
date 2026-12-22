@@ -210,6 +210,7 @@ firetable.ui.mentionInChat = function (name) {
 // ─── Text Processing Helpers ─────────────────────────────────────────────────
 
 firetable.ui = firetable.ui || {};
+firetable.ui.ROOM_SONG = /^https:\/\/www\.last\.fm\/user\/tt_discotheque\/library\/music\/[^/?#]+\/_\/[^/?#]+$/i;
 
 /**
  * Convert URLs in plain text to clickable <a> links. All other text is
@@ -225,6 +226,10 @@ firetable.ui.textToLinks = function (text, themeBox) {
     target: '_blank',
     rel: 'noopener noreferrer',
     className: 'userLink', // "Open this link?" (js/link-guard.js) knows them by it
+    // The words "Last.fm" name the service: no link to its front page
+    validate: { url: function (value) { return !/^last\.fm$/i.test(value); } },
+    // A song's page in the room's Last.fm profile (the countdown's lines, from the bot)
+    format: { url: function (value) { return firetable.ui.ROOM_SONG.test(value) ? 'our plays on Last.fm' : value; } },
     attributes: { tabindex: '-1' }
   });
 };
