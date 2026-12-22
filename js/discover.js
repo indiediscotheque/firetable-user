@@ -2465,7 +2465,7 @@ firetable.discover = (function () {
   var lastKind = null;
   function renderBar() {
     var el = document.getElementById("dMini");
-    if (!el) return;
+    if (!el || !el.hasAttribute("role")) return; // not built yet: index.html holds its place
     placeStage();
     var kind = barKind();
     var s = liveTrack();

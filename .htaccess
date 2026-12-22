@@ -98,6 +98,15 @@ Options -Indexes
     Header always set X-Robots-Tag "noindex, nofollow"
   </If>
 
+  # The robot avatars (/robots/, a program of its own on this server) say
+  # "maxage" for "max-age", which browsers don't read: put its word right, so
+  # one is kept for the week it means. <If> comes after the program's own
+  # .htaccess. Only what it says itself: a picture it refused isn't kept.
+  <If "%{REQUEST_URI} =~ m#^/robots/#">
+    Header always edit Cache-Control "^maxage=" "public, max-age="
+    Header edit Cache-Control "^maxage=" "public, max-age="
+  </If>
+
   # The service worker (push notifications): browsers check it for updates on
   # every visit, so never let a cache hand them an old copy
   <Files "sw.js">

@@ -71,6 +71,7 @@ firetable.firstSteps = (function () {
       '<button type="button" class="butt graybutt iconbutt" data-first="close" aria-label="Put these away"><i class="material-symbols-outlined" aria-hidden="true">close</i></button></header>' +
       "<ol>" + STEPS.map(row).join("") + "</ol>";
     if (el.nextElementSibling !== wrap) wrap.before(el);
+    if (firetable.bouletReminder) firetable.bouletReminder.refresh(); // one card at a time: this one
   }
 
   /** A step is done (by its button or any other way). */

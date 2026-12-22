@@ -17,7 +17,6 @@
 (function () {
   var known = {};    // uid -> active code or null, for people looked up or seen in the room
   var lastSeen = {}; // uid -> active code or null, as last seen in users/ (to notice a change)
-  var prompted = {}; // uid -> the reminder to build one was shown this visit
   var redrawTimer = 0;
   var UID_RE = /^[A-Za-z0-9_-]{1,128}$/; // a database key we can look up
 
@@ -233,6 +232,7 @@
     known[ftapi.uid] = lastSeen[ftapi.uid] = on ? c : null;
     Bouletmaton.forget("u" + ftapi.uid + "@");
     redrawSoon();
+    firetable.ui.promptBoulet(); // built: its card goes
   }
 
   /**
@@ -303,23 +303,14 @@
   }
 
   /**
-   * The room's avatars are Bouletmatons and you haven't built one: a reminder
-   * to build it (once a visit), whose button opens the builder. It waits for
-   * an open dialog or another notice to go first. Not in October, nor while a
-   * supermod has picked another style for everyone.
+   * The room's avatars are Bouletmatons and you haven't built one: a card in
+   * the chat that opens the builder (js/boulet-reminder.js), until it's built
+   * or put away. Called again when any of that changes, and the card goes. Not
+   * in October, nor while a supermod has picked another style for everyone.
    */
   firetable.ui.promptBoulet = function () {
-    if (!ftapi.uid || prompted[ftapi.uid] || !firetable.avatars.shown() || firetable.myBoulet !== null) return;
-    if (document.querySelector("dialog[open], #ft-toast.show")) {
-      clearTimeout(firetable.ui._bouletPromptTimer);
-      firetable.ui._bouletPromptTimer = setTimeout(firetable.ui.promptBoulet, 3000);
-      return;
-    }
-    prompted[ftapi.uid] = true;
-    firetable.ui.toast("Reminder: build your Bouletmaton. The room's avatars are Bouletmatons, and until you build yours you're a robot.", "notice", {
-      duration: 20000,
-      actions: [{ label: "Build it", fn: function () { firetable.ui.openBouletBuilder(true); } }, { label: "Not now", fn: function () {} }]
-    });
+    if (!firetable.bouletReminder && !(ftapi.uid && firetable.avatars.shown() && firetable.myBoulet === null)) return;
+    ftLazy.own("boulet-reminder-js", "js/boulet-reminder.js").then(function () { firetable.bouletReminder.refresh(); }, function () { /* offline: the next visit */ });
   };
 
   /** Bindings, from ui.init. */

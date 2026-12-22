@@ -106,6 +106,8 @@
 	<meta name="deleteaccount-js" content="js/delete-account.js?v=01.12.08" />
 	<!-- A new member's first steps, over the chat (js/lazy.js, an account's first sign-in) -->
 	<meta name="firststeps-js" content="js/first-steps.js?v=01.12.08" />
+	<!-- "You're a robot here", in the chat: js/avatar-builder.js loads it for a member who hasn't built a Bouletmaton -->
+	<meta name="boulet-reminder-js" content="js/boulet-reminder.js?v=01.12.08" />
 	<!-- the mods' tools (the stage's mod menu, flagging), once you're a mod (js/lazy.js) -->
 	<meta name="modtools-js" content="js/mod-tools.js?v=01.12.08" />
 	<!-- with them: the mods' actions with the mod log, their chat commands and card menu, the Mod tab's Room safety -->
@@ -199,7 +201,9 @@
 	<meta name="chart-embed-js" content="js/chart-embed.js?v=01.12.08" />
 </head>
 
-<body>
+<!-- The classes here (and on #mainGrid and #stage) are the ones the scripts would add as they start:
+     without them a phone painted Live with a taller stage and no chat box, then moved everything -->
+<body class="ft-has-discover density-cozy">
 	<!-- Keyboard: the first Tab stops, out of sight until one has focus. Each shows only while
 	     what it goes to is on screen (js/ui.js setupSkipLinks). Buttons, not links: the
 	     address after # is the page you're on. -->
@@ -209,7 +213,7 @@
 		<button type="button" class="butt graybutt small nav-skipBtn" data-skip="playlist" hidden>Skip to your playlist</button>
 		<button type="button" class="butt graybutt small nav-skipBtn" data-skip="player" hidden>Skip to the player</button>
 	</nav>
-	<div id="mainGrid" class="pre-auth">
+	<div id="mainGrid" class="pre-auth view-playlists mmchat">
 		<header id="topbar">
 			<h1 id="roomlogo" title="Indie Discotheque"><span class="sr-only">Indie Discotheque</span></h1>
 			<!-- Room theme; at 1024px+ a row of its own under Discover | Live (in Live it's the left column's first section, over the DJ waitlist: js/theme-slot.js) -->
@@ -254,7 +258,7 @@
 			</div>
 		</header>
 
-		<section id="stage" role="main" aria-label="Room">
+		<section id="stage" class="dj-side" role="main" aria-label="Room">
 		<div id="djStage">
 			<div id="stageBackdrop"></div>
 			<div id="screenBox">
@@ -804,6 +808,9 @@
 			</div>
 		</div>
 	</div>
+	<!-- The player's and the tabs' places, empty, from the first paint: js/discover.js puts the real ones here -->
+	<div id="dMini" class="pb is-quiet" aria-hidden="true"><span class="pb-art"></span></div>
+	<div id="nav-tabs" aria-hidden="true"><span class="nt-tab"></span></div>
 
 	<div id="plAddPopover" role="menu" aria-label="Playlist options">
 		<button role="menuitem" class="butt graybutt" id="plAddCreate">
