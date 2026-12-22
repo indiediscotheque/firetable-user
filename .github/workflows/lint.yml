@@ -11,9 +11,10 @@
 # - the social posting where a mistake goes out in public (tools/social/)
 # - the API proxies: PHP syntax, and that their patterns compile
 #   (tools/php-patterns.php)
-# - the CSP in .htaccess covers every published path
+# - the CSP in .htaccess covers every published path, and the site's own copies
+#   of libraries are the publishers' files (tools/vendor.mjs)
 # Run the same locally with:
-#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/bundle.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/lib-cache.test.mjs tools/social/social.test.mjs tools/social/reach.test.mjs && php -l api/*.php && php tools/php-patterns.php && python3 .github/scripts/check-htaccess-scope.py
+#   npm ci && npm run lint && node tools/flatten-css.mjs --check && node tools/minify.mjs --check && node tools/bundle.mjs --check && node tools/size-budget.mjs && node tools/jquery-budget.mjs && node tools/line-limits.mjs && node tools/ui-tells.mjs && node tools/check-colours.mjs && node tools/share-cards.mjs --check && node --test tools/lib-cache.test.mjs tools/social/social.test.mjs tools/social/reach.test.mjs && php -l api/*.php && php tools/php-patterns.php && python3 .github/scripts/check-htaccess-scope.py && node tools/vendor.mjs --check
 
 name: Lint
 
@@ -98,3 +99,7 @@ jobs:
 
       - name: CSP scope in .htaccess
         run: python3 .github/scripts/check-htaccess-scope.py
+
+      # Firebase and Floating UI, served by this site: each still the pinned file
+      - name: Libraries are the publishers' files
+        run: node tools/vendor.mjs --check

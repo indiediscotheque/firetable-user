@@ -3,8 +3,8 @@
  *
  * Handles:
  * - YouTube IFrame API ready callback + player initialization
- * - SoundCloud Widget initialization (in init.js, widget events bound here);
- *   its own play button on a card where only that can start it (js/sc-tap.js)
+ * - SoundCloud: is it really sounding, and its own play button on a card where
+ *   only that can start it (js/sc-tap.js); the player itself is js/sc-player.js
  * - Volume slider + mute toggle
  * - Track preview (play a 30-second snippet of a song in the queue or search)
  * - Reload current track at correct elapsed position
@@ -562,65 +562,6 @@ firetable.media = {
     if (firetable.preview === "discover" && firetable.discover) return firetable.discover.onFailed();
     firetable.media.ytError = true;
     firetable.media.refresh();
-  },
-
-  /**
-   * A SoundCloud room song was just loaded: a few seconds later, check it is
-   * actually playing. If the browser blocked autoplay, show "Tap to start
-   * audio" (the same pill YouTube uses).
-   */
-  /**
-   * Play a SoundCloud track in the hidden widget (#sc-widget). The widget is
-   * made the first time, pointed straight at this track, so visits that never
-   * play SoundCloud don't load SoundCloud's player at all.
-   * @param {number|string} cid - SoundCloud track id
-   * @param {Object} [opts] - widget options (auto_play, single_active, callback)
-   */
-  scLoad: function (cid, opts) {
-    var url = SC_API_TRACK_URL + cid, pv = firetable.preview;
-    opts = opts || {};
-    // a preview or Discover's pick held back (an iPhone): SoundCloud's own play button comes up
-    if (pv && !firetable.disableMediaPlayback) firetable.media.scTap(function (t) { t.watch(pv); });
-    if (firetable.scwidget) return firetable.scwidget.load(url, opts);
-    if (typeof SC === "undefined" || !SC.Widget || ftPopout) return; // SoundCloud's script was blocked, or a popped-out chat
-    var iframe = document.getElementById("sc-widget");
-    var params = new URLSearchParams({ url: url, show_artwork: "false" });
-    Object.keys(opts).forEach(function (k) { if (k !== "callback") params.set(k, String(opts[k])); });
-    iframe.src = "https://w.soundcloud.com/player/?" + params.toString();
-    var w = firetable.scwidget = SC.Widget(iframe);
-    w.bind(SC.Widget.Events.READY, function () {
-      // When a SC track starts playing, apply volume + seek
-      w.bind(SC.Widget.Events.PLAY, function () {
-        w.setVolume(firetable.utilities.getEffectiveVolume(!firetable.preview));
-        // Previews start where asked; the room's song joins the room where it is now
-        if (firetable.preview) {
-          // once: a pause and play later carries on where it was, not back here
-          if (firetable.scSeek) { w.seekTo(firetable.scSeek); firetable.scSeek = 0; }
-          else if (firetable.media.quarterFor === firetable.preview) {
-            firetable.media.quarterFor = null;
-            w.getDuration(function (ms) { if (ms > 0) w.seekTo(ms * PREVIEW_FROM); });
-          }
-        } else {
-          firetable.media.syncSoundCloud();
-        }
-        // Clear reload spinner once SC audio actually starts playing
-        firetable.ui.reloadSpinner(false);
-        firetable.media.onSoundCloudPlay();
-      });
-      w.bind(SC.Widget.Events.PAUSE, function () {
-        if (firetable.media.onSoundCloudPause) firetable.media.onSoundCloudPause();
-      });
-      w.bind(SC.Widget.Events.ERROR, function () {
-        if (firetable.scTap) firetable.scTap.failed(); // nothing for its play button to start
-        if (firetable.preview === "discover" && firetable.discover) return firetable.discover.onFailed();
-        firetable.media.onSoundCloudError();
-      });
-      w.bind(SC.Widget.Events.FINISH, function () {
-        if (firetable.preview === "discover" && firetable.discover) firetable.discover.onEnded();
-      });
-      firetable.scLoaded = true;
-      if (opts.callback) opts.callback();
-    });
   },
 
   /**

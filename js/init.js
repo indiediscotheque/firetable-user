@@ -6,7 +6,7 @@
  *  2. Applies room branding from ftconfigs (title, logo, social links)
  *  3. Sets up the DOMParser for HTML stripping
  *  4. Binds the window resize handler (debounced)
- *  5. (The SoundCloud widget is made on first use: firetable.media.scLoad)
+ *  5. (The SoundCloud widget is made on first use: firetable.media.scLoad, js/sc-player.js)
  *  6. Removes playlist/tag editor DOM templates for later cloning
  *  7. Boots Firebase via ftapi.init()
  *  8. Binds auth lifecycle events (login, logout, reconnect, ban)
@@ -110,7 +110,7 @@ firetable.init = function () {
   firetable.utilities.scrollToBottom();
 
   // ── SoundCloud Widget: made the first time something plays from
-  // SoundCloud (firetable.media.scLoad in player.js), not on every visit ──
+  // SoundCloud (firetable.media.scLoad in sc-player.js), not on every visit ──
 
   // ── Firebase Init ──
   ftapi.init(ftconfigs.firebase);

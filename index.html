@@ -140,7 +140,7 @@
 	<meta name="stats-css" content="css/stats.css?v=01.12.08" />
 	<meta name="listen-js" content="js/listen-log.js?v=01.12.08" />
 	<meta name="chart-share-js" content="js/chart-share.js?v=01.12.08" />
-	<!-- A mod's tag fix on every song Discover shows (js/discover-play.js loads it once the page has loaded) -->
+	<!-- A mod's tag fix on every song Discover shows (js/discover-play.js loads it once the page's scripts have run) -->
 	<meta name="fixes-js" content="js/discover-fixes.js?v=01.12.08" />
 	<!-- A mod fixing a Discover song's tags: js/discover.js loads it the first time a mod opens the editor -->
 	<meta name="retag-js" content="js/discover-retag.js?v=01.12.08" />
@@ -159,6 +159,8 @@
 	<meta name="resume-js" content="js/yt-resume.js?v=01.12.08" />
 	<!-- Why Mute and the volume do nothing to SoundCloud on an iPhone: js/player.js loads it there when they're tried -->
 	<meta name="ios-volume-js" content="js/ios-volume.js?v=01.12.08" />
+	<!-- "Can't reach the room yet": js/ft-connection.js loads it when the database doesn't answer -->
+	<meta name="load-note-js" content="js/load-note.js?v=01.12.08" />
 	<!-- Is a SoundCloud song really sounding? js/player.js loads it with the first one -->
 	<meta name="sc-watch-js" content="js/sc-watch.js?v=01.12.08" />
 	<!-- SoundCloud's own play button for iPhones: js/player.js loads these the first time it's needed -->
@@ -1804,21 +1806,21 @@
 
 	<audio autoplay="autoplay" id="audilert"></audio>
 
-	<!-- Third-party libraries: exact versions, verified with Subresource Integrity -->
-	<script src="https://cdn.jsdelivr.net/npm/@floating-ui/core@1.8.0/dist/floating-ui.core.umd.min.js" integrity="sha384-HNCdK6HYLs4EKIDg2Ml3NdfNMVD/LcFbGXnagRABpWmpJjiEuhrtSIckScRnqDOD" crossorigin="anonymous"></script>
-	<script src="https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js" integrity="sha384-h02fHnOrZRtL8NvKyMkr2vfTxUr0lTnQdZexzrbPfME4nd74qGfOZ97tbiroJo1Y" crossorigin="anonymous"></script>
+	<!-- YouTube's player script. The page doesn't wait for it: js/player.js makes the player whenever it comes (SoundCloud's comes with the first SoundCloud song, js/sc-player.js) -->
+	<script src="https://www.youtube.com/iframe_api" async></script>
 	<script src="js/twemoji.js?v=01.12.08"></script>
-	<script src="https://www.gstatic.com/firebasejs/13.0.0/firebase-app-compat.js" integrity="sha384-TlPrn6ucRHEvycwgV0QgSFXJhJyUwaN4N9iqLak1MWy0/G1VhVwgttErzSlUDfa2" crossorigin="anonymous"></script>
-	<script src="https://www.gstatic.com/firebasejs/13.0.0/firebase-auth-compat.js" integrity="sha384-VRJm5/qS935RWeVBR4A4ZoWzrWZpqPmTgnvM/z2R4A1+mlGxWYVjjlE5ZWXZE2un" crossorigin="anonymous"></script>
-	<script src="https://www.gstatic.com/firebasejs/13.0.0/firebase-database-compat.js" integrity="sha384-LXlcKfZa4dKRGTde8HcsjmxloF7wRHDvUWCV/UFqEsccZaCsOue3gUiDYzknmbW+" crossorigin="anonymous"></script>
-	<script src="https://w.soundcloud.com/player/api.js"></script>
-	<script src="https://www.youtube.com/iframe_api"></script>
 	<!-- the popover attribute for older Safari (iPads before iPadOS 17); does nothing where it's built in -->
 	<script src="js/popover-polyfill.js?v=01.12.08"></script>
 	<script src="js/storage.js?v=01.12.08"></script>
 	<script type="text/javascript" src="config.js?v=nocache"></script>
 	<!-- errors and how fast visits feel, from real visits (before the site's own scripts, to catch theirs) -->
 	<script src="js/telemetry.js?v=01.12.08"></script>
+	<!-- the libraries, this site's own copies: exact versions, checked by tools/vendor.mjs (after telemetry.js, so one that doesn't load is said) -->
+	<script src="js/floating-ui-core.min.js?v=1.8.0"></script>
+	<script src="js/floating-ui-dom.min.js?v=1.8.0"></script>
+	<script src="js/firebase-app.min.js?v=13.0.0"></script>
+	<script src="js/firebase-auth.min.js?v=13.0.0"></script>
+	<script src="js/firebase-database.min.js?v=13.0.0"></script>
 	<script type="text/javascript" src="js/firetable.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/ft-connection.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/ft-lists.js?v=01.12.08"></script>
@@ -1841,6 +1843,7 @@
 	<script type="text/javascript" src="js/emoji.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/lastfm.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/player.js?v=01.12.08"></script>
+	<script type="text/javascript" src="js/sc-player.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/preview-over.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/card-art.js?v=01.12.08"></script>
 	<script type="text/javascript" src="js/cards.js?v=01.12.08"></script>

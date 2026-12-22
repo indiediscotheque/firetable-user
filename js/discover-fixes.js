@@ -8,7 +8,7 @@
  * fixes those pages may not have yet in discover/fixes (firetable-hostbot
  * lib/tag-fixes.js, a few KB), and every list Discover draws, plays or saves
  * goes through apply() (discover.js setList), so each song shows its fixed
- * tags wherever it is. Loaded once the page has loaded (js/discover-play.js,
+ * tags wherever it is. Loaded once the page's scripts have run (js/discover-play.js,
  * js/lazy.js), then read once a visit and followed: when there are fixes, or
  * one is made while the page is open, Discover's page is drawn again. The bot also puts the fixes on its published
  * pages once a day, and lets one go once the library has it.
