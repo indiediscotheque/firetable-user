@@ -204,11 +204,15 @@ firetable.discoverPlay = (function () {
     return to ? whereSaved(to.type, to.cid) : w;
   };
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
-  else watch();
   // and with a mod's tag fix on (js/discover-fixes.js: it follows the fixes, and redraws the page when there are any)
-  var fixesSoon = function () { if (window.ftLazy) ftLazy.own("fixes-js", "js/discover-fixes.js").then(function () { firetable.discoverFixes.start(); }, function () {}); };
-  if (document.readyState === "complete") fixesSoon(); else window.addEventListener("load", fixesSoon);
+  function followFixes() {
+    if (window.ftLazy) ftLazy.own("fixes-js", "js/discover-fixes.js").then(function () { firetable.discoverFixes.start(); }, function () {});
+  }
+  // Once every script has run, so Firebase has started. Not on the page's "load": that waits for every
+  // picture and for YouTube, and a slow one left the page without the fixes until it came.
+  function begin() { watch(); followFixes(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", begin);
+  else begin();
 
   return { ask: ask, as: as, apply: apply, load: load, keyOf: keyOf, scan: scan, targetOf: targetOf };
 })();

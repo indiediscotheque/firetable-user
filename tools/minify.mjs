@@ -33,14 +33,14 @@ import { pathToFileURL } from "url";
 import { transform } from "esbuild";
 
 const TARGET = ["safari15.4"];
-// The two scripts that have to run in a browser older than that: the one
-// that notices such a browser (js/telemetry.js) and the one that says so on
-// the page (js/old-browser.js). They're written with nothing newer than ES5,
+// The scripts that have to run in a browser older than that: the one that
+// notices such a browser (js/telemetry.js) and the ones it says so on the page
+// with (js/old-browser.js), or that the page can't start (js/load-note.js). They're written with nothing newer than ES5,
 // and minified for it: the minifier neither adds newer syntax (it shortens
 // `a == null ? b : a` to `a ?? b` wherever the target reads it, which is what
 // such a browser stops at in the other scripts) nor lets any in (a `const`
 // or an arrow in one of them fails the build here, and so the lint check).
-const OLD_BROWSERS = new Set(["js/telemetry.js", "js/old-browser.js"]);
+const OLD_BROWSERS = new Set(["js/telemetry.js", "js/old-browser.js", "js/load-note.js"]);
 
 /** The site's published scripts and stylesheets that get minified. */
 export function minifiable() {

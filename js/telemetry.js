@@ -29,12 +29,44 @@
  * weeks. The weekly Site health report (firetable-hostbot
  * tools/site-health.js) groups them and maps errors back to the source.
  *
+ * And when one of the scripts every page starts with doesn't load, it says so
+ * on the page, with a way to try again (js/load-note.js).
+ *
  * Loaded right after config.js (it needs ftconfigs.firebase.databaseURL),
- * before the site's other scripts, so their errors are caught. Written, and
+ * before Firebase and the site's other scripts, so their errors are caught. Written, and
  * minified (tools/minify.mjs), for any browser: it's what notices one too old.
  */
 (function () {
   "use strict";
+  var me = document.currentScript;
+  var own = location.origin + "/";
+  /** A script beside this one, for what the others can't say; tried again when it doesn't come either. */
+  function beside(file, done, tries) {
+    var s = document.createElement("script");
+    s.src = String((me && me.src) || "js/telemetry.js").replace(/telemetry\.js.*$/, file);
+    s.onload = done;
+    s.onerror = function () { if (tries) setTimeout(function () { beside(file, done, tries - 1); }, 3000); };
+    document.head.appendChild(s);
+  }
+
+  // One of the scripts every page starts with didn't load: the page can't
+  // start, so it says so, with a way to try again (js/load-note.js). One
+  // fetched later says so itself, where it was wanted, and the page starts
+  // without one it doesn't wait for (async: js/analytics.js, which blockers stop).
+  var stuck = false;
+  function cantStart() {
+    if (stuck) return;
+    stuck = true;
+    beside("load-note.js", function () {
+      window.ftLoadNote.show("Part of the page didn't load, so the room can't start. Check your connection, then try again.");
+    }, 3);
+  }
+  if (!window.ftconfigs) cantStart(); // config.js, which comes before this
+  window.addEventListener("error", function (e) {
+    var el = e.target;
+    if (el && el.tagName === "SCRIPT" && !el.async && document.readyState === "loading" && String(el.src).indexOf(own) === 0) cantStart();
+  }, true);
+
   var cfg = window.ftconfigs && window.ftconfigs.firebase;
   if (!cfg || !cfg.databaseURL || typeof navigator.sendBeacon !== "function") return;
   var parts = String(cfg.databaseURL).split("?"); // the test emulator's address has ?ns=
@@ -93,21 +125,15 @@
   // by what the browser calls itself.
   var old = typeof Object.hasOwn !== "function" || typeof Array.prototype.at !== "function";
   var OLD = "This browser is older than the site supports";
-  var me = document.currentScript;
   var told = false;
   /** Say so on the page (js/old-browser.js, beside this file), once. */
   function tellOld() {
     if (told) return;
     told = true;
-    try {
-      var s = document.createElement("script");
-      s.src = String((me && me.src) || "js/telemetry.js").replace(/telemetry\.js.*$/, "old-browser.js");
-      document.head.appendChild(s);
-    } catch (e) { /* nothing more to do */ }
+    try { beside("old-browser.js", null, 0); } catch (e) { /* nothing more to do */ }
   }
 
   // ─── Errors ────────────────────────────────────────────────────────────────
-  var own = location.origin + "/";
   var sent = 0, seen = {};
   /** A path on this site ("js/chat.js?v=…"), or null for another site's file. */
   function ownFile(url) {

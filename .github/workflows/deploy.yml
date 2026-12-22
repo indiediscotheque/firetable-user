@@ -27,6 +27,14 @@
 # to a hash of the file it points at (.github/scripts/cache-bust.py), so
 # browsers fetch exactly the files that changed; nothing is bumped by hand.
 #
+# From December 30 to January 1 at 2:00 (the room's time zone) nothing is
+# published by itself, so nothing changes under the year-end countdown
+# (.github/scripts/countdown-hold.sh; the bot holds its updates the same days).
+# What's merged meanwhile goes out with January 1's daily run. For something
+# that can't wait: run it by hand with "Publish during the countdown". (A file
+# deleted from the repo in those days stays on the server: only the push that
+# deletes one removes it.)
+#
 # Repository secrets (Settings → Secrets and variables → Actions):
 #   DREAMHOST_HOST      server hostname, e.g. iad1-shared-b8-12.dreamhost.com
 #   DREAMHOST_USER      the site's SFTP user
@@ -120,6 +128,10 @@ on:
         description: "Skip the browser tests (lint still runs)"
         type: boolean
         default: false
+      during_countdown:
+        description: "Publish during the countdown (December 30 to January 1)"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-dreamhost
@@ -129,11 +141,37 @@ permissions:
   contents: read
 
 jobs:
+  # the year-end countdown is on: nothing is published unless a manual run says so
+  hold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      wait: ${{ steps.ask.outputs.wait }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: ask
+        env:
+          COUNTDOWN_TZ: ${{ vars.COUNTDOWN_TZ }}
+          ANYWAY: ${{ github.event_name == 'workflow_dispatch' && (inputs.during_countdown || inputs.dry_run) }}
+        run: |
+          wait=$(bash .github/scripts/countdown-hold.sh)
+          if [ "$wait" = true ] && [ "$ANYWAY" = true ]; then
+            echo "The countdown is on; this run was asked to go ahead."
+            wait=false
+          fi
+          [ "$wait" = true ] && echo "::notice title=Held for the countdown::Nothing is published from December 30 to January 1 at 2:00. This goes out with January 1's daily run; sooner: run this workflow by hand with \"Publish during the countdown\"."
+          echo "wait=$wait" >> "$GITHUB_OUTPUT"
+
   lint:
+    needs: hold
+    if: ${{ needs.hold.outputs.wait == 'false' }}
     uses: ./.github/workflows/lint.yml
 
   tests:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+    needs: hold
+    if: ${{ needs.hold.outputs.wait == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
     uses: ./.github/workflows/smoke.yml
 
   deploy:
@@ -765,3 +803,8 @@ jobs:
             exit 0
           fi
           lftp -f "$script"
+
+      # its own step, on every publish, and last, with everything up: the host turned it off by itself once
+      - name: Check the site is sent compressed
+        if: env.DRY_RUN != 'true' && env.SITE_URL != ''
+        run: bash .github/scripts/check-compression.sh "$SITE_URL"

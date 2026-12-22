@@ -23,6 +23,11 @@
  * signing in opens a waiting connection at once. Anything that goes wrong
  * here leaves the connection open, as it always was.
  *
+ * A connection that's wanted and hasn't come after fifteen seconds (the
+ * network blocks the database, or it's down) is said on the page, with a way
+ * to try again (js/load-note.js); the SDK keeps trying, and the note goes when
+ * it gets through.
+ *
  * ftapi.connection.start() runs from ftapi.init, before anything is followed.
  * Depends on: firetable.js (ftapi)
  */
@@ -34,6 +39,7 @@ ftapi.connection = (function () {
   var PERSON = ["pointerdown", "pointermove", "keydown", "touchstart", "wheel"];
   var C = {
     idleAfter: 30 * 60000, // a guest's hidden page lets go after this long
+    lateAfter: 15000,      // no connection this long after it was wanted: the page says so
     why: null              // why it's waiting: "robot", "unseen" or "idle"; null while it's open
   };
   var local = false;  // the database is on this computer (the test emulators): a scripted browser there is a test
@@ -115,6 +121,23 @@ ftapi.connection = (function () {
     } else if (C.why === "unseen" || C.why === "idle") open();
   }
 
+  /** Say so when the first connection doesn't come (".info/connected" is the SDK's own word: nothing is downloaded for it). */
+  function tellIfLate() {
+    var here = false;
+    ftapi.db().ref(".info/connected").on("value", function (snap) {
+      here = snap.val() === true;
+      if (here && window.ftLoadNote) window.ftLoadNote.hide();
+    });
+    C.whenOpen().then(function () {
+      setTimeout(function () {
+        if (here || C.why) return;
+        ftLazy.own("load-note-js", "js/load-note.js").then(function () {
+          if (!here) window.ftLoadNote.show("Can't reach the room yet. Still trying: check your connection, or a blocker that may be stopping it.");
+        }, function () { /* offline altogether */ });
+      }, C.lateAfter);
+    });
+  }
+
   /** From ftapi.init, right after the Firebase app is made. */
   C.start = function (config) {
     try {
@@ -132,6 +155,7 @@ ftapi.connection = (function () {
       document.addEventListener("visibilitychange", seen);
       document.addEventListener("prerenderingchange", seen);
       window.addEventListener("pageshow", seen); // back from the browser's page cache
+      tellIfLate();
     } catch (e) {
       console.warn("[firetable] the connection opens as usual:", e && e.message);
       try { open(); } catch (e2) { /* it was never held */ }

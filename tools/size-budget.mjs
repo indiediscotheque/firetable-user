@@ -10,9 +10,10 @@
 //
 // Counted: index.html, the site's own <script src> (joined as the deploy joins
 // them: tools/bundle.mjs) and stylesheets it links,
-// and what it preloads (fonts, emoji data). Not counted: other sites' scripts
-// (Firebase, Floating UI, the players: pinned versions, cached across sites), what
-// loads later on first use (js/lazy.js), pictures, and config.js (server-only).
+// and what it preloads (fonts, emoji data). The libraries it serves itself
+// (Firebase, Floating UI: tools/vendor.mjs) have a line of their own: they
+// change only when one's upgraded. Not counted: other sites' scripts (the
+// players), what loads later on first use (js/lazy.js), pictures, and config.js (server-only).
 // Never deployed (tools/).
 import { readFileSync, writeFileSync } from "fs";
 import { gzipSync } from "zlib";
@@ -22,13 +23,13 @@ import postcss from "postcss";
 import nesting from "postcss-nesting";
 
 const BUDGET = new URL("./size-budget.json", import.meta.url);
-const KINDS = { scripts: "the site's own scripts", styles: "stylesheets", other: "the page, fonts and data it preloads" };
+const KINDS = { scripts: "the site's own scripts", libraries: "its copies of libraries", styles: "stylesheets", other: "the page, fonts and data it preloads" };
 
 const html = readFileSync("index.html", "utf8");
 const own = (url) => !/^(https?:)?\/\//.test(url) && !/^config\.js/.test(url);
 const path = (url) => url.split(/[?#]/)[0];
 const files = [];
-for (const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) if (own(m[1])) files.push({ file: path(m[1]), kind: "scripts" });
+for (const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) if (own(m[1])) files.push({ file: path(m[1]), kind: /^js\/(firebase|floating-ui)-[\w-]+\.min\.js$/.test(path(m[1])) ? "libraries" : "scripts" });
 for (const m of html.matchAll(/<link\b[^>]*>/g)) {
   const tag = m[0], href = (/\bhref="([^"]+)"/.exec(tag) || [])[1];
   if (!href || !own(href)) continue;
