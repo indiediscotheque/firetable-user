@@ -705,8 +705,13 @@ if (HOME) {
     ["themes", "Theme nights", "nightlife", "themes/"], ["recent", "Recent plays", "history", "#discover/recent"]]
     .filter(([, , , to]) => to[0] === "#" || pages.some((p) => p.path === to))
     .map(([id, label, name, to]) => `<a class="d-tile" data-view="${id}" href="${to[0] === "#" ? "/" + to : BASE + to}">${icon(name)}<span>${label}</span></a>`);
+  // what this place is, first, for someone new: js/discover-tabs.js intro() draws the same again (js/head.js's html.known hides it)
+  const INTRO = `<section class="d-intro" aria-labelledby="d-introTitle"><div class="d-head"><h2 id="d-introTitle">Songs picked by people, live</h2></div>` +
+    `<p class="d-fact">Members take turns on the decks, and everyone in the room hears the same song at the same time. Listening is free, and you don't need an account.</p>` +
+    `<div class="d-actions"><button type="button" class="butt d-listen">${icon("play_arrow")}<span>Listen live</span></button>` +
+    `<button type="button" class="butt graybutt d-createaccount">Join</button><button type="button" class="linkButton d-introgone">Not now</button></div></section>`;
   homeHtml = fill(/<base href/i.test(TEMPLATE) ? TEMPLATE : TEMPLATE.replace(/(<head>\s*\n?)/i, `$1\t<base href="/" />\n`), "discover",
-    `<nav class="d-tiles" aria-label="Discover's pages">${tiles.join("")}</nav>` +
+    INTRO + `<nav class="d-tiles" aria-label="Discover's pages">${tiles.join("")}</nav>` +
     `<div class="d-headrow"><h2>${esc(ROOM)}</h2></div>${about ? `<p class="d-fact">${about}</p>` : ""}` +
     shelves.fresh + shelves.chart + shelves.rising + shelves.genres + shelves.djs + shelves.years + shelves.artists + shelves.nights +
     `<p class="d-fact d-plainfoot"><a href="${BASE}">The whole library</a> · <a href="about/">About the room</a></p>`, false);

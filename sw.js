@@ -1,5 +1,5 @@
 /**
- * sw.js — service worker: @mention push notifications.
+ * sw.js — service worker: @mention push notifications, and the site's own files kept.
  *
  * The hostbot sends Web Push messages (firetable-hostbot README, "push
  * notifications") to every device that turned on Settings → "Push @mentions
@@ -7,11 +7,17 @@
  * opens the room's @ inbox (focusing the app if it's already open), and the
  * app icon shows the number of unread mentions where the phone supports it.
  *
- * It also shows offline.html when one of the site's own pages can't be
- * reached (no connection), instead of the browser's error page. That's all it
- * does with requests: the site's pages load from the network as always (it
- * keeps no copies of them), and scripts, styles, media and other sites never
- * pass through it.
+ * It also stands in for the web host when that can't or won't answer (no
+ * connection, or "429 Too Many Requests": it limits how fast one address may
+ * ask, and a page here is many files):
+ * - offline.html instead of the browser's or the host's error page, for the
+ *   site's own pages. The pages themselves always come from the network.
+ * - the site's own scripts, styles, fonts and pictures linked with ?v=<hash>
+ *   (the deploy's .github/scripts/cache-bust.py) are kept, one version of
+ *   each, and served from here: a file that changes gets a new link, so a kept
+ *   one is never out of date. One that's refused is asked for once more; a
+ *   style, font or picture that still doesn't come is shown as it last was.
+ * Anything else, media and other sites included, never passes through it.
  *
  * It lives at the site's root so its scope covers the whole app; the site
  * registers it on every visit (js/install.js, through js/push.js).
@@ -19,11 +25,16 @@
 "use strict";
 
 // offline.html and the one image it shows. Bump the version when changing either.
-var OFFLINE_CACHE = "ft-offline-v1";
+var OFFLINE_CACHE = "ft-offline-v2";
 var OFFLINE_PAGE = "offline.html";
 var OFFLINE_LOGO = "img/idlogo2.png";
+// The site's own files with ?v=<hash>. Bump the version only if how they're kept changes.
+var FILES_CACHE = "ft-files-v1";
+var FILES = /^\/(js|css|fonts|img|icons)\/.+/;
+var HASH = /[?&]v=([0-9a-f]{10})(?:&|$)/;
+var AGAIN_MS = 1500;
 // The site's own pages (as in .htaccess); other sites share this folder
-var OWN_PAGES = /^\/(?:index\.html|about|privacy|terms|music)?(?:\/|$)/;
+var OWN_PAGES = /^\/(?:index\.html|about|countdown|listen-together|nu-disco-radio|turntable-fm-alternative|privacy|terms|music)?(?:\/|$)/;
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(OFFLINE_CACHE).then(function (cache) {
@@ -35,7 +46,7 @@ self.addEventListener("install", function (event) {
 
 self.addEventListener("activate", function (event) {
   event.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k.indexOf("ft-offline-") === 0 && k !== OFFLINE_CACHE; })
+    return Promise.all(keys.filter(function (k) { return /^ft-(offline|files)-/.test(k) && k !== OFFLINE_CACHE && k !== FILES_CACHE; })
       .map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
@@ -47,18 +58,55 @@ function ownPath(url) {
   return "/" + url.pathname.slice(scope.pathname.length);
 }
 
+/** The host didn't do it: too many requests at once, or it's down for a moment. */
+function busy(res) { return res.status === 429 || (res.status >= 502 && res.status <= 504); }
+
+/** A file from the network, asked for once more when it's refused or doesn't arrive. */
+function twice(req) {
+  var again = function () {
+    return new Promise(function (r) { setTimeout(r, AGAIN_MS); }).then(function () { return fetch(req); });
+  };
+  return fetch(req).then(function (res) { return busy(res) ? again() : res; }, again);
+}
+
+/** One of the site's own files with a ?v=<hash>: the kept copy, else the network's (kept from then on). */
+function file(event, path, hash) {
+  var req = event.request, key = new URL("." + path + "?v=" + hash, self.registration.scope).href;
+  return caches.open(FILES_CACHE).then(function (cache) {
+    // the version before, when this one won't come: not a script, which has to match the page's others
+    var before = function (res) {
+      if (/^\/js\//.test(path)) return res;
+      return cache.match(key, { ignoreSearch: true }).then(function (old) { return old || res; });
+    };
+    return cache.match(key).then(function (kept) {
+      return kept || twice(req).then(function (res) {
+        if (busy(res)) return before(res);
+        if (res.status !== 200) return res;
+        var copy = res.clone();
+        event.waitUntil(cache.delete(key, { ignoreSearch: true }) // the version before
+          .then(function () { return cache.put(key, copy); }).catch(function () { /* no room: the network, then */ }));
+        return res;
+      }, function () { return before(Response.error()); });
+    });
+  }, function () { return fetch(req); }); // no storage (a private window)
+}
+
 self.addEventListener("fetch", function (event) {
   var req = event.request;
   if (req.method !== "GET") return;
-  var path = ownPath(new URL(req.url));
+  var url = new URL(req.url), path = ownPath(url);
   if (path === null) return;
-  if (req.mode === "navigate" && OWN_PAGES.test(path)) {
-    event.respondWith(fetch(req).catch(function () {
-      return caches.match(OFFLINE_PAGE, { cacheName: OFFLINE_CACHE }).then(function (page) {
-        return page || Response.error();
-      });
-    }));
-  } else if (path.slice(-OFFLINE_LOGO.length - 1) === "/" + OFFLINE_LOGO) {
+  if (req.mode === "navigate") {
+    if (!OWN_PAGES.test(path)) return;
+    var offline = function (res) {
+      return caches.match(OFFLINE_PAGE, { cacheName: OFFLINE_CACHE }).then(function (page) { return page || res; });
+    };
+    event.respondWith(fetch(req).then(function (res) { return busy(res) ? offline(res) : res; }, function () { return offline(Response.error()); }));
+    return;
+  }
+  var hash = FILES.test(path) && HASH.exec(url.search);
+  if (hash && !req.headers.has("range")) event.respondWith(file(event, path, hash[1]));
+  else if (path.slice(-OFFLINE_LOGO.length - 1) === "/" + OFFLINE_LOGO) {
     // the offline page's logo, from wherever that page was shown
     event.respondWith(fetch(req).catch(function () {
       return caches.match(OFFLINE_LOGO, { cacheName: OFFLINE_CACHE }).then(function (img) { return img || Response.error(); });

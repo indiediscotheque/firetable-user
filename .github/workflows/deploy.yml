@@ -626,8 +626,14 @@ jobs:
           else
             printf 'User-agent: *\nDisallow:\n' > "$work/robots.txt"
           fi
+          cp "$work/robots.txt" "$work/before.txt"
+          # the same sitemap under the site's other address (with or without www.), from before it had one
+          other=$(printf '%s' "$line" | sed -E 's#(https?://)(www\.)?#\1#')
+          awk -v keep="$line" -v bare="$other" '{ l = $0; sub(/\r$/, "", l); b = l; sub(/:\/\/www\./, "://", b); if (b == bare) { if (l != keep || seen++) next } print }' "$work/before.txt" | cat -s > "$work/robots.txt"
           if grep -qxF "$line" "$work/robots.txt"; then
-            echo "robots.txt already points at the sitemap."
+            if cmp -s "$work/before.txt" "$work/robots.txt"; then echo "robots.txt already points at the sitemap."; exit 0; fi
+            remote "put \"$work/robots.txt\" -o \"$DEST/robots.txt\""
+            echo "robots.txt names the sitemap once now: $line"
             exit 0
           fi
           # every other rule in the server's robots.txt stays as it is
@@ -803,6 +809,20 @@ jobs:
             exit 0
           fi
           lftp -f "$script"
+
+      # The project's own notes aren't part of the site. A copy from before the deploy left them out
+      # is still there: taken off, if it's firetable's (other sites share this folder)
+      - name: Take the old README off the server
+        if: env.DRY_RUN != 'true'
+        run: |
+          work=$(mktemp -d)
+          remote() { lftp -c "open --env-password -u \"$SFTP_USER\" \"sftp://$HOST\"; $1"; }
+          remote "get \"$DEST/README.md\" -o \"$work/README.md\"" >/dev/null 2>&1 || { echo "No README.md on the server."; exit 0; }
+          if head -n1 "$work/README.md" | grep -q '^# firetable-user'; then
+            remote "rm -f \"$DEST/README.md\"" && echo "Removed README.md from the server." || echo "::warning::README.md couldn't be removed from the server; the next publish tries again."
+          else
+            echo "README.md on the server isn't firetable's: left alone."
+          fi
 
       # its own step, on every publish, and last, with everything up: the host turned it off by itself once
       - name: Check the site is sent compressed
