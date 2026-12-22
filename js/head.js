@@ -16,6 +16,10 @@
  *    mouse once this device has signed in, html.rail and its stylesheet
  *    (css/rail.css), so the page paints folded. And Discover's right column
  *    folded to a strip where it was left so (html.side-shut, js/side-panel.js).
+ * 5. Stylesheets: the dialogs' turned on once it's here, and one the web host
+ *    refused (it limits how fast one address may ask) asked for again.
+ * 6. html.known on a device someone has signed in on, or has put Discover's
+ *    "what this place is" away on, so it isn't painted there and taken back.
  * Runs before storage.js, so it reads localStorage itself.
  */
 
@@ -168,4 +172,45 @@ var ftPopout = (function () {
   css.href = meta ? meta.content : "css/rail.css";
   css.setAttribute("blocking", "render");
   document.head.appendChild(css);
+})();
+
+// ── 5. Stylesheets, and the icon font ──
+// One that didn't arrive (the host was busy: it answers "429 Too Many Requests"
+// to an address that asks for a lot at once) left the page undrawn until
+// someone reloaded it, so it's asked for again: after 2, 8 and 30 seconds.
+(function () {
+  "use strict";
+  var WAITS = [2000, 8000, 30000];
+  var ICONS = "Material Symbols Outlined"; // css/looks.css
+
+  function url(el, n) { return el.href.replace(/[?&]r=\d$/, "") + (el.href.indexOf("?") === -1 ? "?" : "&") + "r=" + n; }
+  function font(el, n) {
+    setTimeout(function () {
+      new FontFace(ICONS, "url(" + url(el, n + 1) + ")", { weight: "100 700" }).load().then(function (f) { document.fonts.add(f); }, function () { if (n + 1 < WAITS.length) font(el, n + 1); });
+    }, WAITS[n]);
+  }
+
+  document.addEventListener("load", function (e) {
+    if (e.target.tagName === "LINK" && e.target.media === "not all") e.target.media = "all"; // css/dialogs.css
+  }, true);
+  document.addEventListener("error", function (e) {
+    var el = e.target, n = el.tagName === "LINK" ? Number(el.getAttribute("data-try")) : WAITS.length;
+    if (n >= WAITS.length || el.href.indexOf(location.origin) !== 0) return;
+    if (el.as === "font" && window.FontFace) return font(el, 0);
+    if (el.rel !== "stylesheet") return;
+    setTimeout(function () {
+      var again = el.cloneNode();
+      again.setAttribute("data-try", n + 1);
+      again.href = url(el, n + 1);
+      el.replaceWith(again); // in the same place: the order decides which rule wins
+    }, WAITS[n]);
+  }, true);
+})();
+
+// ── 6. Someone who knows the place ──
+(function () {
+  "use strict";
+  try { // the same two as js/discover-tabs.js intro()
+    if (localStorage.getItem("ft-has-account") || localStorage.getItem("firetableIntro") === "0") document.documentElement.classList.add("known");
+  } catch (e) { /* storage blocked: shown */ }
 })();

@@ -27,17 +27,21 @@ Options -Indexes
   </IfModule>
 </IfModule>
 
-# A library address with no page of its own yet (a DJ's first week, this
-# week's chart before the next deploy builds it): the site itself, which opens
-# that Discover page (js/discover.js) and asks search engines not to keep the
-# address. Only addresses shaped like the library's; anything else under
-# /music/ that isn't there is still "not found".
+# A library address with no page of its own (a DJ's first week, this week's
+# chart before the next deploy builds it; or one that was made up): the site
+# itself, which opens that Discover page (js/discover.js), marked "404 Not
+# Found". People see the page; search engines don't keep the address until the
+# daily build gives it a page. Only addresses shaped like the library's;
+# anything else under /music/ that isn't there has the host's own "not found".
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule ^music/(?:new|charts|genres|djs|years|themes|artists)(?:/[A-Za-z0-9_-]{1,80}){0,2}/?$ index.html [END]
+  RewriteRule ^music/(?:new|charts|genres|djs|years|themes|artists)(?:/[A-Za-z0-9_-]{1,80}){0,2}/?$ - [R=404,END]
 </IfModule>
+<If "%{REQUEST_URI} =~ m#^/music/(?:new|charts|genres|djs|years|themes|artists)(?:/[A-Za-z0-9_-]{1,80}){0,2}/?$#">
+  ErrorDocument 404 /index.html
+</If>
 
 # Never serve .htaccess files or the deploy's backup copy
 <FilesMatch "^\.ht">
@@ -132,6 +136,14 @@ Options -Indexes
   # page's origin is "null" (the embedded stage in QueUp's sandboxed frame)
   <If "%{REQUEST_URI} =~ m#^/img/bouletmaton/#">
     Header always set Access-Control-Allow-Origin "*"
+  </If>
+  # linked with ?cors=<n> (js/bouletmaton.js DRAWINGS), which goes up when one
+  # changes: kept for a year. An avatar is a dozen of them, so asking again for
+  # each is what brings on the host's limit on requests
+  <If "%{REQUEST_URI} =~ m#^/img/bouletmaton/# && %{QUERY_STRING} =~ /^cors=[0-9]+$/">
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+    Header set Cache-Control "public, max-age=31536000, immutable"
+    Header unset Expires
   </If>
 
   # Discover's song search (music/find/, tools/song-search.mjs): each word's

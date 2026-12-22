@@ -13,7 +13,8 @@
 // and what it preloads (fonts, emoji data). The libraries it serves itself
 // (Firebase, Floating UI: tools/vendor.mjs) have a line of their own: they
 // change only when one's upgraded. Not counted: other sites' scripts (the
-// players), what loads later on first use (js/lazy.js), pictures, and config.js (server-only).
+// players), what loads later on first use (js/lazy.js) or after the first paint
+// (css/dialogs.css), pictures, and config.js (server-only).
 // Never deployed (tools/).
 import { readFileSync, writeFileSync } from "fs";
 import { gzipSync } from "zlib";
@@ -33,6 +34,7 @@ for (const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) if (own(m[1])) 
 for (const m of html.matchAll(/<link\b[^>]*>/g)) {
   const tag = m[0], href = (/\bhref="([^"]+)"/.exec(tag) || [])[1];
   if (!href || !own(href)) continue;
+  if (/\bmedia="not all"/.test(tag)) continue; // the dialogs' (css/dialogs.css): after the first paint
   if (/\brel="stylesheet"/.test(tag)) files.push({ file: path(href), kind: "styles" });
   else if (/\brel="preload"/.test(tag)) files.push({ file: path(href), kind: "other" });
 }

@@ -18,7 +18,7 @@ import os
 import re
 import sys
 
-LINK = re.compile(r"([A-Za-z0-9_./-]+)\?v=([0-9A-Za-z._-]*)")
+LINK = re.compile(r"([A-Za-z0-9_./-][A-Za-z0-9_./,-]*)\?v=([0-9A-Za-z._-]*)")  # a comma: the fonts' names have one, but none starts with it (srcset)
 SKIP_DIRS = {".git", ".github", "node_modules", "tools"}
 
 

@@ -12,7 +12,7 @@
 // Never deployed (tools/). CI: the lint workflow.
 import { readFileSync } from "fs";
 
-const FILES = ["css/looks.css", "css/discover.css", "css/room-colors.css"];
+const FILES = ["css/looks.css", "css/dialogs.css", "css/discover.css", "css/room-colors.css"];
 const OK = new Set(["fff", "ffffff", "000", "000000"]);
 const hexGrey = /#([0-9a-f]{3}|[0-9a-f]{6})\b/gi;
 const rgbGrey = /rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/gi;

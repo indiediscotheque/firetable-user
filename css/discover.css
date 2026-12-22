@@ -1883,7 +1883,7 @@ body.ft-discover #dSide #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #ti
    It stands in for the Discover / Live switch, Discover's row of pages (the
    tiles at the top of its Home, Fresh among them) and Live's Playlists tab,
    which stay in the page (and on wider screens). js/discover-tabs.js */
-#nav-tabs, .d-tiles { display: none; }
+#nav-tabs, .d-tiles, .known .d-intro { display: none; }
 @media only screen and (max-width: 639px) {
     body.ft-has-discover #nav-tabs {
         display: grid;

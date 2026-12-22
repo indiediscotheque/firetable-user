@@ -56,17 +56,19 @@ firetable.discoverTabs = (function () {
     }).join("") + "</nav>";
   }
 
-  /** Discover's pages as tiles, for the top of its Home (shown on phones only). */
+  /** The top of Discover's Home: what this place is, for someone new, then Discover's pages as tiles (shown on phones only). */
   function tiles() {
     var pages = deps.views().filter(function (v) { return v.id !== "home"; });
-    return '<nav class="d-tiles" aria-label="Discover\'s pages">' + pages.map(function (v) {
+    return intro() + '<nav class="d-tiles" aria-label="Discover\'s pages">' + pages.map(function (v) {
       return '<a class="d-tile" data-view="' + v.id + '" href="' + deps.hrefTo("discover/" + v.id) + '">' + deps.ms(v.icon) + "<span>" + deps.esc(v.label) + "</span></a>";
-    }).join("") + "</nav>" + intro();
+    }).join("") + "</nav>";
   }
 
   /**
-   * What this place is, for a visitor who's new to it: under the tiles, so
-   * nothing already on the page moves. Not once they've signed in on this
+   * What this place is, and Listen live, for a visitor who's new to it: first,
+   * over the tiles. The home page has it from its first paint, in the same
+   * words (tools/plain-pages.mjs INTRO), so nothing moves when this draws it
+   * again; js/head.js's html.known hides that one from everyone else. Not once they've signed in on this
    * device, or put it away.
    */
   function intro() {
