@@ -7,6 +7,11 @@
  * through !fixtags, so the stage shows it too. What's on screen in Discover
  * takes the new tags at once.
  *
+ * What Discover plays for a song, and sends to the room, is often another
+ * upload of it (js/discover-play.js): the mod is naming what they hear, so
+ * the fix goes on that copy too. Without it the room played the copy under
+ * its old tags (December 22, 2026).
+ *
  * discover.js loads it the first time a mod opens the editor (js/lazy.js)
  * and makes the one there is with firetable.discoverRetag(deps): its state
  * (D, libData, lists, P, details; sheetTrack and menuTrack as functions, as
@@ -29,21 +34,28 @@ firetable.discoverRetag = (function () {
     firetable.tagEditTarget = {
       save: function (tag) {
         if (tag === before) return;
-        var s = firetable.song;
-        var playing = s && String(s.cid) === cid && Number(s.type || 1) === type;
-        var shown = function () { retagged(type, cid, tag); };
-        if (playing) {
-          ftapi.actions.sendBotCommand("!fixtags " + tag);
-          firetable.ui.toast("Tags sent: " + tag, "success");
-          return shown();
-        }
-        ftapi.actions.editTag(type, cid, tag, null, "discover", function (err) {
-          if (err) return firetable.ui.toast("Couldn't save those tags. Please try again.", "error");
-          firetable.ui.toast("Tags saved: " + tag, "success");
-          shown();
-        });
+        // the copy is known already for a song on the page (asked ahead)
+        firetable.discoverPlay.ask(t).then(function (copy) {
+          var uploads = [{ type: type, cid: cid }];
+          if (copy && (copy.type !== type || copy.cid !== cid)) uploads.push({ type: copy.type, cid: copy.cid });
+          return Promise.all(uploads.map(function (u) { return saveOne(u, tag); })).then(function (live) {
+            firetable.ui.toast((live.indexOf(true) === -1 ? "Tags saved: " : "Tags sent: ") + tag, "success");
+            uploads.forEach(function (u) { retagged(u.type, u.cid, tag); });
+          });
+        }).catch(function () { firetable.ui.toast("Couldn't save those tags. Please try again.", "error"); });
       }
     };
+  }
+  /** One upload's new tags. Resolves true when it's the room's own song (the bot's !fixtags saves those). */
+  function saveOne(u, tag) {
+    var s = firetable.song;
+    if (s && String(s.cid) === u.cid && Number(s.type || 1) === u.type) {
+      ftapi.actions.sendBotCommand("!fixtags " + tag);
+      return Promise.resolve(true);
+    }
+    return new Promise(function (resolve, reject) {
+      ftapi.actions.editTag(u.type, u.cid, tag, null, "discover", function (err) { if (err) reject(err); else resolve(false); });
+    });
   }
   /** The song's rows everywhere Discover keeps them, as the hostbot's retag does. */
   function eachSongRow(value, type, cid, fn, seen) {
