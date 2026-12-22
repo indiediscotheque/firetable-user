@@ -48,7 +48,7 @@
 // failed run never empties the folder on the server.
 
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from "fs";
-import { join } from "path";
+import { dirname, join } from "path";
 import { createRequire } from "module";
 import { createHash } from "crypto";
 import { shareCards } from "./share-cards.mjs";
@@ -667,7 +667,16 @@ page({
 // page with songs and links on it; the site fills Home in as it always does
 // (Discover shows once it knows whether you're signed in, so Live's regulars
 // never see it flash by).
-let homeHtml = null;
+let homeHtml = null, countdownHtml = null;
+/** The night as an event, for search engines and calendars: when it starts, when it ends, where to listen. */
+function countdownLd(i) {
+  const url = SITE + "countdown/", iso = (ms) => new Date(ms).toISOString();
+  return ldScript({ "@context": "https://schema.org", "@type": "MusicEvent", "@id": url + "#" + i.year, name: `${i.name} ${i.year}`, url,
+    description: `The ${i.size} songs ${ROOM}'s DJs have loved most since ${i.since}, counted down live on New Year's Eve, with number one at midnight.`,
+    startDate: iso(i.start), endDate: iso(i.midnight + 600000), eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+    location: { "@type": "VirtualLocation", url: SITE + "#live" }, image: SITE + "img/og.png", isAccessibleForFree: true, organizer: { "@type": "Organization", "@id": SITE + "#org", name: ROOM, url: SITE },
+    offers: { "@type": "Offer", price: 0, priceCurrency: "USD", availability: "https://schema.org/InStock", url: SITE + "#live" } });
+}
 /**
  * The home page with the year-end countdown on it, while there's one around:
  * what the show is (countdown/info), and its part of the site loaded with the
@@ -675,8 +684,7 @@ let homeHtml = null;
  * moment Home shows. Coming a second later it pushed the whole page down, just
  * as someone went to tap (js/countdown-stage.js early()).
  */
-async function withCountdown(html) {
-  const i = await readDb("countdown/info").catch(() => null);
+async function withCountdown(html, i) {
   if (!i || !i.start || !i.midnight || i.rehearsal || i.status === "stopped" || Date.now() > i.midnight + 7 * 86400000) return html;
   const link = (name) => (html.match(new RegExp(`<meta name="${name}" content="([^"]+)"`)) || [])[1];
   const css = link("countdown-css"), js = link("countdown-js"), last = [...html.matchAll(/<script\b[^>]*\bsrc="js\//g)].pop();
@@ -684,7 +692,7 @@ async function withCountdown(html) {
   const info = Object.fromEntries(["key", "name", "size", "since", "year", "start", "midnight", "tz", "status", "revealed"].filter((k) => i[k] != null).map((k) => [k, i[k]]));
   // before the last of the site's scripts, which starts the page
   return (html.slice(0, last.index) + `<script src="${js}"></script>\n\t` + html.slice(last.index))
-    .replace("</head>", () => `\t<meta name="countdown-info" content="${esc(JSON.stringify(info))}" />\n\t<link id="countdown-css" rel="stylesheet" href="${css}" type="text/css" />\n</head>`);
+    .replace("</head>", () => countdownLd(i) + `\t<meta name="countdown-info" content="${esc(JSON.stringify(info))}" />\n\t<link id="countdown-css" rel="stylesheet" href="${css}" type="text/css" />\n</head>`);
 }
 if (HOME) {
   const about = (TEMPLATE.match(/<meta name="description" content="([^"]*)"/i) || [])[1] || "";
@@ -701,7 +709,11 @@ if (HOME) {
     `<div class="d-headrow"><h2>${esc(ROOM)}</h2></div>${about ? `<p class="d-fact">${about}</p>` : ""}` +
     shelves.fresh + shelves.chart + shelves.rising + shelves.genres + shelves.djs + shelves.years + shelves.artists + shelves.nights +
     `<p class="d-fact d-plainfoot"><a href="${BASE}">The whole library</a> · <a href="about/">About the room</a></p>`, false);
-  homeHtml = await withCountdown(homeHtml);
+  const info = await readDb("countdown/info").catch(() => null);
+  homeHtml = await withCountdown(homeHtml, info);
+  // its own page says when it is, too
+  const own = join(dirname(HOME), "countdown", "index.html");
+  if (existsSync(own) && homeHtml.includes('name="countdown-info"')) countdownHtml = [own, readFileSync(own, "utf8").replace("</head>", () => countdownLd(info) + "</head>")];
 }
 
 // ---------------------------------------------------------------- write
@@ -759,7 +771,7 @@ if (CARDS && cardJobs.length) {
 }
 writeFileSync(join(OUT, "pages.json"), JSON.stringify({ at: new Date().toISOString(), pages: Object.fromEntries(pages.map((p) => [p.path, [p.hash, p.lastmod]])) }));
 const newest = pages.reduce((m, p) => (p.lastmod > m ? p.lastmod : m), "");
-const others = [[SITE, newest], [SITE + "about/", null]]; // the sitemap is named in robots.txt, so it may list the whole site
+const others = [[SITE, newest], [SITE + "about/", null], [SITE + "countdown/", null]]; // the sitemap is named in robots.txt, so it may list the whole site
 writeFileSync(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${others.map(([loc, mod]) => `<url><loc>${esc(loc)}</loc>${mod ? `<lastmod>${mod}</lastmod>` : ""}</url>`).join("\n")}
@@ -807,6 +819,7 @@ libCache.save();
 writeFileSync(join(OUT, INDEXNOW_KEY + ".txt"), INDEXNOW_KEY + "\n");
 writeFileSync(join(OUT, ".changed"), JSON.stringify({ host: new URL(SITE).host, key: INDEXNOW_KEY, keyLocation: abs(INDEXNOW_KEY + ".txt"), urlList: changed.slice(0, 10000) }) + "\n");
 if (homeHtml) writeFileSync(HOME, homeHtml);
+if (countdownHtml) writeFileSync(...countdownHtml);
 // the library's pages as files, for Discover to read instead of the database (tools/lib-copies.mjs)
 const metaNow = await readDb("discover/lib/meta"); // the same build from start to end, or no copies
 console.log(`Library copies: ${writeLibCopies(OUT, [meta && meta.at, libCache.at || (meta && meta.at), metaNow && metaNow.at], libPages)} pages in ${OUT}/lib/.`);

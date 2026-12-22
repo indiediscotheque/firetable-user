@@ -594,6 +594,8 @@ ftapi.events.on("loggedIn", function (me) {
   var isNew = !(me.user && me.user.joined) && Date.now() - made < 86400000;
   try { left = JSON.parse(localStorage.getItem("firetableFirstSteps")); } catch (e) { /* storage blocked */ }
   if (!isNew && !(left && left.uid === me.uid)) return;
+  // a new account, counted once (js/analytics.js: how it was made, never whose)
+  if (isNew && !(left && left.uid === me.uid) && window.ftAnalytics) window.ftAnalytics.event("sign_up", { method: ftapi.actions.accountInfo().providers[0] || "" });
   ftLazy.own("firststeps-js", "js/first-steps.js").then(function () { if (ftapi.uid === me.uid) firetable.firstSteps.start(me.uid); }, function () { /* offline: the room works without them */ });
 });
 

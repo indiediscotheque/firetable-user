@@ -77,6 +77,7 @@ firetable.firstSteps = (function () {
   function did(id) {
     if (!state || state.done.indexOf(id) !== -1) return;
     state.done.push(id);
+    if (window.ftAnalytics) window.ftAnalytics.event("first_step", { step: id }); // which, never whose (js/analytics.js)
     if (state.done.length === STEPS.length) {
       close();
       firetable.ui.toast("That's everything. Enjoy the room!", "success");

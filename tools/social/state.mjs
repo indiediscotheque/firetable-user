@@ -29,7 +29,9 @@ export function loadState(file) {
 /** Save, dropping what's too old to matter. */
 export function saveState(file, s, now = Date.now()) {
   for (const [k, v] of Object.entries(s.posted)) if (now - (v.at || 0) > 400 * DAY) delete s.posted[k];
-  for (const [k, v] of Object.entries(s.cache)) if (now - (v.at || 0) > 45 * DAY) delete s.cache[k];
+  // an artist's accounts stay a year: what's used when MusicBrainz won't answer (lookup.mjs)
+  const keep = (k, v) => (k.startsWith("artist:") && v.v && Object.keys(v.v).length ? 365 : 45) * DAY;
+  for (const [k, v] of Object.entries(s.cache)) if (now - (v.at || 0) > keep(k, v)) delete s.cache[k];
   for (const k of Object.keys(s.daily)) if (now - Date.parse(k + "T00:00:00Z") > 14 * DAY) delete s.daily[k];
   s.queue = s.queue.filter((q) => now - q.at < 3 * DAY);
   s.sent = (s.sent || []).filter((x) => now - x.at < 8 * DAY);
