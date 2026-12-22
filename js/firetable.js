@@ -655,13 +655,14 @@ ftapi.actions = {
   */
   changeIdleStatus: function(idle, audio) {
     if (!ftapi.uid || ftPopout) return;
-    // Hide + idle-timer (or show + activity) both report the same state; every
-    // write reaches everyone in the room, so skip repeats.
+    // Every write reaches everyone in the room, so skip what it already says.
+    // That's the record itself, not only what this window said last: your other
+    // tabs and devices write it too.
     var state = ftapi.uid + "|" + idle + "|" + audio;
-    if (state === ftapi._lastIdleState) return;
+    var mine = ftapi._lastIdleState && (ftapi.users[ftapi.uid] || {}).idle;
+    if (mine ? mine.isIdle === idle : state === ftapi._lastIdleState) return;
     ftapi._lastIdleState = state;
-    var ref = ftapi.db().ref("users/" + ftapi.uid + "/idle");
-    ref.set({
+    ftapi.db().ref("users/" + ftapi.uid + "/idle").set({
       isIdle: idle,
       audio: audio,
       since: firebase.database.ServerValue.TIMESTAMP

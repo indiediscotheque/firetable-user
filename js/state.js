@@ -5,7 +5,7 @@
  * is documented with its type and purpose. Other modules read/write these
  * properties directly via the global `firetable` object.
  *
- * Also sets up the chat scroll container, idle-detection, and throws early
+ * Also sets up the chat scroll container, and throws early
  * if config.js is missing.
  */
 
@@ -283,57 +283,3 @@ if (chatScroll) {
 // ─── Global Player Reference ────────────────────────────────────────────────
 /** @type {YT.Player}  YouTube IFrame Player instance (set in onYouTubeIframeAPIReady) */
 var player;
-
-// ─── Idle Detection ─────────────────────────────────────────────────────────
-/**
- * Marks you idle after IDLE_TIMEOUT without mouse, keyboard or touch, or
- * when the tab is hidden, and active again on the next activity or when the
- * tab shows. Others see it in the room (ftapi.actions.changeIdleStatus skips
- * repeats, so reporting the same state twice costs nothing).
- *
- * A hidden tab counts as away once it has stayed hidden HIDDEN_AWAY (a
- * minute) on a computer: every report reaches every browser in the room
- * (the database bills each), and a quick look at another tab isn't worth
- * two. On a touch screen it's at once, as before: a phone that locks stops
- * the page's timers, so a later report might never be sent (and the bot's
- * push notifications go to people who are away). Leaving the page reports
- * at once everywhere.
- */
-var idleTracker = (function () {
-  var timer = null, idle = false, last = 0, hiding = null;
-  var HIDDEN_AWAY = window.matchMedia && window.matchMedia("(pointer: coarse)").matches ? 0 : 60000;
-  var report = function (isIdle) { ftapi.actions.changeIdleStatus(isIdle, 1); };
-  var schedule = function () {
-    clearTimeout(timer);
-    timer = setTimeout(function () { idle = true; report(true); }, IDLE_TIMEOUT);
-  };
-  var activity = function () {
-    if (idle) { idle = false; report(false); }
-    var now = Date.now();
-    if (now - last < 1000) return; // mousemove fires constantly: restart the clock at most once a second
-    last = now;
-    schedule();
-  };
-  ["mousemove", "keydown", "mousedown", "touchstart"].forEach(function (ev) {
-    window.addEventListener(ev, activity, { passive: true, capture: true });
-  });
-  var away = function () { clearTimeout(hiding); hiding = null; if (document.hidden) report(true); };
-  document.addEventListener("visibilitychange", function () {
-    clearTimeout(hiding);
-    hiding = null;
-    if (document.hidden) {
-      if (HIDDEN_AWAY) hiding = setTimeout(away, HIDDEN_AWAY);
-      else report(true);
-    } else {
-      idle = false;
-      report(false);
-      last = 0;
-      schedule();
-    }
-  });
-  // the page going away (closed, or frozen in the background): no minute to wait
-  window.addEventListener("pagehide", away);
-  document.addEventListener("freeze", away);
-  schedule();
-  return { isIdle: function () { return idle || document.hidden; } };
-})();

@@ -127,7 +127,7 @@ var ftLook = (function () {
 
 // ── 4. The chat in its own window ──
 // Everything else reads ftPopout: no player (js/player.js), no presence or
-// idle reports of its own (js/firetable.js), no Turntable theme (js/lazy.js).
+// idle reports of its own (js/firetable.js; js/idle.js tells the room's window it's in use), no Turntable theme (js/lazy.js).
 var ftPopout = (function () {
   "use strict";
   if (!/[?&]popout=chat(?:&|$)/.test(location.search)) return false;

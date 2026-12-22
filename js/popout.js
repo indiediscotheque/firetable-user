@@ -12,8 +12,8 @@
  * page): the chat column fills the window, with the mentions, reactions and
  * the GIF picker as in the room. It plays nothing (js/player.js, js/settings.js)
  * and says nothing of its own about who's here, who's idle or who's on the
- * decks (js/firetable.js): the room's window does that. Its title is
- * "Chat · <room>".
+ * decks (js/firetable.js): the room's window does that, and counts typing here
+ * as you being there (js/idle.js). Its title is "Chat · <room>".
  *
  * Depends on: state.js (firetable), head.js (ftPopout), ui.js (toast),
  *   config.js (ftconfigs)
