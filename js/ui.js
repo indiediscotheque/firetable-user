@@ -881,7 +881,7 @@ firetable.ui.init = function () {
     var ondeckRef = document.getElementById('ondeck');
     firetable.ui.ondeckEl = function () { return document.getElementById('ondeck') || ondeckRef; };
 
-    firetable.ui._deckIsNarrow = false;
+    firetable.ui._deckIsNarrow = null; // not measured yet: the page starts as a phone's (index.html #stage.dj-side)
 
     firetable.ui.applyDeckPlacement = function () {
       // a phone's narrow stage stands the DJ at its right, beside the song (discover.css)

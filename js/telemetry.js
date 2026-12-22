@@ -1,7 +1,7 @@
 /**
  * telemetry.js — what goes wrong and how fast the site feels, from real visits.
  *
- * Two kinds of report go straight to the room's database (its REST address,
+ * Three kinds of report go straight to the room's database (its REST address,
  * with navigator.sendBeacon, so they leave even as the page closes and need
  * neither sign-in nor the Firebase library):
  *   - clientErrors: an error in this site's own scripts (message, file with
@@ -22,7 +22,13 @@
  *     while the page has been in view since it opened: a tab opened in the
  *     background paints when it's first looked at, minutes later, which says
  *     nothing of the site's speed (Google's Web Vitals leave those out too).
- * Robots' pages send neither (js/ft-connection.js tells them).
+ *   - clientSlow: when that visit answered an input slowly (over 200 ms) or
+ *     its page moved about (a layout shift over 0.1), what it was: the element
+ *     (its tag, id and classes as the site's code names them, never its
+ *     words), when, whether the page was still loading, where the time went,
+ *     and the script that took longest. A list of its own, so a database whose
+ *     rules don't know it yet still takes the other two.
+ * Robots' pages send none (js/ft-connection.js tells them).
  * No user id, name or address goes with them: only whether someone's signed
  * in, and the browser's family and version. Anyone can add a report; only
  * the bot and supermods can read them, and the bot deletes them after two
@@ -227,18 +233,75 @@
   function inView(e) { return e.startTime < hiddenAt ? Math.max(0, e.startTime - clicked) : null; }
   watch("largest-contentful-paint", function (e) { var t = inView(e); if (t !== null) v.lcp = t; });
   watch("paint", function (e) { var t = e.name === "first-contentful-paint" ? inView(e) : null; if (t !== null) v.fcp = t; });
+
+  // What was behind the slowest answer and the worst burst of shifts (clientSlow)
+  var why = { inp: null, cls: null }, frames = [], loadedAt = Infinity;
+  window.addEventListener("load", function () { loadedAt = performance.now(); });
+  // A name the site's code gave: words, not a member's id or a database key ("chat-Nx…", 20 characters)
+  var NAME = /^[A-Za-z]{1,14}([-_][A-Za-z]{1,14}){0,4}$/;
+  /** "button.d-play in #dBrowse": an element by its tag, id and classes, and the nearest part of the page with an id. */
+  function nameOf(el) {
+    if (el && el.nodeType === 3) el = el.parentNode; // words that moved: what they're in
+    if (!el || !el.tagName) return "(gone)";
+    var out = el.tagName.toLowerCase(), id = function (n) { return n.id && typeof n.id === "string" && NAME.test(n.id) ? "#" + n.id : ""; };
+    if (id(el)) return (out + id(el)).slice(0, 80);
+    var names = String(el.getAttribute("class") || "").split(/\s+/).filter(function (c) { return NAME.test(c); }).slice(0, 2);
+    if (names.length) out += "." + names.join(".");
+    for (var up = el.parentNode; up && up.tagName; up = up.parentNode) if (id(up)) return (out + " in " + id(up)).slice(0, 80);
+    return out.slice(0, 80);
+  }
+  // frames that took long, with the script that took longest in each (Chrome and Edge say)
+  watch("long-animation-frame", function (e) {
+    var most = null;
+    (e.scripts || []).forEach(function (s) { if (!most || s.duration > most.duration) most = s; });
+    if (most) frames.push({ from: e.startTime, to: e.startTime + e.duration, s: most });
+    if (frames.length > 20) frames.shift();
+    if (why.inp) blame(why.inp); // the frame can be told of after the answer it held up
+  });
+  /** The script that took longest while `r` was waited for: the site's own with its place, another site's by its host. */
+  function blame(r) {
+    var most = null;
+    frames.forEach(function (f) { if (f.from < r.at + r.n && f.to > r.at && (!most || f.s.duration > most.duration)) most = f.s; });
+    if (!most || !most.sourceURL || most.duration <= r.ms) return;
+    var f = ownFile(most.sourceURL);
+    r.f = (f === null ? most.sourceURL.split("/")[2] || "" : f || page()).slice(0, 120);
+    if (f && most.sourceCharPosition >= 0) r.c = most.sourceCharPosition;
+    r.ms = Math.round(most.duration);
+  }
+  function answered(e) {
+    var was = why.inp, run = Math.max(0, Math.round(e.processingEnd - e.processingStart));
+    if (e.duration <= 200) return;
+    // one tap is several events (pointerdown, pointerup, click), often told as equally slow: the one with the work in it
+    if (was && (e.interactionId === was.id ? run <= was.r : e.duration <= was.n)) return;
+    why.inp = { id: e.interactionId, n: was && was.id === e.interactionId ? Math.max(was.n, e.duration) : e.duration, e: nameOf(e.target), t: e.name,
+      at: e.startTime, w: Math.max(0, Math.round(e.processingStart - e.startTime)), r: run };
+    blame(why.inp);
+  }
+  /** The largest thing that moved in a shift. */
+  function moved(e) {
+    var big = null, size = -1;
+    (e.sources || []).forEach(function (s) {
+      var r = s.currentRect, a = r ? r.width * r.height : 0;
+      if (s.node && a > size) { big = s.node; size = a; }
+    });
+    return { most: e.value, e: nameOf(big), at: e.startTime };
+  }
+
   // layout shift: the worst burst (shifts under 1 s apart, 5 s at most), as Google counts it
-  var burst = 0, burstStart = 0, lastShift = 0;
+  var burst = 0, burstStart = 0, lastShift = 0, first = null;
   watch("layout-shift", function (e) {
     if (e.hadRecentInput) return;
     if (burst && e.startTime - lastShift < 1000 && e.startTime - burstStart < 5000) burst += e.value;
-    else { burst = e.value; burstStart = e.startTime; }
+    else { burst = e.value; burstStart = e.startTime; first = null; }
     lastShift = e.startTime;
-    if (burst > v.cls) v.cls = burst;
+    if (!first || e.value > first.most) first = moved(e); // the burst's largest shift
+    if (burst > v.cls) { v.cls = burst; why.cls = first; }
   });
   // response to input: the slowest tap, click or key press
   watch("event", function (e) {
-    if (e.interactionId && (v.inp === null || e.duration > v.inp)) v.inp = e.duration;
+    if (!e.interactionId) return;
+    if (v.inp === null || e.duration > v.inp) v.inp = e.duration;
+    answered(e);
   }, { durationThreshold: 40 });
   watch("first-input", function (e) { if (v.inp === null || e.duration > v.inp) v.inp = e.duration; });
   if (nav && nav.responseStart > 0) v.ttfb = Math.max(0, nav.responseStart - clicked);
@@ -252,6 +315,15 @@
     ["lcp", "fcp", "inp", "ttfb"].forEach(function (k) { if (typeof v[k] === "number" && v[k] >= 0) out[k] = Math.min(600000, Math.round(v[k])); });
     out.cls = Math.min(100, Math.round(v.cls * 1000) / 1000);
     send("clientVitals", out);
+    if (why.cls) why.cls.n = v.cls > 0.1 ? out.cls : 0;
+    ["inp", "cls"].forEach(function (k) {
+      var r = why[k];
+      if (!r || !r.n) return;
+      var o = { k: k, n: k === "inp" ? Math.min(600000, Math.round(r.n)) : r.n, e: r.e, load: r.at < loadedAt, s: Math.min(86400, Math.round(r.at / 1000)),
+        view: out.view, mob: out.mob, b: out.b, v: out.v };
+      ["t", "w", "r", "f", "c", "ms"].forEach(function (x) { if (r[x] !== undefined) o[x] = r[x]; });
+      send("clientSlow", o);
+    });
   }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
   window.addEventListener("pagehide", flush);
