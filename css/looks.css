@@ -1596,7 +1596,9 @@ a.sociallogo[href] {
 
 /* left-aligned, its edge in line with the DJ Waitlist heading under it */
 #usersStats {
-    display: none;
+    display: flex;
+    flex-wrap: wrap;
+    visibility: hidden; /* its line is kept for it: the counts come after the list, and moved it down */
     align-items: center;
     justify-content: flex-start;
     gap: 0.5rem;
@@ -1632,7 +1634,7 @@ a.sociallogo[href] {
 /* Shown once js/audience.js has the counts: everyone, then who that is,
    each beside its icon (members here, guests on the site, radio listeners;
    one that's none is left out, and each says what it is on hover) */
-#usersStats.is-on { display: flex; flex-wrap: wrap; }
+#usersStats.is-on { visibility: visible; }
 #usersStats.is-on .listenerType:not([hidden]) { display: inline-flex; gap: 0.2rem; }
 /* the counts are in the heading's own type: a second typeface for one
    digit read as a smaller, odd one out */
@@ -2648,11 +2650,14 @@ body.screen:not(.yt-stalled) #nowplaying {
 /* The People list as it loads: what comes above it has its room from the
    first paint (a phone opened on People moved the whole list down twice).
    A phone's DJs up next and open spots (js/ui.js applyDeckPlacement puts them
-   here once the scripts run)... */
-@media only screen and (max-width: 519px) {
+   here once the scripts run, where the stage is under 520px: a phone upright,
+   or on its side, where it's 60% of the page)... */
+@media only screen and (max-width: 519px), only screen and (min-width: 640px) and (max-width: 866px) {
     body:not(.tt-skin, .ol-skin) #usersbox:not(:has(> #ondeck))::before { content: ""; flex: none; height: 4.0625rem; }
     body:not(.tt-skin, .ol-skin) #usersbox > #ondeck:empty { flex: none; height: 4.0625rem; }
 }
+/* ...who's listening elsewhere, under the list, once there is a list... */
+#allUsersWrap:has(#pe-wait) #pe-audience { display: none; }
 /* ...and the waitlist: its heading, and the line that says nobody's waiting */
 body:not(.tt-skin, .ol-skin) #usersWaitlist:empty::before { content: ""; height: 3.625rem; }
 

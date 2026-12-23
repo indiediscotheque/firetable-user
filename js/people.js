@@ -21,7 +21,9 @@ firetable.people = (function () {
   var DECK_SIZE = 4;          // from the fifth DJ on, people wait (the waitlist's own words)
   var AWAY_FROM = 5 * 60000;  // a tab hidden for a moment isn't worth a time
   var TICK_MS = 60000;
+  var WAIT_MS = 4000;         // the first drawing waits this long at most for the decks and the waitlist
   var started = false;
+  var ready = false, giveUp = null;
 
   /** An element of the page, or of the members' part while it's set aside for the sign-in screen (users.js). */
   function byId(id) {
@@ -211,8 +213,23 @@ firetable.people = (function () {
     if (n && count !== undefined) n.textContent = count;
   }
 
+  /**
+   * Whether to draw yet: the first time, once the people, the decks and the
+   * waitlist have all answered (or the first of them WAIT_MS ago). Drawn as
+   * each came, the list moved down for the DJs and again for the line.
+   */
+  function canDraw() {
+    if (ready) return true;
+    if (Object.keys(ftapi.users || {}).length && firetable.tableData !== undefined && firetable.waitlistData !== undefined) ready = true;
+    else if (!giveUp) giveUp = setTimeout(function () { ready = true; render(); }, WAIT_MS);
+    return ready;
+  }
+
   /** Draw the list again from the room as it is now (people, decks, waitlist, song). */
   function render() {
+    if (!canDraw()) return;
+    var wait = byId("pe-wait"); // the grey rows
+    if (wait) wait.remove();
     var boxes = {};
     ["usersDJs", "usersBot", "usersSuper", "usersMod", "usersRegular"].forEach(function (id) { boxes[id] = byId(id); });
     if (!boxes.usersRegular) return;
