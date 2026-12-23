@@ -24,6 +24,10 @@
  *    tools/plain-pages.mjs), from the first paint for whoever gets Discover
  *    (js/discover.js init decides the same), with its large cover fetched
  *    first. Without it a visitor saw Live's empty stage until every script had run.
+ * 8. Live laid out from the first paint as it will be once sign-in has
+ *    answered: a visitor's (#mainGrid.login, the welcome under the stage) on a
+ *    device nobody has signed in on, else a member's with the tab they left
+ *    open. It waited for the answer, and then moved everything on the page.
  * Runs before storage.js, so it reads localStorage itself.
  */
 
@@ -246,4 +250,30 @@ var ftPopout = (function () {
     document.body.classList.add("ft-discover");
   });
   seen.observe(root, { childList: true });
+})();
+
+// ── 8. Live's layout, before sign-in answers ──
+(function () {
+  "use strict";
+  if (ftPopout || !window.MutationObserver) return;
+  var root = document.documentElement, member, view, side, mobile;
+  try {
+    member = !!localStorage.getItem("ft-has-account"); // js/auth-forms.js AUTH_KNOWN_KEY
+    view = localStorage.getItem("firetableNavView"); // STORAGE.nav… in js/constants.js
+    side = localStorage.getItem("firetableNavSide");
+    mobile = localStorage.getItem("firetableNavMobile");
+  } catch (e) { return; /* storage blocked: as it was */ }
+  if (member) root.classList.add("member");
+  // the grid's classes as js/nav-state.js apply() and js/users.js set them, the moment it's parsed
+  var seen = new MutationObserver(function () {
+    var grid = document.getElementById("mainGrid");
+    if (!grid) return;
+    seen.disconnect();
+    if (!grid.classList.contains("pre-auth")) return;
+    if (!member) { grid.classList.add("login"); return; }
+    if (/^(history|cards)$/.test(view)) grid.classList.replace("view-playlists", "view-" + view);
+    var on = window.matchMedia("(min-width: 640px)").matches ? side : mobile;
+    if (on === "people" || on === "view") grid.classList.replace("mmchat", on === "people" ? "mmusrs" : "mmqueue");
+  });
+  seen.observe(root, { childList: true, subtree: true });
 })();

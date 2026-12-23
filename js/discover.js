@@ -1838,7 +1838,7 @@ firetable.discover = (function () {
    * their sign-in arrives, and never gets it. "" until the module is here.
    */
   function roomCard() {
-    if (!document.querySelector("#mainGrid.login")) return "";
+    if (!document.querySelector("#mainGrid.login:not(.pre-auth)")) return "";
     if (!roomSide) roomReady().then(renderSide, quiet);
     return roomSide ? roomSide.html() : "";
   }
@@ -2890,7 +2890,7 @@ firetable.discover = (function () {
     if (welcome) welcome.hidden = !join;
     var joinLine = joinButtons();
     var slot = welcome && welcome.querySelector(".au-join");
-    if (slot && !slot.querySelector(".d-join")) slot.innerHTML = joinLine;
+    if (slot && !slot.querySelector(".d-join:not(.is-built)")) slot.innerHTML = joinLine; // (index.html has the same, for the first paint)
     if (join) { paneEl.innerHTML = ""; return; }
     if (lockedTab === "playlists") {
       var n = crate().length;
