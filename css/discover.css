@@ -992,8 +992,8 @@ section .d-chips a.d-chip {
 .d-listhead span { color: var(--color-text-muted); font-size: var(--fs-meta); }
 .d-join { display: flex; flex-direction: column; gap: var(--pad2); margin-top: var(--pad2); }
 /* Join is the one filled gold button (Round 5: the main sign-up action), as big as the dialog's (44px), and so is Google
-   (and so is the welcome's copy in index.html, there until this one takes its place) */
-.d-join .butt, .au-join > .butt { min-height: 2.75rem; }
+   (the welcome's are in index.html too, for the first paint: .is-built) */
+.d-join .butt { min-height: 2.75rem; }
 .d-join .d-google {
     display: flex;
     align-items: center;
@@ -1105,7 +1105,7 @@ body.ft-discover #dSide #actualChat {
     body.ft-discover { --col-left: 15rem; }
     /* a visitor's: wide enough for the logo and their four (light mode,
        community, About, Log in) in one row */
-    :is(body.ft-discover #mainGrid.login, :root:not(.known) body.ft-discover #mainGrid.pre-auth) { --col-left: 18rem; }
+    body.ft-discover #mainGrid.login { --col-left: 18rem; }
     /* search is the column's own box, right under the header (as on a phone,
        and in the toolbar: css/rail.css) */
     body.ft-discover:not(.tt-skin, .ol-skin) #dSearchOpen { display: none; }
@@ -1986,7 +1986,7 @@ body.ft-discover #dSide #queueFilterForm :is(#tip-cr-showOnly, #tip-cr-sort, #ti
        would stop counting as a narrow stage, and the DJs up next and the open
        spots, which a narrow stage hands to the People tab (ui.js
        applyDeckPlacement), would go back into it and out of reach. */
-    body:not(.ft-discover):not(.pv-full-on):not(.tt-skin, .ol-skin) #mainGrid:is(.mmqueue, .mmusrs):not(.login):not(.pre-auth) #stage {
+    body:not(.ft-discover):not(.pv-full-on):not(.tt-skin, .ol-skin) #mainGrid:is(.mmqueue, .mmusrs):not(.login, :root:not(.member) .pre-auth) #stage {
         position: fixed !important;
         left: -10000px;
         top: 0;

@@ -393,7 +393,9 @@ firetable.push = {
       p.render();
     });
     // permission changed in the browser's settings while the room was open
-    if (navigator.permissions && navigator.permissions.query) {
+    // (not asked in a browser without notifications: some privacy tools' own
+    // query() throws there, and that stopped the page starting)
+    if (p.canWork() && navigator.permissions && navigator.permissions.query) {
       navigator.permissions.query({ name: "notifications" }).then(function (status) {
         status.onchange = function () { p.sync(); };
       }).catch(function () {});
