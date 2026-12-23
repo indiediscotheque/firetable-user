@@ -8,6 +8,8 @@ api/imgbb-config.php
 api/safebrowsing-config.php
 *-debug.log
 music/
+# avatars drawn whole: the server makes them (api/face.php)
+img/faces/
 tests/screens/
 social-out/
 social-preview/
