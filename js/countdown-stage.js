@@ -248,7 +248,8 @@ firetable.countdownStage = (function () {
 
   function promoCard() {
     var card = byId("cd-promo");
-    if (card) return card;
+    if (card && !card.hasAttribute("data-built")) return card;
+    if (card) card.remove(); // the one the home page came with (tools/home-top.mjs): the same, with Hide working
     card = document.createElement("aside");
     card.id = "cd-promo";
     card.className = "cd-promo";
@@ -259,7 +260,7 @@ firetable.countdownStage = (function () {
       '<ul class="cd-promoFacts" id="cd-promoFacts"></ul>' +
       '<p class="cd-promoActions"><a class="butt cd-promoGo" id="cd-promoGo"></a><button type="button" class="cd-promoHide" id="cd-promoHide">Hide</button></p></div>' +
       '<span class="cd-promoMark" id="cd-promoMark" aria-hidden="true"></span>');
-    card.querySelector("#cd-promoHide").addEventListener("click", function () { hide(); render(); });
+    card.querySelector("#cd-promoHide").addEventListener("click", function () { hide(); render(); renderPromo(ftapi.now(), ""); }); // (render waits for the database; the card goes at once)
     return card;
   }
 

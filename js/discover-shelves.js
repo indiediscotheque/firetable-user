@@ -17,15 +17,16 @@
   var ROWS = 2;
   var SHELF = "#dBrowse .ft-cards.d-compact";
 
+  var across = 0; // columns at the page's width now; 0: not counted yet
+
   /** How many columns a grid has as laid out now (its computed tracks). */
   function columns(grid) {
     var tracks = getComputedStyle(grid).gridTemplateColumns;
     return Math.max(1, tracks && tracks !== "none" ? tracks.trim().split(/\s+/).length : 1);
   }
 
-  /** One shelf: two rows of its songs, skipping those in `skip`. */
-  function fit(grid, skip) {
-    var room = columns(grid) * ROWS;
+  /** One shelf: the `room` first of its songs, skipping those in `skip`. */
+  function fit(grid, room, skip) {
     var shown = 0;
     Array.prototype.forEach.call(grid.children, function (card) {
       var show = shown < room && !skip[card.getAttribute("data-cid")];
@@ -38,9 +39,14 @@
 
   /** Every shelf on the page, New this week's first (what it shows, the rows below may skip). */
   function fitAll() {
-    var week = {};
-    document.querySelectorAll(SHELF).forEach(function (grid) {
-      fit(grid, grid.classList.contains("d-norepeat") ? week : {});
+    var week = {}, grids = Array.prototype.slice.call(document.querySelectorAll(SHELF));
+    if (!grids.length) return;
+    // every shelf has the same grid at the same width, so one is counted, once
+    // for each width: counting has the browser lay the whole page out, and
+    // counting them all on every redraw kept it from answering a click
+    across = across || columns(grids[0]);
+    grids.forEach(function (grid) {
+      fit(grid, across * ROWS, grid.classList.contains("d-norepeat") ? week : {});
       if (!grid.closest(".d-week")) return;
       grid.parentElement.querySelectorAll(".d-lead[data-cid], .d-compact > .pvbar:not(.d-over)[data-cid]").forEach(function (card) {
         week[card.getAttribute("data-cid")] = true;
@@ -53,9 +59,16 @@
     if (!page || !window.ResizeObserver || !window.MutationObserver) return;
     var refit = firetable.utilities && firetable.utilities.oncePerFrame ? firetable.utilities.oncePerFrame(fitAll) : fitAll;
     // its width: the window, or a side column folding or opening
-    new ResizeObserver(refit).observe(page);
-    // a redraw: straight away, before the browser paints the new page
-    new MutationObserver(fitAll).observe(page, { childList: true, subtree: true });
+    var wide = 0;
+    new ResizeObserver(function (seen) {
+      var w = seen[seen.length - 1].contentRect.width;
+      if (!w || w === wide) return; // hidden (Live's on), or only its height
+      wide = w;
+      across = 0;
+      refit();
+    }).observe(page);
+    // a redraw (a section put in or taken out): straight away, before the browser paints the new page
+    new MutationObserver(fitAll).observe(page, { childList: true });
     fitAll();
   }
 

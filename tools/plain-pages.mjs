@@ -54,6 +54,7 @@ import { createHash } from "crypto";
 import { shareCards } from "./share-cards.mjs";
 import { LANDING, fillLanding } from "./landing-songs.mjs";
 import { songSearch } from "./song-search.mjs";
+import { newestWeek, weekSection, promo } from "./home-top.mjs";
 import { writeLibCopies, monthDays } from "./lib-copies.mjs";
 import { createLibCache, finalCharts, finalNights } from "./lib-cache.mjs";
 
@@ -678,6 +679,7 @@ function countdownLd(i) {
     location: { "@type": "VirtualLocation", url: SITE + "#live" }, image: SITE + "img/og.png", isAccessibleForFree: true, organizer: { "@type": "Organization", "@id": SITE + "#org", name: ROOM, url: SITE },
     offers: { "@type": "Offer", price: 0, priceCurrency: "USD", availability: "https://schema.org/InStock", url: SITE + "#live" } });
 }
+const showsCountdown = (i) => !!(i && i.start && i.midnight && !i.rehearsal && i.status !== "stopped" && Date.now() <= i.midnight + 7 * 86400000);
 /**
  * The home page with the year-end countdown on it, while there's one around:
  * what the show is (countdown/info), and its part of the site loaded with the
@@ -686,7 +688,7 @@ function countdownLd(i) {
  * as someone went to tap (js/countdown-stage.js early()).
  */
 async function withCountdown(html, i) {
-  if (!i || !i.start || !i.midnight || i.rehearsal || i.status === "stopped" || Date.now() > i.midnight + 7 * 86400000) return html;
+  if (!showsCountdown(i)) return html;
   const link = (name) => (html.match(new RegExp(`<meta name="${name}" content="([^"]+)"`)) || [])[1];
   const css = link("countdown-css"), js = link("countdown-js"), last = [...html.matchAll(/<script\b[^>]*\bsrc="js\//g)].pop();
   if (!css || !js || !last) return html;
@@ -710,12 +712,19 @@ if (HOME) {
     `<p class="d-fact">Members take turns on the decks, and everyone in the room hears the same song at the same time. Listening is free, and you don't need an account.</p>` +
     `<div class="d-actions"><button type="button" class="butt d-listen">${icon("play_arrow")}<span>Listen live</span></button>` +
     `<button type="button" class="butt graybutt d-createaccount">Join</button><button type="button" class="linkButton d-introgone">Not now</button></div></section>`;
-  homeHtml = fill(/<base href/i.test(TEMPLATE) ? TEMPLATE : TEMPLATE.replace(/(<head>\s*\n?)/i, `$1\t<base href="/" />\n`), "discover",
-    INTRO + `<nav class="d-tiles" aria-label="Discover's pages">${tiles.join("")}</nav>` +
-    `<div class="d-headrow"><h2>${esc(ROOM)}</h2></div>${about ? `<p class="d-fact">${about}</p>` : ""}` +
-    shelves.fresh + shelves.chart + shelves.rising + shelves.genres + shelves.djs + shelves.years + shelves.artists + shelves.nights +
-    `<p class="d-fact d-plainfoot"><a href="${BASE}">The whole library</a> · <a href="about/">About the room</a></p>`, false);
+  // the top as Discover's Home draws it (tools/home-top.mjs): the countdown's card, then the week's songs
+  // with their covers. js/head.js reads data-home, shows it from the first paint to whoever will get
+  // Discover, and has the large cover fetched first
   const info = await readDb("countdown/info").catch(() => null);
+  const card = showsCountdown(info) ? promo(info, Date.now(), esc) : { html: "", key: "" };
+  const week = newestWeek(newTracks, Date.now());
+  const top = week.length ? weekSection(week, { esc, art, songUrl, artistLine, plural, day, icon, link: BASE + "new/",
+    genreLink: (g) => have.genre.has(genreSlug(g)) ? `<a href="${BASE}genres/${genreSlug(g)}/">${esc(g)}</a>` : `<span>${esc(g)}</span>` }) : shelves.fresh;
+  homeHtml = fill(/<base href/i.test(TEMPLATE) ? TEMPLATE : TEMPLATE.replace(/(<head>\s*\n?)/i, `$1\t<base href="/" />\n`), "discover",
+    card.html + INTRO + `<nav class="d-tiles" aria-label="Discover's pages">${tiles.join("")}</nav>` + top + shelves.chart + shelves.rising + shelves.genres + shelves.djs + shelves.years + shelves.artists + shelves.nights +
+    `<div class="d-headrow"><h2>${esc(ROOM)}</h2></div>${about ? `<p class="d-fact">${about}</p>` : ""}` +
+    `<p class="d-fact d-plainfoot"><a href="${BASE}">The whole library</a> · <a href="about/">About the room</a></p>`, false);
+  homeHtml = homeHtml.replace(/<html\b/i, () => `<html data-home="${esc(week.length ? art(week[0]) : "")}"${card.key ? ` data-promo="${esc(card.key)}"` : ""}`);
   homeHtml = await withCountdown(homeHtml, info);
   // its own page says when it is, too
   const own = join(dirname(HOME), "countdown", "index.html");

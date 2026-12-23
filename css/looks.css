@@ -7087,8 +7087,8 @@ html#about body {
        (below, and css/discover.css): a row of their own under the logo read
        as a mistake */
     #topbarUtils .header_icon { min-width: 2.125rem; }
-    #mainGrid.login #nav-signin { margin-left: var(--pad1); padding: 0 0.625rem; }
-    #mainGrid.login #nav-signin [class*="material-symbols-"] { display: none; }
+    #mainGrid:is(.login, .pre-auth) #nav-signin { margin-left: var(--pad1); padding: 0 0.625rem; }
+    #mainGrid:is(.login, .pre-auth) #nav-signin [class*="material-symbols-"] { display: none; }
 
     /* Fold the column into a toolbar, and back (js/rail.js, css/rail.css): at
        the column's bottom right (its lists end with room for it), its icon
@@ -8122,7 +8122,11 @@ html body .is-saved :is(i, .material-symbols-outlined, .material-symbols-filled)
 
 /* The header's Join / Log in, for visitors once we know they're signed out */
 #nav-signin { display: none; }
-#mainGrid.login #nav-signin {
+/* Before it's known who's here, its room is kept for someone who has never
+   signed in on this device (js/head.js html.known): coming later it widened
+   the left column and moved the page beside it */
+:root:not(.known) #mainGrid.pre-auth #nav-signin { visibility: hidden; }
+#mainGrid.login #nav-signin, :root:not(.known) #mainGrid.pre-auth #nav-signin {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;

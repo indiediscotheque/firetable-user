@@ -35,7 +35,8 @@ firetable.stealPicker = (function () {
   /** Whether the picker is showing (it has a box on the page). */
   S.isOpen = function () {
     var box = byId("stealContain");
-    return !!(box && (box.offsetWidth || box.offsetHeight || box.getClientRects().length));
+    // (closed, nothing's measured: Discover asks on every draw, and measuring lays the page out)
+    return !!(box && box.style.display === "block" && (box.offsetWidth || box.offsetHeight || box.getClientRects().length));
   };
 
   /** The button the picker points at (a row's, or Grab); null while it's closed. */

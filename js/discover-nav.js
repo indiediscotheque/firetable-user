@@ -12,7 +12,8 @@
  * the page as you go), nor on the page you arrive on.
  *
  * discover.js calls firetable.discoverNav.arrived(#dBrowse) each time it
- * shows a page (setView).
+ * shows a page (setView), and watch(#dBrowse) once it's there: the page you
+ * start on, and the one you come back to from Live, are left like any other.
  *
  * Depends on: state.js (firetable)
  */
@@ -41,7 +42,7 @@ firetable.discoverNav = (function () {
       queued = true;
       requestAnimationFrame(function () {
         queued = false;
-        if (shown) spots[shown] = box.scrollTop;
+        if (document.body.classList.contains("ft-discover")) spots[here()] = box.scrollTop;
       });
     }, { passive: true });
     ["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (type) {
@@ -49,17 +50,22 @@ firetable.discoverNav = (function () {
     });
   }
 
-  /** Back to y once the page is long enough for it (its songs may still be loading). */
+  /**
+   * To y once the page is long enough for it (its songs may still be loading).
+   * Before the next paint, not at once: Home's shelves are cut to two rows
+   * first (js/discover-shelves.js), which moved the page under the place just
+   * set, and had it laid out twice.
+   */
   function settle(box, y) {
     var mine = ++settling, until = Date.now() + 2500;
-    (function again() {
+    requestAnimationFrame(function again() {
       if (mine !== settling || Date.now() > until) return;
       if (box.scrollHeight - box.clientHeight >= y - 1) {
         box.scrollTop = y;
         return;
       }
       requestAnimationFrame(again);
-    })();
+    });
   }
 
   function focusTitle(box) {
@@ -80,14 +86,12 @@ firetable.discoverNav = (function () {
     watch(box);
     var key = here(), was = shown;
     shown = key;
-    settling++;
-    if (key === was) { box.scrollTop = 0; return; } // the same page again: its top
+    if (key === was) { settle(box, 0); return; } // the same page again: its top
     var y = back ? spots[key] || 0 : 0;
-    box.scrollTop = y;
-    if (y) settle(box, y);
-    else spots[key] = 0;
+    settle(box, y);
+    if (!y) spots[key] = 0;
     if (was !== null) focusTitle(box);
   }
 
-  return { arrived: arrived };
+  return { arrived: arrived, watch: watch };
 })();
