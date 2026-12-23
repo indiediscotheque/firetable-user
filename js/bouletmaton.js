@@ -19,8 +19,9 @@
  * img/bouletmaton/ and drawn as nothing; nose and ears can be hidden: 0).
  * Nobody has one until they build it: there are no made-up ones.
  *
- * The pictures are drawn in the browser (a canvas, then a blob: URL), which
- * takes a moment. url() and later() answer at once: with the finished picture
+ * The pictures come whole from the server (whole(): api/face.php stacks each
+ * once), or are drawn in the browser where it can't, then kept as a blob:
+ * URL, which takes a moment. url() and later() answer at once: with the finished picture
  * when there is one, else with a stand-in (blank.svg#bm=<key>) that's swapped
  * for the real one wherever it was put (inline styles, <img>) as soon as it's
  * ready. Every element showing a Bouletmaton is marked .bm-face, so it gets a
@@ -151,8 +152,8 @@
    * "null", every drawing counts as another site's, and without CORS the
    * canvas is tainted and can't be turned into a picture. ?cors keeps these
    * apart from copies cached before the header was sent; its number goes up
-   * when drawings are redrawn (2: tools/bouletmaton-flush.py), so browsers
-   * fetch them again.
+   * when drawings are redrawn (2: tools/bouletmaton-flush.py), with DRAWN
+   * below, so browsers fetch them again.
    */
   var DRAWINGS = "cors=2";
   function corsUrl(url) { return url + (url.indexOf("?") === -1 ? "?" : "&") + DRAWINGS; }
@@ -199,12 +200,37 @@
   var HEAD_FLOOR = 480;
   /** A typical head's framing, until a Bouletmaton's own is measured (and in css/looks.css). */
   var FRAME = { zoom: 160, x: 60.6, y: 31.7 };
+  /** The head is measured on a canvas this many times smaller than the drawings. */
+  var HEAD_K = 4;
 
   /**
-   * Where the whole head is in a Bouletmaton's picture, as the circles'
-   * framing: {zoom, x, y} (background-size height and background-position,
-   * in %), a square around the head, hair, ears and hat with a little room.
-   * Measured from the drawings themselves, so a tall hat or big hair fits.
+   * The circles' framing for a head drawn alone on a see-through canvas `n`
+   * square, a quarter of the drawings' size: {zoom, x, y} (background-size
+   * height and background-position, in %), a square around the head, hair,
+   * ears and hat with a little room.
+   * @param {CanvasRenderingContext2D} g
+   * @param {number} [top] - where on the canvas it starts
+   */
+  function measure(g, n, top) {
+    var data, k = HEAD_K;
+    try { data = g.getImageData(0, top || 0, n, n).data; } catch (e) { return FRAME; }
+    var minX = n, minY = n, maxX = -1, maxY = -1, floor = Math.min(n, Math.ceil(HEAD_FLOOR / k));
+    for (var y = 0; y < floor; y++) for (var x = 0; x < n; x++) {
+      if (data[(y * n + x) * 4 + 3] < 40) continue;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    if (maxX < 0) return FRAME;
+    minX *= k; maxX = (maxX + 1) * k; minY *= k; maxY = (maxY + 1) * k;
+    var side = Math.min(600, Math.max(360, Math.max(maxX - minX, maxY - minY) * 1.16));
+    var round = function (v) { return Math.round(v * 100) / 100; };
+    var at = function (mid) { return round((mid - side / 2) / (SIDE - side) * 100); };
+    return { zoom: round(SIDE / side * 100), x: at((minX + maxX) / 2), y: at((minY + maxY) / 2) };
+  }
+
+  /**
+   * Where the whole head is in a Bouletmaton's picture, measured from the
+   * drawings themselves, so a tall hat or big hair fits (measure()).
    * @returns {Promise<{zoom:number, x:number, y:number}>}
    */
   function frame(code) {
@@ -217,26 +243,70 @@
       if (u) heads[u] = true;
     });
     return Promise.all(parts.map(function (l) { return load(l.url); })).then(function (imgs) {
-      var k = 4, n = Math.ceil(SIDE / k), c = document.createElement("canvas");
+      var k = HEAD_K, n = Math.ceil(SIDE / k), c = document.createElement("canvas");
       c.width = c.height = n;
       var g = c.getContext("2d"), x0 = (SIDE - W) / 2 / k;
       imgs.forEach(function (img, i) {
         if (img && heads[parts[i].url]) g.drawImage(img, x0, (SIDE - H + parts[i].dy) / k, (img.naturalWidth || W) / k, (img.naturalHeight || H) / k);
       });
-      var data;
-      try { data = g.getImageData(0, 0, n, n).data; } catch (e) { return FRAME; }
-      var minX = n, minY = n, maxX = -1, maxY = -1, floor = Math.min(n, Math.ceil(HEAD_FLOOR / k));
-      for (var y = 0; y < floor; y++) for (var x = 0; x < n; x++) {
-        if (data[(y * n + x) * 4 + 3] < 40) continue;
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
-      }
-      if (maxX < 0) return FRAME;
-      minX *= k; maxX = (maxX + 1) * k; minY *= k; maxY = (maxY + 1) * k;
-      var side = Math.min(600, Math.max(360, Math.max(maxX - minX, maxY - minY) * 1.16));
-      var round = function (v) { return Math.round(v * 100) / 100; };
-      var at = function (mid) { return round((mid - side / 2) / (SIDE - side) * 100); };
-      return { zoom: round(SIDE / side * 100), x: at((minX + maxX) / 2), y: at((minY + maxY) / 2) };
+      return measure(g, n);
+    });
+  }
+
+  // ─── Whole, from the server ──────────────────────────────────────────────
+  // A Bouletmaton is a dozen drawings, and the host limits how fast one
+  // visitor may ask: ten avatars were 160 requests. api/face.php stacks each
+  // one once and keeps it as a file (img/faces/), so an avatar is one request.
+  // Where that doesn't answer (no PHP, no GD, a refusal), the page stacks the
+  // drawings itself, as it does in the builder, where they're already here.
+
+  /** Goes up when a drawing changes (api/face.php FACE_VERSION). */
+  var DRAWN = 1;
+  var AT_ONCE = 4, AGAIN = 1500; // new ones are drawn as they're asked for: a few at a time; one more try after 1.5 s
+  var asking = 0, waiting = [], missed = 0;
+
+  /** One picture from the server, or null. */
+  function fetchWhole(url) {
+    return new Promise(function (ok) {
+      var img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = function () { ok(img); };
+      img.onerror = function () { ok(null); };
+      img.src = url;
+    });
+  }
+  /** Take a turn: `job` runs when fewer than AT_ONCE do. */
+  function inTurn(job) {
+    return new Promise(function (ok) { waiting.push(function () { job().then(ok); }); next(); });
+  }
+  function next() {
+    if (asking >= AT_ONCE || !waiting.length) return;
+    asking++;
+    waiting.shift()();
+  }
+
+  /**
+   * A code's finished picture and framing from the server: {canvas, face}, or
+   * null to draw it here. After two that didn't come, no more are asked for.
+   */
+  function whole(code, px) {
+    if (!isCode(code) || layers(code).every(function (l) { return images[l.url]; })) return Promise.resolve(null);
+    var url = BASE + "../faces/" + DRAWN + "/" + code + "-" + px + ".webp";
+    return inTurn(function () {
+      return (missed > 1 ? Promise.resolve(null) : fetchWhole(url)).then(function (img) {
+        if (img || missed > 1) return img;
+        return new Promise(function (ok) { setTimeout(ok, AGAIN); }).then(function () { return missed > 1 ? null : fetchWhole(url); });
+      }).then(function (img) { asking--; next(); return img; });
+    }).then(function (img) {
+      var n = Math.ceil(SIDE / HEAD_K);
+      if (!img || img.naturalWidth !== px || img.naturalHeight !== px + n) { missed++; return null; }
+      missed = 0;
+      var c = document.createElement("canvas"), h = document.createElement("canvas"), g = h.getContext("2d");
+      c.width = c.height = px;
+      c.getContext("2d").drawImage(img, 0, 0);
+      h.width = h.height = n;
+      g.drawImage(img, 0, -px);
+      return { canvas: c, face: measure(g, n) };
     });
   }
 
@@ -254,7 +324,9 @@
     px = bucket(px || 256);
     var key = code + "@" + px;
     if (!pictures[key]) {
-      pictures[key] = Promise.all([draw(code, px), frame(code).catch(function () { return FRAME; })]).then(function (both) {
+      pictures[key] = whole(code, px).then(function (w) {
+        return w ? [w.canvas, w.face] : Promise.all([draw(code, px), frame(code).catch(function () { return FRAME; })]);
+      }).then(function (both) {
         var c = both[0];
         return new Promise(function (ok) {
           var done = function (blob) {

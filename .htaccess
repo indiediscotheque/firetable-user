@@ -35,6 +35,10 @@ Options -Indexes
 # anything else under /music/ that isn't there has the host's own "not found".
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # An avatar that hasn't been drawn yet: api/face.php draws it and leaves the
+  # file at this address, so the next one asking gets it without PHP
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^img/faces/(\d{1,4})/([0-9.]{37,60})-(256|512)\.webp$ api/face.php?v=$1&c=$2&px=$3 [END]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^music/(?:new|charts|genres|djs|years|themes|artists)(?:/[A-Za-z0-9_-]{1,80}){0,2}/?$ - [R=404,END]
@@ -136,6 +140,15 @@ Options -Indexes
   # page's origin is "null" (the embedded stage in QueUp's sandboxed frame)
   <If "%{REQUEST_URI} =~ m#^/img/bouletmaton/#">
     Header always set Access-Control-Allow-Origin "*"
+  </If>
+  # An avatar whole (img/faces/, drawn by api/face.php the first time it's asked
+  # for, by the rewrite below): the same reader, and a file that never changes
+  # (its folder's number goes up when a drawing does)
+  <If "%{REQUEST_URI} =~ m#^/img/faces/\d+/[0-9.]+-(?:256|512)\.webp$#">
+    Header always set Access-Control-Allow-Origin "*"
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+    Header set Cache-Control "public, max-age=31536000, immutable"
+    Header unset Expires
   </If>
   # linked with ?cors=<n> (js/bouletmaton.js DRAWINGS), which goes up when one
   # changes: kept for a year. An avatar is a dozen of them, so asking again for
