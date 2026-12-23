@@ -422,7 +422,7 @@
             & .pe-count { font-size: 0.625rem; font-variant-numeric: tabular-nums; }
         }
         /* everyone else is behind the count (the people button) */
-        & :is(#pe-floorHead, #usersBot, #usersSuper, #usersMod, #usersRegular) { display: none; }
+        & :is(#pe-wait, #pe-floorHead, #usersBot, #usersSuper, #usersMod, #usersRegular) { display: none; }
         & #allUsers > #pe-djHead { padding-top: 0; }
         & #allUsers > div { align-items: center; }
         & #allUsers .prson {

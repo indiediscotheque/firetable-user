@@ -579,14 +579,8 @@
 							<span class="prsnName"></span>
 						</div>
 					</div>
-					<!-- the DJs in deck order, then everyone else; the headings show once there are DJs (js/people.js) -->
-					<h3 id="pe-djHead" class="pe-groupHead" hidden><span class="material-symbols-outlined" aria-hidden="true">headphones</span>On the decks <span class="pe-count"></span></h3>
-					<div id="usersDJs"></div>
-					<h3 id="pe-floorHead" class="pe-groupHead" hidden><span class="material-symbols-outlined" aria-hidden="true">group</span>On the floor</h3>
-					<div id="usersBot"></div>
-					<div id="usersSuper"></div>
-					<div id="usersMod"></div>
-					<div id="usersRegular">
+					<!-- until the list is drawn (js/people.js takes it away); of its own, so nothing already on show moves -->
+					<div id="pe-wait">
 						<div class="prson ft-skeleton" aria-hidden="true">
 							<div class="ft-avatar skel"></div>
 							<div class="prsnNameRole"><span class="prsnName skel" style="display:inline-block;width:5rem;height:0.75rem"></span></div>
@@ -600,6 +594,14 @@
 							<div class="prsnNameRole"><span class="prsnName skel" style="display:inline-block;width:4rem;height:0.75rem"></span></div>
 						</div>
 					</div>
+					<!-- the DJs in deck order, then everyone else; the headings show once there are DJs (js/people.js) -->
+					<h3 id="pe-djHead" class="pe-groupHead" hidden><span class="material-symbols-outlined" aria-hidden="true">headphones</span>On the decks <span class="pe-count"></span></h3>
+					<div id="usersDJs"></div>
+					<h3 id="pe-floorHead" class="pe-groupHead" hidden><span class="material-symbols-outlined" aria-hidden="true">group</span>On the floor</h3>
+					<div id="usersBot"></div>
+					<div id="usersSuper"></div>
+					<div id="usersMod"></div>
+					<div id="usersRegular"></div>
 				</div>
 				<!-- the radio's listeners by country and the guests (js/audience.js) -->
 				<div id="pe-audience" class="pe-audience" role="region" aria-label="Listening elsewhere" hidden></div>
