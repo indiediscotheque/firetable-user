@@ -627,15 +627,11 @@ firetable.discover = (function () {
     }
     // a page from search keeps its filled-in copy until the live one has its data
     if (D.prerendered) {
-      if (/class="d-loading"/.test(h)) return;
+      if (/class="d-loading"/.test(h) || (v === "home" && homeWaits())) return;
       D.prerendered = false;
     }
-    // The same page as is there (coming back from Live, the database sending
-    // what it sent before) isn't built again: rebuilding Home's hundreds of
-    // covers made the switch from Live slow, and lost the place on the page.
-    var same = h === el._drawn && el.firstChild, keep = !same && pressed(el);
-    if (!same) { el.innerHTML = h; el._drawn = h; }
-    if (keep && el.querySelector(keep)) el.querySelector(keep).focus({ preventScroll: true });
+    // only what isn't there already (js/discover-draw.js)
+    var same = !firetable.discoverDraw.page(el, h, v === "home");
     writeTitle(); // a page's name can arrive with its data
     if (!same && v === "genres" && !D.sub) layoutMap();
     if (!same && v === "djs" && D.sub) drawCards();
@@ -644,19 +640,11 @@ firetable.discover = (function () {
     firetable.ui.markSaved();
   }
 
-  // A control that draws the page again keeps the focus once it's drawn
-  // (Genres' Grid | Map and decades, Charts' period, steps and drop-downs, the
-  // other chips, a genre's radio on the map's card); it stays where it was on
-  // screen, so the page doesn't scroll to it
-  var REDRAWS = ["data-gview", "data-decade", "data-period", "data-step", "data-gtab", "data-djtab", "data-djsort", "data-layout", "data-more", "data-slug"];
-  /** The focused control in the page, as a selector that finds it again; null when it's none of those. */
-  function pressed(el) {
-    var a = document.activeElement;
-    if (!a || a === el || !el.contains(a) || !a.matches("button, select")) return null;
-    if (a.id) return "#" + CSS.escape(a.id);
-    var at = REDRAWS.filter(function (x) { return a.hasAttribute(x); })[0];
-    return at ? a.tagName.toLowerCase() + (a.classList.length ? "." + CSS.escape(a.classList[0]) : "") + "[" + at + '="' + CSS.escape(a.getAttribute(at)) + '"]' : null;
-  }
+  /** The page again, for something that arrived: once for all that arrive together. */
+  var drawSoon = firetable.discoverDraw.soon(function () { if (D.mode === "discover") renderBrowse(); });
+
+  /** Home's shelves from the library still to come: the filled-in Home stays until they're here, and changes once. */
+  function homeWaits() { return ["djs", "genres", "rising", "onThisDay/" + monthDay()].some(function (p) { return libData[p] === undefined; }); }
 
   /** A shelf on Home: the first few, and the rest a tap away. */
   function more(id, total, shown) {
@@ -812,7 +800,7 @@ firetable.discover = (function () {
   function libLoaded(path, val) {
     libData[path] = val;
     if (path === "djs") djIx = null;
-    if (D.mode === "discover") renderBrowse();
+    drawSoon();
     if (path === "djs" || /^(genre|dj|artist)\//.test(path)) renderSide();
   }
   function libWaiting(val, missing) {
@@ -1285,7 +1273,7 @@ firetable.discover = (function () {
     }
     return themeData[path];
   }
-  function themesLoaded() { if (D.mode === "discover") renderBrowse(); }
+  function themesLoaded() { drawSoon(); }
 
   // Fires earned (discover/fires, rebuilt daily by the bot): each DJ's fires
   // and most-fired songs; undefined while it loads, null when there are none
@@ -1637,8 +1625,6 @@ firetable.discover = (function () {
       return;
     }
     queue.back();
-    var old = el.querySelector(".d-sidebody");
-    var scroll = old && old.getAttribute("data-tab") === D.sideTab ? old.scrollTop : 0;
     chatBack();
     if (D.sideTab === "chat" && D.signedIn) {
       D.unread = 0;
@@ -1647,8 +1633,7 @@ firetable.discover = (function () {
       renderBar();
       return;
     }
-    el.innerHTML = '<div class="d-sidebody" data-tab="' + D.sideTab + '">' + sideTabs() + cratePanel() + "</div>";
-    if (scroll) el.querySelector(".d-sidebody").scrollTop = scroll;
+    firetable.discoverDraw.side(el, sideTabs() + cratePanel());
     renderBar();
     renderFull();
     firetable.ui.markSaved();
@@ -1919,7 +1904,7 @@ firetable.discover = (function () {
   // Home or Fresh is drawn (lazyPage). part is "page" or "shelf"; until it's here, rows loading
   function fresh(part) {
     var f = lazyPage("fresh-js", "js/discover-fresh.js", function () {
-      return firetable.discoverFresh({ card: card, loading: loading, emptyNote: emptyNote, head: head, djShown: djShown, setList: setList, state: function () { return D; }, render: renderBrowse });
+      return firetable.discoverFresh({ card: card, loading: loading, emptyNote: emptyNote, head: head, djShown: djShown, setList: setList, state: function () { return D; }, render: drawSoon });
     });
     return f ? f[part]() : part === "page" ? lazyWait("fresh-js", '<div class="d-headrow"><h2>Fresh</h2></div>') : "<section>" + loading() + "</section>";
   }
@@ -1930,7 +1915,7 @@ firetable.discover = (function () {
   var lazyMade = {}, lazyAsked = {}, lazyFailed = {};
   function lazyPage(meta, src, make) {
     if (lazyMade[meta]) return lazyMade[meta];
-    lazyAsked[meta] = lazyAsked[meta] || ftLazy.own(meta, src).then(function () { lazyMade[meta] = make(); }, function (err) { lazyAsked[meta] = null; lazyFailed[meta] = true; quiet(err); }).then(function () { if (D.mode === "discover") renderBrowse(); });
+    lazyAsked[meta] = lazyAsked[meta] || ftLazy.own(meta, src).then(function () { lazyMade[meta] = make(); }, function (err) { lazyAsked[meta] = null; lazyFailed[meta] = true; quiet(err); }).then(drawSoon);
     return null;
   }
   /** Its page meanwhile: rows loading under its heading, or what failed, with Try again (the next draw asks again). */
@@ -1953,7 +1938,7 @@ firetable.discover = (function () {
   function countdown() {
     return lazyPage("countdown-page-js", "js/discover-countdown.js", function () {
       return firetable.discoverCountdown({ esc: esc, ms: ms, n: n, hrefTo: hrefTo, db: db, quiet: quiet, loading: loading, emptyNote: emptyNote, failNote: failNote, factChips: factChips,
-        mosaic: mosaic, playAllButton: playAllButton, head: head, row: row, djShown: djShown, setList: setList, chartBar: chartBar, state: function () { return D; }, render: renderBrowse });
+        mosaic: mosaic, playAllButton: playAllButton, head: head, row: row, djShown: djShown, setList: setList, chartBar: chartBar, state: function () { return D; }, render: drawSoon });
     });
   }
 
@@ -2829,17 +2814,17 @@ firetable.discover = (function () {
     try { ftapi.watchFeed("history"); } catch (e) { /* signed out before the feeds exist */ } // the latest 25 plays, live (what last played, the full player's plays); recentTracks() asks for the last 100
     follow(db().ref("discover/new"), function (s) {
       D.data.new = s.val() || { tracks: [] };
-      if (D.view === "home" || D.view === "new") renderBrowse();
+      if (D.view === "home" || D.view === "new") drawSoon();
     });
     follow(db().ref("discover/chartIds/week"), function (s) {
       D.data.chartIds.week = s.val() || {};
       var wk = currentId("week");
       if (wk) loadChart("week", wk, true);
-      if (D.view === "charts" || D.view === "home") renderBrowse();
+      if (D.view === "charts" || D.view === "home") drawSoon();
     });
     ["month", "year"].forEach(function (p) {
       if (D.data.chartIds[p]) return; // read on an earlier visit (they change once a month, a year)
-      db().ref("discover/chartIds/" + p).once("value").then(function (s) { D.data.chartIds[p] = s.val() || {}; if (D.view === "charts") renderBrowse(); }, quiet);
+      db().ref("discover/chartIds/" + p).once("value").then(function (s) { D.data.chartIds[p] = s.val() || {}; if (D.view === "charts") drawSoon(); }, quiet);
     });
     // (the bot's public chat peek, discover/chat, isn't read: the chat is for members only)
     lockedTabs();
@@ -2866,7 +2851,7 @@ firetable.discover = (function () {
     var ref = db().ref("discover/charts/" + period + "/" + id);
     var got = function (s) {
       D.data.charts[key] = s.val() || null;
-      if (D.view === "charts" || (D.view === "home" && period === "week")) renderBrowse();
+      if (D.view === "charts" || (D.view === "home" && period === "week")) drawSoon();
     };
     if (live) { follow(ref, got); liveKeys[key] = true; }
     else ref.once("value").then(got, function () { D.data.charts[key] = null; renderBrowse(); });
@@ -3619,6 +3604,7 @@ firetable.discover = (function () {
       document.body.classList.add("ft-has-discover");
       D.newLayout = store.get("ft-new-layout", "grid") === "list" ? "list" : "grid";
       build();
+      firetable.discoverNav.watch(document.getElementById("dBrowse"));
       fullSoon();
       // Live's way in: the stage's full-screen button opens the full-screen player (it fills the screen from there)
       var fsBtn = document.getElementById("fullscreenBtn");
@@ -3796,13 +3782,13 @@ firetable.discover = (function () {
         var sig = firetable.utilities.usersSig();
         if (sig === browseUsers) return;
         browseUsers = sig;
-        if (D.mode === "discover" && /^(home|fresh|charts|recent)$/.test(D.view)) renderBrowse();
+        if (/^(home|fresh|charts|recent)$/.test(D.view)) drawSoon();
       }));
       // a play, or its genre arriving a moment later: tonight's rings on the sound map
       ftapi.events.on("editedHistory", firetable.utilities.oncePerFrame(function () { setTimeout(mapMarks, 0); }));
       ["newHistory", "olderHistory"].forEach(function (ev) { ftapi.events.on(ev, firetable.utilities.oncePerFrame(function () {
         setTimeout(mapMarks, 0);
-        if (D.mode === "discover" && (D.view === "recent" || D.view === "home")) renderBrowse();
+        if (D.view === "recent" || D.view === "home") drawSoon();
         renderFull(); // the song's plays
       })); });
       // the room's tempo (room.js sets --beat first) and theme, for the full player
@@ -3860,7 +3846,7 @@ firetable.discover = (function () {
     /** For tests: act as signed in or out without a real sign-in. */
     testSignedIn: signedIn,
     /** The bottom tab bar follows Live's tabs too (firetable.nav.apply). */
-    renderTabs: function () { renderTabs(); }, redraw: function () { if (D.mode === "discover") renderBrowse(); }, // (a tag fix arrived: js/discover-fixes.js)
+    renderTabs: function () { renderTabs(); }, redraw: drawSoon, // (a tag fix arrived: js/discover-fixes.js)
     /** For tests: what's on screen. */
     /** The page showing, as the words after # ("#discover/genres/house", "#live"), whatever its address looks like. */
     address: function () { return addressFor(); },

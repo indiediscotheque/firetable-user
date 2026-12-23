@@ -20,6 +20,10 @@
  *    refused (it limits how fast one address may ask) asked for again.
  * 6. html.known on a device someone has signed in on, or has put Discover's
  *    "what this place is" away on, so it isn't painted there and taken back.
+ * 7. The home page's Discover, filled in when it was built (<html data-home>,
+ *    tools/plain-pages.mjs), from the first paint for whoever gets Discover
+ *    (js/discover.js init decides the same), with its large cover fetched
+ *    first. Without it a visitor saw Live's empty stage until every script had run.
  * Runs before storage.js, so it reads localStorage itself.
  */
 
@@ -213,4 +217,33 @@ var ftPopout = (function () {
   try { // the same two as js/discover-tabs.js intro()
     if (localStorage.getItem("ft-has-account") || localStorage.getItem("firetableIntro") === "0") document.documentElement.classList.add("known");
   } catch (e) { /* storage blocked: shown */ }
+})();
+
+// ── 7. Discover, on the home page ──
+(function () {
+  "use strict";
+  var root = document.documentElement, cover = root.getAttribute("data-home"), promo = root.getAttribute("data-promo");
+  if (cover === null || ftPopout || !window.MutationObserver) return;
+  var mode = null, account = true;
+  try {
+    mode = localStorage.getItem("ft-mode"); // js/discover.js MODE_KEY, as JSON
+    account = !!localStorage.getItem("ft-has-account");
+    if (promo && localStorage.getItem("ft-countdown-hidden") === promo) root.classList.add("promo-hid"); // js/countdown-stage.js HIDE_KEY
+  } catch (e) { return; /* storage blocked: as it was */ }
+  if (!/^#?(discover\/?)?$/.test(location.hash) || (mode ? mode !== '"discover"' : account)) return;
+  if (cover) {
+    var l = document.createElement("link");
+    l.rel = "preload";
+    l.as = "image";
+    l.href = cover;
+    l.setAttribute("fetchpriority", "high");
+    document.head.appendChild(l);
+  }
+  // <body> isn't here yet: the moment it is, before anything paints
+  var seen = new MutationObserver(function () {
+    if (!document.body) return;
+    seen.disconnect();
+    document.body.classList.add("ft-discover");
+  });
+  seen.observe(root, { childList: true });
 })();

@@ -490,13 +490,14 @@ firetable.ui.keepFocusedFieldVisible = function () {
   // aside so the conversation has the screen (body.kb-chat, css/discover.css).
   // The keyboard is up when the chat box has focus and the visible area is well
   // short of the tallest it has been at this width (a turned phone starts again).
-  var tallest = 0, wide = 0;
+  // Phones only: measuring lays the page out, and each page of Discover moves the focus.
+  var tallest = 0, wide = 0, phone = window.matchMedia("(max-width: 639px)");
   var keyboard = function () {
-    var h = vv ? vv.height : window.innerHeight;
+    if (!phone.matches) { document.body.classList.remove("kb-chat"); return; }
+    var h = vv ? vv.height : window.innerHeight, el = document.activeElement;
     if (window.innerWidth !== wide) { wide = window.innerWidth; tallest = 0; }
     if (h > tallest) tallest = h;
-    var el = document.activeElement;
-    document.body.classList.toggle("kb-chat", !!el && el.id === "newchat" && wide < 640 && h < tallest - 120);
+    document.body.classList.toggle("kb-chat", !!el && el.id === "newchat" && h < tallest - 120);
   };
   var soon = function () {
     keyboard();
@@ -514,7 +515,7 @@ firetable.ui.keepFocusedFieldVisible = function () {
   });
   // a moment's grace: focus that comes straight back (the send button) doesn't flash the stage in
   document.addEventListener("focusout", function () { setTimeout(keyboard, 150); });
-  keyboard();
+  requestAnimationFrame(keyboard); // it measures: with the page's first layout, not one more while the scripts start
 };
 
 /**

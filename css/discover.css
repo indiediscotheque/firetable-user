@@ -331,7 +331,8 @@ body.ft-discover #discoverPage {
 @media only screen and (max-width: 639px) {
     #dBrowse .d-pagetext h1 { font-size: 1.6rem; }
 }
-#dBrowse .hist-track-title a { color: inherit; mix-blend-mode: normal; }
+#dBrowse :is(.hist-track-title, .fresh-track-title, .d-leadtitle) a { color: inherit; mix-blend-mode: normal; }
+.promo-hid #cd-promo[data-built] { display: none; } /* put away on this device (js/head.js) */
 .d-plainfoot { margin-top: var(--pad4); }
 
 /* Names that open their page: quiet until pointed at */
@@ -1104,7 +1105,7 @@ body.ft-discover #dSide #actualChat {
     body.ft-discover { --col-left: 15rem; }
     /* a visitor's: wide enough for the logo and their four (light mode,
        community, About, Log in) in one row */
-    body.ft-discover #mainGrid.login { --col-left: 18rem; }
+    :is(body.ft-discover #mainGrid.login, :root:not(.known) body.ft-discover #mainGrid.pre-auth) { --col-left: 18rem; }
     /* search is the column's own box, right under the header (as on a phone,
        and in the toolbar: css/rail.css) */
     body.ft-discover:not(.tt-skin, .ol-skin) #dSearchOpen { display: none; }
