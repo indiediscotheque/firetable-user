@@ -29,7 +29,7 @@ each part goes, first found wins:
      body under it carried up under the head's edge, so a head that moves
      never shows a hole.
 
-Avatars in RETIRED are left out of the set (the room keeps their place in
+Avatars in EXTRA (2075, the black cat) are kept as they are. Avatars in RETIRED are left out of the set (the room keeps their place in
 its classics, js/ttskin.js RETIRED, so nobody's own classic changes).
 
 Writes, for each avatar, one sprite img/tt/av/<id>.webp: the front's whole
@@ -40,9 +40,10 @@ img/tt/avatars.json: per avatar, per side (f, b), the figure's box `w` x `h`
 head is drawn under the body. The front also has `x` (its whole picture in the
 sprite), `face` and `chin`. And the sprite's version (`v`, its hash, for its
 link). And the avatar picker's pages, img/tt/pick/<tier>-<n>.webp: one picture
-of PAGE fronts each, so a page of the picker is one request.
+of PAGE fronts each, in the picker's order (FIRST), so 16 of them are one request.
 
-    python3 tools/tt-avatars.py /tmp/tt-avatars --pages   # only the picker's pages and each avatar's tier
+    python3 tools/tt-avatars.py --pages   # only the order, each avatar's tier and the picker's pages (from the sprites: no archive needed)
+    python3 tools/tt-avatars.py --pages classic,winter   # the same, with only those tiers' pages drawn again
     python3 tools/tt-avatars.py /tmp/tt-avatars --chins   # measure each front's chin and face again
     python3 tools/tt-avatars.py /tmp/tt-avatars --review /tmp/review   # sheets of every side at rest, rocked and bobbed
     python3 tools/tt-avatars.py /tmp/tt-avatars --only 35,2001   # only these built again, the rest kept as they are
@@ -72,20 +73,22 @@ import urllib.request
 import numpy as np
 from PIL import Image
 
-ARGS = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] not in ("--review", "--only")]
+ARGS = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] not in ("--review", "--only", "--pages")]
 SRC = ARGS[0] if ARGS else "/tmp/tt-avatars"
 DC = ARGS[1] if len(ARGS) > 1 else "/tmp/deepcut"
 DC_HOST = "https://deepcut.live"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "img", "tt", "av")
 MANIFEST = os.path.join(ROOT, "img", "tt", "avatars.json")
-PAGE, CELL_W, CELL_H = 16, 100, 128  # the picker: 4 x 4 a page, at twice its size on screen
+PAGE, CELL_W, CELL_H = 16, 100, 128  # the picker: 16 a picture, each at about its size on screen
 FRONT_GAP = 36  # clear space after the front: a circle avatar's frame can reach past its edge
 GAP = 2  # transparent pixels between parts, so scaling never bleeds one into the next
 SIDES = (("f", "Front", "front"), ("b", "Back", "back"))
 # left out of the set (keep js/ttskin.js RETIRED the same): 25, a photo of a person's head
 # on a photo of their body, with no head or back of its own in the archive
 RETIRED = {"25"}
+# deepcut's own, with nothing in the archive to build it from: its sprite and entry are kept as they are
+EXTRA = {"2075"}
 
 
 def version(av):
@@ -539,8 +542,14 @@ def face(av, full, chin_row):
 
 # ─── building ────────────────────────────────────────────────────────────────
 
+# the picker's order: the ones everyone can start as and their look-alikes first, then by number, then the users' own
+FIRST = "1002 1 2 1003 3 4 34 5 6 1004 7 8 9 10 11 12 13 14 15 16 17 100 248 18 19 121 2075".split()
+
+
 def order(av):
-    return (0, int(av)) if av.isdigit() else (1, av)
+    if av in FIRST:
+        return (0, FIRST.index(av), "")
+    return (1, int(av), "") if av.isdigit() else (2, 0, av)
 
 
 def spans(text):
@@ -554,14 +563,14 @@ def spans(text):
 
 # The picker's tabs (js/ttavatars.js TIERS says which months the seasonal ones
 # are worn in, and that supermod is for supermods). Avatars named by a user's
-# id (hex) are specials; 2001-2074 are gold; anything not listed is a classic
+# id (hex) are specials; 2001-2074 are gold (2075 is a classic); anything not listed is a classic
 # (1002-1004 among them: three of the room's defaults, js/ttavatars.js DEFAULTS).
 TIERS = [
     ("supermod", spans("26, 35")),
     ("halloween", spans("62-74, 326-341")),
     ("thanksgiving", spans("78-86, 352-353")),
     ("holiday", spans("106-110, 113-119, 375-377, 406-410")),
-    ("winter", spans("104-105, 111-112, 400-405")),
+    ("winter", spans("104-105, 111-112, 120, 400-405")),
     ("special", spans("38-57, 59-61, 75-77, 87-99, 101-103, 122-217, 231-233, 235-247, 249-325, 342-351, 354-374, 378-399, 411-417")),
 ]
 
@@ -570,7 +579,7 @@ def tier(av):
     if not av.isdigit():
         return "special"
     n = int(av)
-    if n >= 2000:
+    if 2001 <= n <= 2074:
         return "gold"
     for t, ids in TIERS:
         if n in ids:
@@ -579,13 +588,14 @@ def tier(av):
 
 
 def retier():
-    """Each avatar's tier written again into the manifest (with --pages: no sprite is rebuilt)."""
+    """The manifest in the picker's order, each avatar's tier written again (with --pages: no sprite is rebuilt)."""
     with open(MANIFEST) as f:
-        manifest = json.load(f)
+        manifest = sorted(json.load(f), key=lambda rec: order(rec["id"]))
     for rec in manifest:
         rec["t"] = tier(rec["id"])
     with open(MANIFEST, "w") as f:
         json.dump(manifest, f, separators=(",", ":"))
+    return manifest
 
 
 def make(job):
@@ -692,32 +702,41 @@ def review_sheets(review, manifest, out, per=24):
         c.save(os.path.join(out, "review-%03d.png" % (n // per)))
 
 
-def pages(ids):
+def front(rec):
+    """An avatar's whole front, out of its sprite (it's first in it, clear space after)."""
+    im = Image.open(os.path.join(OUT, rec["id"] + ".webp")).convert("RGBA")
+    im = im.crop((0, 0, min(rec["f"]["body"][0], rec["f"]["head"][0]) - FRONT_GAP, im.height))
+    return im.crop((0, 0, im.width, im.getbbox()[3]))
+
+
+def pages(manifest, only=None):
     """The picker's pages: PAGE fronts in a row, each fitted into its cell, standing on its floor."""
     out = os.path.join(ROOT, "img", "tt", "pick")
     os.makedirs(out, exist_ok=True)
-    for f in os.listdir(out):
-        os.remove(os.path.join(out, f))
     by = {}
-    for av in ids:
-        by.setdefault(tier(av), []).append(av)
-    for t, avs in by.items():
-        for n in range(0, len(avs), PAGE):
+    for rec in manifest:
+        by.setdefault(rec["t"], []).append(rec)
+    keep = {"%s-%d.webp" % (t, n) for t, recs in by.items() for n in range((len(recs) + PAGE - 1) // PAGE)}
+    for f in set(os.listdir(out)) - keep:
+        os.remove(os.path.join(out, f))
+    for t, recs in by.items():
+        if only and t not in only:
+            continue
+        for n in range(0, len(recs), PAGE):
             sheet = Image.new("RGBA", (CELL_W * PAGE, CELL_H), (0, 0, 0, 0))
-            for k, av in enumerate(avs[n:n + PAGE]):
-                im = load(av, "FullFront")
+            for k, rec in enumerate(recs[n:n + PAGE]):
+                im = front(rec)
                 im.thumbnail((CELL_W - 4, CELL_H - 4), Image.LANCZOS)
                 sheet.paste(im, (k * CELL_W + (CELL_W - im.width) // 2, CELL_H - im.height - 2), im)
-            sheet.save(os.path.join(out, "%s-%d.webp" % (t, n // PAGE)), "WEBP", quality=86, method=6)
+            sheet.save(os.path.join(out, "%s-%d.webp" % (t, n // PAGE)), "WEBP", quality=90, method=6)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    ids = sorted({f[: -len("_FullFront.png")] for f in os.listdir(SRC) if f.endswith("_FullFront.png")} - RETIRED, key=order)
-    pages(ids)
     if "--pages" in sys.argv:
-        retier()
-        return
+        named = sys.argv[sys.argv.index("--pages") + 1:][:1]
+        return pages(retier(), set(named[0].split(",")) if named and not named[0].startswith("--") else None)
+    ids = sorted({f[: -len("_FullFront.png")] for f in os.listdir(SRC) if f.endswith("_FullFront.png")} - RETIRED - EXTRA, key=order)
     kept = {}
     if os.path.exists(MANIFEST) and "--chins" not in sys.argv:
         with open(MANIFEST) as f:
@@ -731,12 +750,16 @@ def main():
         by = {r["id"]: r for r in made}
         manifest = [by.get(r["id"], r) for r in old] + [r for r in made if r["id"] not in {o["id"] for o in old}]
     else:
+        with open(MANIFEST) as f:
+            extra = [r for r in json.load(f) if r["id"] in EXTRA]
         manifest, review = build(ids, deepcut(), kept, log)
+        manifest += extra
     with open(MANIFEST, "w") as f:
         json.dump(manifest, f, separators=(",", ":"))
     for av in os.listdir(OUT):
         if av[:-5] not in {r["id"] for r in manifest}:
             os.remove(os.path.join(OUT, av))
+    pages(retier())
     from collections import Counter
     print(len(manifest), "avatars,", len(log), "sides, each a head and a body:",
           ", ".join("%d from %s" % (n, how) for how, n in Counter(h for _, h in log).most_common()))

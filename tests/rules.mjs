@@ -310,6 +310,7 @@ try {
     firetable.tt.enter();
     for (let i = 0; i < 100 && !document.querySelector("#tt-pickGrid .tt-pickCell"); i++) await wait(100);
     document.querySelectorAll("#tt-pickGrid .tt-pickCell")[2].click();
+    document.getElementById("tt-pickWear").click(); // a press tries one on; this puts it on
     firetable.tt.openLaptop();
     document.querySelector('#tt-laptopEdit [data-add="e1faa9"]').click();
     document.querySelector('#tt-laptopEdit [data-lap="save"]').click();
