@@ -9,16 +9,19 @@
  * the avatar they picked on this device, else a random basic one. The radio
  * stream's listeners stand there too, the same way, as "Radio listener".
  *
- * Each member has a favourite spot from their id and takes the next free one
- * when it's taken, so their place stays put between visits; the guests fill
- * in after them, then the radio's listeners. Rows further back stand smaller.
+ * They stand as a crowd does: close to the stage and round its middle, in
+ * twos and threes with gaps between them, a few right at the front and a few
+ * hanging back; the gaps fill, and the crowd spreads, as more come. The rows
+ * are staggered, so nobody stands right behind someone. Everyone keeps the
+ * place they took for as long as the page is open: someone coming in or
+ * leaving never moves anyone. The guests fill in after the members, then the
+ * radio's listeners. Rows nearer the stage are further away, and smaller.
  *
  * Not in the page's scripts: js/lazy.js loads it just before js/ttskin.js.
  */
 firetable.ttFloor = (function () {
   "use strict";
 
-  var W = 1468; // the stage art's width (js/ttskin.js W): spots are in its units
   var GUEST = "guest:"; // a guest's place on the floor, "guest:1", "guest:2"…
   var YOU = "guest:you"; // you, a guest
   var RADIO = "guest:radio:"; // a radio listener's place, "guest:radio:1"… (a guest too: random, no card)
@@ -31,19 +34,45 @@ firetable.ttFloor = (function () {
     if (!SPOTS) SPOTS = makeSpots();
     return SPOTS;
   }
+
+  var ROWS = 7, ACROSS = 11; // every other row has one fewer, standing between the others
+  var GAPS = 38;             // of 100 places, how many stay empty while there's room
+
+  /**
+   * The floor's places, the same for everyone: x from -1 (the left) to 1, f
+   * from 0 (by the stage) to 1 (the front of the picture), s the size there.
+   * X and row are where that is in people, for how far apart things are.
+   */
   function makeSpots() {
-    // rows from the back (f 0) to the front (f 1): further back stands smaller
-    // sizes as deepcut's floor: the front row at the avatar's own size, the back row three quarters
-    var out = [], rows = [[0, 0.74, 14], [0.18, 0.79, 13], [0.37, 0.84, 13], [0.57, 0.89, 12], [0.78, 0.94, 11], [1, 1.0, 10]];
-    rows.forEach(function (r, ri) {
-      var n = r[2], span = 1180 - ri * 10;
+    var out = [];
+    for (var r = 0; r < ROWS; r++) {
+      var n = ACROSS - r % 2;
       for (var k = 0; k < n; k++) {
-        var x = W / 2 - span / 2 + span * (k + 0.5) / n + (ri % 2 ? 22 : -22);
-        var j = hash("spot" + ri + "." + k) >>> 0;
-        out.push({ x: Math.round(x + (j % 30) - 15), f: Math.max(0, Math.min(1, r[0] + (((j >>> 5) % 9) - 4) / 200)), s: r[1] });
+        var j = hash("place" + r + "." + k) >>> 0, x = (k - (n - 1) / 2) / ((ACROSS - 1) / 2);
+        var f = r / (ROWS - 1) + ((j >>> 7) % 9 - 4) / 160;
+        out.push({
+          x: Math.max(-1, Math.min(1, x + (j % 13 - 6) / 200)),
+          f: Math.max(0, Math.min(1, f)),
+          s: +(0.74 + 0.26 * r / (ROWS - 1)).toFixed(3),
+          X: x * 5, row: r,
+          gap: (j >>> 11) % 100 < GAPS
+        });
       }
-    });
+    }
     return out;
+  }
+
+  /**
+   * How little someone likes a place, in steps from the stage. Most want to
+   * be near the middle but not alone at the very front; one in six goes right
+   * to the front, one in seven hangs back; and everyone's taste differs a bit.
+   */
+  function dislike(id, i) {
+    var p = spots()[i], sort = (hash(id) >>> 0) % 100;
+    var taste = ((hash(id + "@" + i) >>> 0) % 100) / 50 + (p.gap ? 2.4 : 0) + Math.max(0, Math.abs(p.X) - 2.5) * 1.3; // the edges fill last
+    if (sort < 16) return Math.hypot(p.X * 0.65, p.row * 1.8) + taste;
+    if (sort >= 86) return Math.abs(p.row - 4.5) * 1.2 + Math.abs(p.X) * 0.9 + taste;
+    return Math.hypot(p.X * 0.65, p.row * 1.25) + (p.row ? 0 : 1.4) + taste;
   }
 
   function isGuest(id) { return typeof id === "string" && id.indexOf(GUEST) === 0; }
@@ -64,25 +93,49 @@ firetable.ttFloor = (function () {
     return out;
   }
 
+  var home = {}; // id -> the place they took, kept while the page is open (after they go too, until someone takes it)
+  var holder = {}; // place -> whose it is
+
+  /** Give `id` the free place they like best (one a guest stands in only when it's much better); -1 on a full floor. */
+  function choose(id, taken) {
+    var best = -1, least = Infinity;
+    for (var i = 0; i < spots().length; i++) {
+      if (taken[i]) continue;
+      var cost = dislike(id, i) + (!isGuest(id) && isGuest(holder[i]) ? 3 : 0);
+      if (cost < least) { best = i; least = cost; }
+    }
+    return best;
+  }
+
   /**
-   * Who stands where: the members (not at the decks, not blocked) by their
-   * favourite spots, then the guests in the spots left.
+   * Who stands where: the members (not at the decks, not blocked) where they
+   * were, then the ones who just came, then the guests in the places left.
    * @param {Object<string, boolean>} seats - the uids at the decks
-   * @returns {{ placed: Object<string, number>, overflow: number }} spot index by id, and how many didn't fit
+   * @returns {{ placed: Object<string, number>, overflow: number }} place by id, and how many didn't fit
    */
   function place(seats) {
-    var users = ftapi.users || {};
+    var users = ftapi.users || {}, taken = {}, placed = {}, left = 0;
     var members = Object.keys(users).filter(function (u) { return !seats[u] && users[u] && !(ftapi.blockedUsers && ftapi.blockedUsers[u]); }).sort();
-    var all = members.concat(guests());
-    var taken = {}, placed = {}, n = spots().length;
-    all.forEach(function (u) {
-      var at = hash(u) % n;
-      for (var t = 0; t < n && taken[at]; t++) at = (at + 1) % n;
-      if (taken[at]) return; // a full floor
-      taken[at] = true;
-      placed[u] = at;
+    var stand = function (id, i) {
+      if (holder[i] !== undefined && holder[i] !== id) delete home[holder[i]];
+      if (home[id] !== undefined && home[id] !== i) delete holder[home[id]];
+      home[id] = i;
+      holder[i] = id;
+      taken[i] = true;
+      placed[id] = i;
+    };
+    [members, guests()].forEach(function (list) {
+      var free = list.filter(function (id) {
+        if (home[id] === undefined || taken[home[id]]) return true;
+        stand(id, home[id]);
+        return false;
+      });
+      free.forEach(function (id) {
+        var i = choose(id, taken);
+        if (i < 0) left++; else stand(id, i);
+      });
     });
-    return { placed: placed, overflow: all.length - Object.keys(placed).length };
+    return { placed: placed, overflow: left };
   }
 
   return { spots: spots, YOU: YOU, isGuest: isGuest, isRadio: isRadio, guests: guests, place: place };

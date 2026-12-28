@@ -147,10 +147,10 @@ firetable.tt = (function () {
   /** The real theme, loaded and started (once). */
   function real() {
     if (!started) {
-      // what the theme needs first: the laptops' format, who wears what, the cat, the avatar picker, the floor, the sticker builder
+      // what the theme needs first: the laptops' format, who wears what, the cat, the avatar picker, the floor, the sticker builder, the stage, the speech bubbles
       started = Promise.all([ftLazy.own("tt-laptop-js", "js/ttlaptop.js"), ftLazy.own("tt-avatars-js", "js/ttavatars.js"),
         ftLazy.own("tt-cat-js", "js/ttcat.js"), ftLazy.own("tt-picker-js", "js/ttpicker.js"), ftLazy.own("tt-floor-js", "js/ttfloor.js"),
-        ftLazy.own("tt-stickers-js", "js/ttstickers.js")]).then(function () {
+        ftLazy.own("tt-stickers-js", "js/ttstickers.js"), ftLazy.own("tt-stage-js", "js/ttstage.js"), ftLazy.own("tt-say-js", "js/ttsay.js")]).then(function () {
         return ftLazy.own("tt-js", "js/ttskin.js");
       }).then(function () {
         if (firetable.tt === stub) throw new Error("js/ttskin.js didn't set up the theme");

@@ -33,12 +33,11 @@
 firetable.tt = (function () {
   "use strict";
 
-  var W = 1468; // the stage art's width: everything on it is placed in its units
-  var FLOOR = 715; // where the floor's first row stands; the rest spread down to the bottom of the room
   var SEATS = 4; // the bot's deck
   var AV = firetable.ttAvatars; // who may wear which avatar, and when (js/ttavatars.js, loaded first)
   var CAT = firetable.ttCat; // the cat, for DJs with the plays (js/ttcat.js, loaded first)
   var CROWD = firetable.ttFloor; // the floor's spots, and who stands where, guests and radio listeners too (js/ttfloor.js, loaded first)
+  var STAGE = firetable.ttStage; // how much of the stage shows, the cover on its screen and in its lights (js/ttstage.js, loaded first)
   var picker = null; // the avatar picker (js/ttpicker.js, loaded first), made in build()
   var stickers = null; // the laptop sticker builder (js/ttstickers.js, loaded first), made in build()
   // Laptops and their stickers: the format they're kept in (js/ttlaptop.js, loaded first)
@@ -373,21 +372,10 @@ firetable.tt = (function () {
     }).join("") + "</span>";
   }
 
-  /**
-   * Scale the stage art to the room: the whole stage across (or as much as
-   * the height allows), and the floor reaching down to the bottom of the room
-   * however tall it is: the crowd's rows spread over it (--tt-fh).
-   */
+  /** The stage to the room's size (js/ttstage.js). */
   function fit() {
     var stage = $id("djStage");
-    if (!stage || !S.active) return;
-    var w = stage.clientWidth, h = stage.clientHeight;
-    var s = Math.min(w / W, h / 820);
-    var y = Math.max(0, Math.min(24, (h - 820 * s) / 2));
-    stage.style.setProperty("--tt-s", s.toFixed(4));
-    stage.style.setProperty("--tt-x", ((w - W * s) / 2).toFixed(1) + "px");
-    stage.style.setProperty("--tt-y", y.toFixed(1) + "px");
-    stage.style.setProperty("--tt-fh", Math.max(120, (h - y) / s - FLOOR - 40).toFixed(0) + "px");
+    if (stage && S.active) STAGE.fit(stage);
   }
 
   // ─── Drawing ──────────────────────────────────────────────────────────────
@@ -415,6 +403,9 @@ firetable.tt = (function () {
     var table = $id("tt-table");
     var list = djs();
     var active = firetable.displayedDjId;
+    // who plays next: the seat after the one playing, round to the first
+    var at = list.findIndex(function (d) { return d.id === active; });
+    var next = list.length > 1 && at !== -1 ? list[(at + 1) % list.length].id : null;
     var mine = list.some(function (d) { return d.id === ftapi.uid; });
     var fired = firetable.fireReactors || {};
     var keep = {};
@@ -458,13 +449,14 @@ firetable.tt = (function () {
         seat.querySelector(".tt-figwrap").appendChild(figure(seat.dataset.av, "f"));
       }
       seat.classList.toggle("tt-on", d.id === active);
+      seat.classList.toggle("tt-next", d.id === next);
       seat.classList.toggle("tt-fired", !!fired[d.id]);
       seat.classList.toggle("tt-self", d.id === ftapi.uid);
       // on deck but gone from the room (Live's "ghost"): dimmed, as Live dims them
       seat.classList.toggle("tt-ghost", !!(ftapi.users && typeof ftapi.users === "object" && !ftapi.users[d.id]));
       var st = firetable.people.status(d.id);
       seat.classList.toggle("tt-idle", st.away);
-      seat.querySelector(".tt-dj").setAttribute("aria-label", nameOf(d.id, d.name) + ", DJ" + (st.away ? ", " + st.label.toLowerCase() : ""));
+      seat.querySelector(".tt-dj").setAttribute("aria-label", nameOf(d.id, d.name) + ", DJ" + (d.id === active ? ", playing now" : d.id === next ? ", up next" : "") + (st.away ? ", " + st.label.toLowerCase() : ""));
       seat.querySelector(".tt-plays").textContent = firetable.people.plays(d.plays | 0, firetable.playlimit).shown; // the people list's words
     }
     // a DJ who left takes their menu with them
@@ -508,7 +500,7 @@ firetable.tt = (function () {
       }
       var st = firetable.people.status(u);
       el.setAttribute("aria-label", name + (you ? " (you)" : "") + (st.away ? ", " + st.label.toLowerCase() : ""));
-      el.style.cssText = "left:" + spot.x + "px;--f:" + spot.f.toFixed(3) + ";--d:" + spot.s + ";z-index:" + Math.round(10 + spot.f * 900) + ";animation-delay:" + el.style.animationDelay;
+      el.style.cssText = "--x:" + spot.x.toFixed(3) + ";--f:" + spot.f.toFixed(3) + ";--d:" + spot.s + ";z-index:" + Math.round(10 + spot.f * 900) + ";animation-delay:" + el.style.animationDelay;
       el.dataset.name = name + (you && guest ? " (you)" : "");
       el.classList.toggle("tt-fired", !!fired[u]);
       el.classList.toggle("tt-self", you);
@@ -561,88 +553,10 @@ firetable.tt = (function () {
     setLed("tt-line2", playing ? (artist ? title : "") : artist);
     $id("tt-board").classList.toggle("tt-playing", playing);
     var artUrl = $id("albumArt") && $id("albumArt").dataset.albumArtCurrent;
-    var art = playing && artUrl ? "url(" + JSON.stringify(abs(artUrl)) + ")" : "none";
-    ["tt-artL", "tt-artR"].forEach(function (id) {
-      var el = $id(id);
-      el.style.backgroundImage = art;
-      el.style.backgroundSize = el.style.backgroundPosition = "";
-    });
-    if (playing && artUrl) artTrackZoom(abs(artUrl));
+    STAGE.art(playing && artUrl ? abs(artUrl) : null);
     var link = $id("songlink");
     $id("tt-link").hidden = !playing || !link || !link.getAttribute("href");
     tick();
-  }
-
-  /**
-   * An art track (a still cover shown as a video) comes as a picture with flat
-   * bars on all four sides: the right screen zooms so the cover fills its
-   * height. Anything else (a video's frame, square art) stays as it is. One
-   * look per picture, at a 96-pixel copy, kept.
-   */
-  var ART = { seen: {} };
-  var SCREEN_W = 302, SCREEN_H = 239; // .tt-screenart's size, in the stage's units
-  function artTrackZoom(url) {
-    var apply = function (box) {
-      var el = $id("tt-artR");
-      if (!box || !el || el.style.backgroundImage.indexOf(url) === -1) return;
-      var k = SCREEN_H / box.ch;
-      el.style.backgroundSize = (box.iw * k).toFixed(1) + "px " + (box.ih * k).toFixed(1) + "px";
-      el.style.backgroundPosition = (SCREEN_W / 2 - (box.cx + box.cw / 2) * k).toFixed(1) + "px " + (SCREEN_H / 2 - (box.cy + box.ch / 2) * k).toFixed(1) + "px";
-    };
-    if (url in ART.seen) return apply(ART.seen[url]);
-    var img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = function () {
-      var box = null;
-      try { box = coverBox(img); } catch (e) { /* the picture can't be read: leave it as it is */ }
-      ART.seen[url] = box;
-      apply(box);
-    };
-    img.onerror = function () { ART.seen[url] = null; };
-    img.src = url;
-  }
-  /** The cover inside a picture with flat bars round it, in the picture's pixels; null when it isn't one. */
-  function coverBox(img) {
-    var w = 96, h = Math.max(1, Math.round(96 * img.naturalHeight / img.naturalWidth));
-    var c = document.createElement("canvas");
-    c.width = w; c.height = h;
-    var x = c.getContext("2d", { willReadFrequently: true });
-    x.drawImage(img, 0, 0, w, h);
-    var px = x.getImageData(0, 0, w, h).data;
-    var lum = function (i) { return px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; };
-    // a line is a bar when it's all one colour, and the colour of the edge's outermost line
-    // (a cover's own flat background, say green inside black bars, isn't a bar)
-    var line = function (from, to, step) {
-      var n = 0, s = 0, s2 = 0, rgb = [0, 0, 0];
-      for (var i = from; i < to; i += step) {
-        var l = lum(i); s += l; s2 += l * l; n++;
-        rgb[0] += px[i]; rgb[1] += px[i + 1]; rgb[2] += px[i + 2];
-      }
-      var mean = s / n;
-      return { flat: s2 / n - mean * mean < 60, rgb: [rgb[0] / n, rgb[1] / n, rgb[2] / n] };
-    };
-    var strip = function (at, from, to, step) {
-      var edge = at(from);
-      if (!edge.flat) return from;
-      var i = from;
-      while (i !== to) {
-        var l = at(i);
-        if (!l.flat || l.rgb.some(function (v, c) { return Math.abs(v - edge.rgb[c]) > 24; })) break;
-        i += step;
-      }
-      return i;
-    };
-    var row = function (y) { return line(y * w * 4, (y + 1) * w * 4, 4); };
-    var top = strip(row, 0, h - 1, 1);
-    var bottom = strip(row, h - 1, top, -1);
-    var col = function (xx) { return line((top * w + xx) * 4, ((bottom + 1) * w + xx) * 4, w * 4); };
-    var left = strip(col, 0, w - 1, 1);
-    var right = strip(col, w - 1, left, -1);
-    var cw = right - left + 1, ch = bottom - top + 1;
-    // bars at the sides, each a good part of the width, round something about square: a cover
-    if (left < w * 0.08 || w - 1 - right < w * 0.08 || ch < h * 0.3 || cw / ch < 0.75 || cw / ch > 1.35) return null;
-    var f = img.naturalWidth / w;
-    return { iw: img.naturalWidth, ih: img.naturalHeight, cx: left * f, cy: top * f, cw: cw * f, ch: ch * f };
   }
 
   function setLed(id, text) {
@@ -1119,6 +1033,7 @@ firetable.tt = (function () {
     menu.setAttribute("aria-label", nameOf(d.id, d.name));
     menu.style.setProperty("--i", seat.style.getPropertyValue("--i"));
     menu.hidden = false;
+    STAGE.fitMenu(menu);
     M.uid = d.id;
     document.querySelectorAll("#tt-table .tt-seat.tt-menu").forEach(function (s) { s.classList.remove("tt-menu"); });
     seat.classList.add("tt-menu");
@@ -1227,6 +1142,7 @@ firetable.tt = (function () {
     ["tableChanged", "usersChanged", "spotlightStateChanged", "newSong", "danceStateChanged", "playLimitChanged", "loggedIn", "loggedOut", "banListChanged", "audienceChanged"].forEach(function (ev) {
       ftapi.events.on(ev, function () { setTimeout(again, 0); });
     });
+    firetable.ttSay.init(function () { return S.active; }); // what's said in chat, over their heads (js/ttsay.js)
     AV.onLearn(function () { setTimeout(again, 0); }); // the pick of someone not in the room arrived
     CAT.onChange(function () { setTimeout(again, 0); }); // the room's history arrived: who has a cat's plays
     apply();
@@ -1247,8 +1163,6 @@ firetable.tt = (function () {
     openLaptop: function () { if (S.active) openLaptop(); },
     isOn: function () { return S.active; },
     // for the tests
-    _avatarOf: avatarOf,
-    _coverBox: coverBox,
-    _spots: CROWD.spots().length
+    _avatarOf: avatarOf
   };
 })();
