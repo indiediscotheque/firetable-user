@@ -317,16 +317,15 @@ firetable.ui.setupRoomEvents = function () {
     roomText("lastPlay", data.adamData.last_play ? playLine("last", data.adamData.last_play, data.adamData.last_play_dj) : "");
     roomText("firstPlay", data.adamData.first_play ? playLine("first", data.adamData.first_play, data.adamData.first_play_dj) : "");
 
-    var doTheScrollThing = firetable.utilities.isChatPrettyMuchAtBottom();
     roomText("playCount", showPlaycount ? playCountLabel(data.adamData) : "");
     // the song's original release (js/np-release.js, loaded with the first one there is)
     var rel = data.adamData.release || null;
     if (rel || firetable.npRelease) ftLazy.own("np-release-js", "js/np-release.js").then(function () {
       if (firetable.npRelease && firetable.song && firetable.song.cid === data.cid) firetable.npRelease.render(rel);
     }, function () { /* the line waits for the next song */ });
+    // (the chat follows the line as it grows: js/state.js)
     setNowPlayingLine(data.cid, 'DJ <strong>' + nowPlayingText(nicename) + '</strong> started playing <strong>' + nowPlayingText(data.adamData.track_name) + '</strong> by <strong>' +
       nowPlayingText(data.adamData.artist) + '</strong>' + (showPlaycount ? '<br/>' + playedSentence(data.adamData) : ''));
-    if (doTheScrollThing) firetable.utilities.scrollToBottom();
   });
 
   // ── The bar's facts about the room's song: its year, its plays (js/bar-facts.js, with the first song) ──

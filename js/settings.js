@@ -227,9 +227,7 @@ firetable.ui = firetable.ui || {};
       byId("actualChat").classList.toggle("avatarsOff", !this.checked);
     });
     keepToggle('showSongAnnouncementsToggle', STORAGE.showSongAnnouncements, 'showSongAnnouncements', function () {
-      var wasAtBottom = firetable.utilities.isChatPrettyMuchAtBottom(); // before the chat changes
-      firetable.ui.applySongAnnouncementVisibility();
-      if (this.checked && wasAtBottom) firetable.utilities.scrollToBottom();
+      firetable.ui.applySongAnnouncementVisibility(); // (the chat stays at its end: js/state.js)
     });
     keepToggle('desktopNotifyMentionsToggle', STORAGE.notifyMentions, 'desktopNotifyMentions', function () {
       if (this.checked && typeof Notification !== "undefined" && Notification.permission !== "granted") Notification.requestPermission();
@@ -293,9 +291,7 @@ firetable.ui = firetable.ui || {};
     var density = byId('densityPicker');
     if (density) {
       density.addEventListener('change', function () {
-        var wasAtBottom = firetable.utilities.isChatPrettyMuchAtBottom();
         localStorage[STORAGE.density] = firetable.ui.applyDensity(this.value);
-        if (wasAtBottom) firetable.utilities.scrollToBottom();
       });
     }
   }
