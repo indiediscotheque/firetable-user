@@ -204,12 +204,7 @@ firetable.version = "01.12.08";
 /** Native scroll container wrapper preserving the legacy chatScroll API shape. */
 var chatScrollElement = document.getElementById('chatsWrap');
 var chatScroll = chatScrollElement ? {
-  el: chatScrollElement,
-  contentEl: chatScrollElement,
-  contentWrapperEl: chatScrollElement,
-  getScrollElement: function () {
-    return chatScrollElement;
-  }
+  contentWrapperEl: chatScrollElement
 } : null;
 
 /**
@@ -219,29 +214,48 @@ var chatScroll = chatScrollElement ? {
  * user scrolling away (wheel, touch, keys, scrollbar drag) unpins it; reaching
  * the bottom again re-pins it. Scrolls the user didn't make (layout clamping,
  * scroll anchoring, a panel being re-shown) never unpin it.
+ *
+ * "At the bottom" allows 25px, so a touch of the wheel or trackpad left the last
+ * line cut in half; and in Firefox a wheel's glide ends where the bottom was when
+ * it began, under a line that landed meanwhile. So once the chat has come to rest
+ * at the bottom, or at the one it was aimed at, it goes all the way down.
  */
 var chatPinned = true;
 
 if (chatScroll) {
   (function () {
-    var wrap = chatScroll.getScrollElement();
-    var content = document.getElementById('chats') || wrap;
+    var wrap = chatScrollElement;
+    var content = document.getElementById('chats');
     var lastIntent = 0;
+    var aimedEnd = 0;      // the lowest scrollTop there was when the user last scrolled
+    var lastTop = wrap.scrollTop;
     var pointerDown = false;
+    var resting = 0;
     var NAV_KEYS = /^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/;
 
-    var markIntent = function () { lastIntent = Date.now(); };
+    var markIntent = function () {
+      lastIntent = Date.now();
+      aimedEnd = wrap.scrollHeight - wrap.clientHeight;
+    };
     var userIsScrolling = function () { return pointerDown || Date.now() - lastIntent < 1000; };
     var ready = function () { return firetable.utilities && firetable.utilities.scrollToBottom; };
+    var settle = function (ms) { clearTimeout(resting); resting = setTimeout(rest, ms); };
     var repin = function () {
-      if (chatPinned && ready()) firetable.utilities.scrollToBottom();
+      if (!chatPinned || !ready()) return;
+      firetable.utilities.scrollToBottom();
+      settle(150);
+    };
+    // Nothing moves any more: the rest of the way down, if it stopped at the bottom (or where that was)
+    var rest = function () {
+      if (pointerDown || !wrap.clientHeight || firetable.utilities.chatDistanceFromBottom() <= 1) return;
+      if (chatPinned || (Date.now() - lastIntent < 3000 && wrap.scrollTop >= aimedEnd - 25)) firetable.utilities.scrollToBottom();
     };
 
     wrap.addEventListener('wheel', markIntent, { passive: true });
     wrap.addEventListener('touchstart', markIntent, { passive: true });
     wrap.addEventListener('touchmove', markIntent, { passive: true });
     wrap.addEventListener('pointerdown', function () { pointerDown = true; markIntent(); }, { passive: true });
-    var release = function () { if (pointerDown) { pointerDown = false; markIntent(); } };
+    var release = function () { if (pointerDown) { pointerDown = false; markIntent(); settle(150); } };
     window.addEventListener('pointerup', release, { passive: true });
     window.addEventListener('pointercancel', release, { passive: true });
     document.addEventListener('keydown', function (e) {
@@ -251,24 +265,24 @@ if (chatScroll) {
     wrap.addEventListener('scroll', function () {
       // Hidden/collapsed panel: nothing to measure
       if (wrap.clientHeight === 0 || !ready()) return;
+      var up = wrap.scrollTop < lastTop;
+      lastTop = wrap.scrollTop;
+      // Going up, wait longer: slow small steps must add up to leaving the bottom
+      settle(up ? 700 : 150);
       if (firetable.utilities.chatDistanceFromBottom() <= 25) {
         chatPinned = true;
         firetable.utilities.showMoreChats(false);
       } else if (userIsScrolling()) {
-        chatPinned = false;
+        if (up) chatPinned = false; // (not up: a line landed under them, and rest() follows it)
       } else {
         repin(); // moved by layout, not the user: stay on the newest message
       }
     }, { passive: true });
 
-    if (typeof ResizeObserver !== 'undefined') {
-      var ro = new ResizeObserver(repin);
-      ro.observe(wrap);
-      ro.observe(content);
-    }
-    if (typeof MutationObserver !== 'undefined') {
-      new MutationObserver(repin).observe(content, { childList: true, subtree: true, characterData: true });
-    }
+    var ro = new ResizeObserver(repin);
+    ro.observe(wrap);
+    ro.observe(content);
+    new MutationObserver(repin).observe(content, { childList: true, subtree: true, characterData: true });
     // Inline images, avatars and emoji: load/error don't bubble, so capture them
     wrap.addEventListener('load', repin, true);
     wrap.addEventListener('error', repin, true);
