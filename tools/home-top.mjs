@@ -70,8 +70,10 @@ export function promo(i, now, esc) {
   const zone = time.filter((p) => p.type === "timeZoneName").map((p) => p.value).join("");
   const clockAt = time.filter((p) => p.type !== "timeZoneName").map((p) => p.value).join("").trim();
   const after = phase === "after";
+  // "Tonight" only on the show's own day there: the "day" stage starts 36 hours out
+  const dayOf = (ms) => at({ month: "numeric", day: "numeric" }).format(new Date(ms));
   const w = after ? { k: "New Year's Eve " + i.year, x: `Number one, and all ${i.size}, with why each one is there.`, go: `See the ${i.year} list`, href: "#discover/countdown/" + i.year, m: String(i.year), d: String(i.size), facts: [] }
-    : { k: phase === "day" ? "Tonight" : "New Year's Eve · " + part({ weekday: "long" }), go: "How the list is made", href: "countdown/", m: part({ month: "short" }), d: part({ day: "numeric" }),
+    : { k: phase === "day" ? (dayOf(now) === dayOf(i.start) ? "Tonight" : "Tomorrow") : "New Year's Eve · " + part({ weekday: "long" }), go: "How the list is made", href: "countdown/", m: part({ month: "short" }), d: part({ day: "numeric" }),
       x: phase === "day" ? "Live in the room and on the radio, counted down to number one at midnight."
         : `The ${i.size} songs this room's DJs have loved most${i.since ? " since " + i.since : ""}, counted down live in the room and on the radio. Every DJ who ever played a song is one vote for it.`,
       facts: [[String(i.size), "songs"], [clockAt, "starts" + (zone ? " · " + zone : "")], ["Midnight", "number one"]] };

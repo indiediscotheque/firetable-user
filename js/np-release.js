@@ -214,6 +214,6 @@ firetable.npRelease = (function () {
 
   return {
     render: render, fit: fit, forSong: forSong, recordFor: recordFor, shownOf: shownOf, whole: whole, FIELDS: FIELDS,
-    artistKey: artistKey, countryOf: countryOf, artistFlag: artistFlag, country: country
+    artistKey: artistKey, countryOf: countryOf, artistFlag: artistFlag, country: country, flagInto: flagInto, CC: CC
   };
 })();

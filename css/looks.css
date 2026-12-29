@@ -2148,7 +2148,6 @@ html[data-avatars="pixel-art"] {
     margin-bottom: auto;
     margin-right: var(--pad5);
     padding: var(--pad4) 0 2.5rem var(--pad4);
-    transition: gap 300ms ease;
     /* Its box lies over the stage (a layer of its own, under this one), and
        its empty lower part over the stage's lower left, where Listen live and
        "You're not listening live" are: only the cover and the words take a
@@ -2223,6 +2222,21 @@ body.screen:not(.yt-stalled) #albumArt {
 body.screen:not(.yt-stalled) #nowplaying {
     gap: 0;
 }
+
+/* While the room's video plays, nothing is written over it (the owner, December
+   29, 2026): the player bar has the song's title, artist, year and plays
+   (js/bar-facts.js), and its title opens About this song, with the rest (first
+   and last played and by whom, the album, the label, the tempo). With the video
+   up or stalled, another song in your ears or the sound held back, the card is
+   the stage's picture again. The email theme's message is the card itself. */
+#nowplaying { transition: gap 300ms ease, opacity 300ms ease, visibility 0s; }
+body.screen[data-pb="live"]:not(.yt-stalled, .pb-elsewhere, .ol-skin) #nowplaying {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 300ms ease, visibility 0s 300ms;
+}
+/* (it, and what's in it, takes no tap while it fades) */
+body.screen[data-pb="live"]:not(.yt-stalled, .pb-elsewhere, .ol-skin) #nowplaying > * { pointer-events: none; }
 
 #npText {
     display: flex;

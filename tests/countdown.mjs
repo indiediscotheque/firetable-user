@@ -69,7 +69,7 @@ try {
   await page.click("#cd-promoHide");
   check(!(await page.$("#cd-promo")), "Hide takes the card away");
 
-  console.log("-- December's last 14 days: the note on the stage, a calendar page and the show's name");
+  console.log("-- December's last 14 days: the note in Live, with the room's theme (off the stage since December 29, 2026)");
   await put("/countdown/info", info({ start: now + 5 * DAY, midnight: now + 5 * DAY + 7 * HOUR }));
   await page.evaluate(() => { location.hash = "#live"; });
   await page.waitForSelector("#cd-pillWrap:not([hidden])", { timeout: 20000 }).catch(() => {});
@@ -78,12 +78,12 @@ try {
   check(await text("#cd-pillText") === "The Indie Discotheque 100", "and the show's name: " + await text("#cd-pillText"));
   check(/^New Year's Eve, .+: The Indie Discotheque 100, number one at midnight$/.test(await page.$eval("#cd-pill", (e) => e.getAttribute("aria-label")).catch(() => "")), "the whole sentence for screen readers");
   const room = await page.evaluate(() => {
-    const p = document.getElementById("cd-pillWrap").getBoundingClientRect(), s = document.getElementById("djStage").getBoundingClientRect(), np = document.getElementById("npText").getBoundingClientRect();
-    return { right: s.right - p.right, top: p.top - s.top, clear: np.right <= p.left };
+    const at = (id) => document.getElementById(id).getBoundingClientRect(), p = at("cd-pillWrap"), s = at("djStage"), t = at("themePill"), text = at("cd-pillText");
+    return { home: document.getElementById("cd-pillWrap").parentNode.id, off: p.right <= s.left || p.left >= s.right || p.top >= s.bottom || p.bottom <= s.top, under: p.top >= t.bottom - 1, shown: text.width > 0 && p.left >= 0 };
   });
-  check(room.right < 30 && room.top < 80, "top right of the stage, where the show's card will be: " + JSON.stringify(room));
-  check(room.clear, "the song's words stop short of it");
-  await shot("1-stage-week", "#djStage");
+  check(room.home === "themeSlot" && room.under && room.shown, "a section of the left column, under the theme: " + JSON.stringify(room));
+  check(room.off, "and nothing of it over the stage");
+  await shot("1-live-week");
   const tt = await page.evaluate(async () => {
     firetable.tt.enter();
     for (let i = 0; i < 80 && !document.body.classList.contains("cd-tt-note"); i++) await new Promise((r) => setTimeout(r, 100));
@@ -96,7 +96,7 @@ try {
     return out;
   });
   check(tt.parent === "mainGrid" && tt.below, "the Turntable theme: the right column's header, its panel under it: " + JSON.stringify(tt));
-  check(/number one at midnight/.test(tt.sub) && tt.back === "cd-stage", "with a second line there; and back on the stage after");
+  check(/number one at midnight/.test(tt.sub) && tt.back === "themeSlot", "with a second line there; and back with the theme after");
 
   console.log("-- the day: when it starts, then the decks held");
   await put("/countdown/info", info({ start: now + 20 * 60000, midnight: now + 7 * HOUR }));

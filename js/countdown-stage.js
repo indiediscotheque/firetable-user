@@ -3,13 +3,16 @@
  * js/countdown-watch.js only when there's a countdown around).
  *
  *   - The promo: a card atop Discover's Home from when the bot puts the plan
- *     together in December, and in December's last 14 days a note on the stage,
- *     top right where the show's card will be: a little calendar page with
- *     its date (Dec 31) and the show's name, then on the day when it starts,
- *     then "starts in" by the second for the last half hour. Both link to the
+ *     together in December, and in December's last 14 days a note in Live,
+ *     right after the room's theme and wherever that is (inside #themeSlot,
+ *     js/theme-slot.js; the owner, December 29, 2026: it had been on the stage,
+ *     over the video): a section of the left column with the show's name, its
+ *     date and when it starts; a little calendar page (Dec 31) beside the theme
+ *     on a phone and in the folded column. Then on the day when it starts, then
+ *     "starts in" by the second for the last half hour. Both link to the
  *     list's page (countdown/). In the Turntable theme the note is the right
- *     column's header instead, over its tabs' panels (the room is all stage
- *     art there). Each can be hidden, until the next stage of it
+ *     column's header instead, over its tabs' panels, and in the email theme
+ *     it's on the stage. Each can be hidden, until the next stage of it
  *     (the day, live, after). A week after number one they're gone, with
  *     nobody taking them down.
  *   - While it's on: a card with the song's place, big; "of 100", how it moved
@@ -33,7 +36,7 @@
 firetable.countdownStage = (function () {
   "use strict";
   var HOUR = 3600000;
-  var STAGE_DAYS = 14; // the stage's note: December's last 14 days (Discover's card has all of December)
+  var STAGE_DAYS = 14; // Live's note: December's last 14 days (Discover's card has all of December)
   var S = { info: null, song: null, el: null, timer: null, said: "", party: null, started: false, hiddenNow: "", watched: null, cssReady: false, fade: null, faded: false };
   var byId = function (id) { return document.getElementById(id); };
   var calm = function () { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; };
@@ -66,7 +69,7 @@ firetable.countdownStage = (function () {
     el.insertAdjacentHTML("beforeend",
       '<div class="cd-pill" id="cd-pillWrap" hidden><a id="cd-pill" href="countdown/" target="_blank" rel="noopener">' +
       '<span class="cd-cal" id="cd-pillCal" aria-hidden="true"><span class="cd-calTop" id="cd-pillMonth"></span><span class="cd-calDay" id="cd-pillDay"></span></span>' +
-      '<span class="cd-pillWords"><span class="cd-pillText" id="cd-pillText"></span><span class="cd-pillSub" id="cd-pillSub"></span></span></a>' +
+      '<span class="cd-pillWords"><span class="cd-pillKicker" id="cd-pillKicker"></span><span class="cd-pillText" id="cd-pillText"></span><span class="cd-pillSub" id="cd-pillSub"></span></span></a>' +
       '<button type="button" class="cd-pillHide" id="cd-pillHide" aria-label="Hide the countdown\'s note"><i class="material-symbols-outlined" aria-hidden="true">close</i></button></div>' +
       '<div class="cd-card" id="cd-card" hidden>' +
       '<p class="cd-show" id="cd-show"></p>' +
@@ -83,6 +86,7 @@ firetable.countdownStage = (function () {
       '<p class="cd-party-text" id="cd-party-text"></p></div>');
     stage.appendChild(el);
     S.el = el;
+    S.note = byId("cd-pillWrap");
     byId("cd-pillHide").addEventListener("click", function () { hide(); render(); });
     // a new width can move the note and the song's words: measure again
     var queued = false;
@@ -91,6 +95,19 @@ firetable.countdownStage = (function () {
       queued = true;
       requestAnimationFrame(function () { queued = false; renderPill(ftapi.now()); });
     });
+    // so does going in or out of the Turntable or the email theme (the body's classes)
+    var skin = skinOf();
+    new MutationObserver(function () {
+      if (skinOf() === skin) return;
+      skin = skinOf();
+      if (S.info) renderPill(ftapi.now());
+    }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  /** The room's look: "tt" (Turntable), "ol" (email), or "" (its own). */
+  function skinOf() {
+    var c = document.body.classList;
+    return c.contains("tt-skin") ? "tt" : c.contains("ol-skin") ? "ol" : "";
   }
 
   /** "3:12:45" or "4:05" */
@@ -118,6 +135,17 @@ firetable.countdownStage = (function () {
     return { m: f({ month: "short" }), d: f({ day: "numeric" }), long: f({ weekday: "long", month: "long", day: "numeric" }), weekday: f({ weekday: "long" }) };
   }
 
+  /** "Tonight" on the show's own day where its midnight is, "Tomorrow" the day before (the "day" stage starts 36 hours out). */
+  function dayWord(i, now) {
+    return calDate(now, i.tz).long === calDate(i.start, i.tz).long ? "Tonight" : "Tomorrow";
+  }
+
+  /** "Thu, Dec 31" where the show's midnight is */
+  function shortDay(ms, tz) {
+    var o = { weekday: "short", month: "short", day: "numeric" };
+    try { return new Intl.DateTimeFormat([], Object.assign({ timeZone: tz || undefined }, o)).format(new Date(ms)); } catch (e) { return new Intl.DateTimeFormat([], o).format(new Date(ms)); }
+  }
+
   /** How a song moved since last year, as the card shows it ("" when there's nothing to say). */
   function moveText(cd) {
     if (!cd || cd.first || cd.rehearsal || cd.bonus || cd.move == null) return "";
@@ -141,7 +169,7 @@ firetable.countdownStage = (function () {
 
   /**
    * Which stage of the promo it is: "early" (December: Discover's card),
-   * "soon" (from the 18th: the stage's note too), "day" (36 hours out),
+   * "soon" (from the 18th: Live's note too), "day" (36 hours out),
    * "live", "after" (a week), or "". Each is its own, so hiding one doesn't
    * hide the next.
    */
@@ -164,20 +192,21 @@ firetable.countdownStage = (function () {
   }
 
   /**
-   * The note on the stage: its calendar page (top: the month, or LIVE, or the
+   * The note in Live: its calendar page (top: the month, or LIVE, or the
    * year after; below: the day, or 100) and its words: the show's name, then
    * "Tonight 6:20 PM", "Starts in 12:34", "Live now" (between songs), the list
-   * after. The whole sentence is its label.
+   * after; a second line, and in the left column a heading (k) over them. The
+   * whole sentence is its label.
    */
   function pillText(i, now, phase) {
     var day = calDate(i.start, i.tz);
     if (phase === "soon") {
-      return { m: day.m, d: day.d, t: i.name, sub: "New Year's Eve · number one at midnight", full: "New Year's Eve, " + day.long + ": " + i.name + ", number one at midnight" };
+      return { m: day.m, d: day.d, t: i.name, sub: shortDay(i.start, i.tz) + " · " + wallClock(i.start, i.tz) + " · number one at midnight", full: "New Year's Eve, " + day.long + ": " + i.name + ", number one at midnight" };
     }
     if (phase === "day") {
-      var left = i.start - now;
+      var left = i.start - now, when = dayWord(i, now);
       return left < 30 * 60000 ? { m: day.m, d: day.d, t: "Starts in " + clockText(left), sub: i.name, full: i.name + " starts in " + clockText(left) }
-        : { m: day.m, d: day.d, t: "Tonight " + wallClock(i.start, i.tz), sub: i.name, full: i.name + ": tonight from " + wallClock(i.start, i.tz) + ", number one at midnight" };
+        : { m: day.m, d: day.d, t: when + " " + wallClock(i.start, i.tz), sub: i.name, full: i.name + ": " + when.toLowerCase() + " from " + wallClock(i.start, i.tz) + ", number one at midnight" };
     }
     if (phase === "live") return S.song && S.song.cd ? null : { m: "Live", d: day.d, t: "Live now", sub: i.name, full: i.name + " is live now" };
     if (phase === "after") return { m: String(i.year), d: String(i.size || 100), t: "The " + i.year + " list", sub: i.name, full: i.name + " " + i.year + ": see the whole list" };
@@ -185,27 +214,38 @@ firetable.countdownStage = (function () {
   }
 
   /**
-   * Where the note goes: the stage, or in the Turntable theme (not on a phone,
-   * where its panel is under the room) the right column's header, as an item
-   * of the page's grid; the column's panels start under it (css/countdown.css).
-   * Moved, never copied (its ids are the same either way).
-   * @returns {boolean} in the Turntable column
+   * Where the note goes: with the room's theme, inside #themeSlot after its
+   * pill, so it's wherever the theme is (js/theme-slot.js moves the two as one).
+   * In the Turntable theme (not on a phone, where its panel is under the room)
+   * it's the right column's header, as an item of the page's grid; the
+   * column's panels start under it (css/countdown.css). The stage has it on
+   * that phone, in the email theme, and while the theme is out of the page
+   * (signing in or out). Moved, never copied (its ids are the same either way).
+   * @returns {string} "tt" (the Turntable column), "theme" or "stage"
    */
-  function placeNote(wrap, on) {
-    var grid = byId("mainGrid"), body = document.body;
-    var tt = !!grid && body.classList.contains("tt-skin") && window.matchMedia("(min-width: 640px)").matches;
-    var home = tt ? grid : S.el;
-    if (home && wrap.parentNode !== home) home.insertBefore(wrap, tt ? null : home.firstChild);
+  function placeNote(wrap) {
+    var grid = byId("mainGrid"), slot = byId("themeSlot"), skin = skinOf();
+    var tt = !!grid && skin === "tt" && window.matchMedia("(min-width: 640px)").matches;
+    var at = tt ? "tt" : slot && !skin ? "theme" : "stage";
+    var home = tt ? grid : at === "theme" ? slot : S.el;
+    if (wrap.parentNode !== home) home.insertBefore(wrap, at === "stage" ? home.firstChild : null);
     wrap.classList.toggle("is-tt", tt);
-    var h = tt && on ? wrap.offsetHeight + "px" : "";
+    wrap.classList.toggle("is-theme", at === "theme");
+    return at;
+  }
+
+  /** The Turntable column's panels start under the note: its height, measured once its words are in. */
+  function measureNote(wrap, on) {
+    var body = document.body;
+    var h = on ? wrap.offsetHeight + "px" : "";
     body.classList.toggle("cd-tt-note", !!h);
     if (h) body.style.setProperty("--cd-note-h", h); else body.style.removeProperty("--cd-note-h");
-    return tt;
   }
 
   /**
-   * The song's words (#nowplaying) stop short of the note, as they do of the
-   * card: only where they'd reach it (on a phone they end before the DJ).
+   * With the note on the stage, the song's words (#nowplaying) stop short of
+   * it, as they do of the card: only where they'd reach it (on a phone they
+   * end before the DJ).
    */
   function makeRoom(wrap, on) {
     var body = document.body, np = byId("nowplaying");
@@ -222,14 +262,16 @@ firetable.countdownStage = (function () {
   }
 
   function renderPill(now) {
-    var i = S.info, wrap = byId("cd-pillWrap"), phase = promoPhase(i, now);
+    var i = S.info, wrap = S.note, phase = promoPhase(i, now);
     if (!wrap) return;
+    var at = placeNote(wrap); // first: its parts are looked up by id, and signing out can take them out of the page
     var text = phase && !hidden(phase) && S.hiddenNow !== phase ? pillText(i, now, phase) : null;
     wrap.hidden = !text;
     var pill = byId("cd-pill");
     if (text) {
       setText("cd-pillMonth", text.m);
       setText("cd-pillDay", text.d);
+      setText("cd-pillKicker", i.rehearsal ? "Rehearsal" : "New Year's Eve");
       setText("cd-pillText", text.t);
       setText("cd-pillSub", text.sub || "");
       wrap.classList.toggle("is-live", phase === "live");
@@ -239,8 +281,8 @@ firetable.countdownStage = (function () {
     var after = phase === "after";
     pill.href = after ? "#discover/countdown/" + encodeURIComponent(i.year) : "countdown/";
     if (after) { pill.removeAttribute("target"); pill.removeAttribute("rel"); } else { pill.target = "_blank"; pill.rel = "noopener"; }
-    var tt = placeNote(wrap, !!text);
-    makeRoom(wrap, !!text && !tt);
+    measureNote(wrap, !!text && at === "tt");
+    makeRoom(wrap, !!text && at === "stage");
     renderPromo(now, phase);
   }
 
@@ -281,7 +323,7 @@ firetable.countdownStage = (function () {
    * The card's words for each stage of the promo: kicker, title, a line, its
    * facts (big value over a small label), the button, and its calendar page.
    */
-  function promoWords(i, phase) {
+  function promoWords(i, phase, now) {
     var since = i.since ? " since " + i.since : "";
     var day = calDate(i.start, i.tz), at = clockParts(i.start, i.tz);
     var go = { go: "How the list is made", href: "countdown/" };
@@ -290,7 +332,7 @@ firetable.countdownStage = (function () {
     if (phase === "early" || phase === "soon") {
       return Object.assign({ k: "New Year's Eve · " + day.weekday, t: i.name, x: "The " + i.size + " songs this room's DJs have loved most" + since + ", counted down live in the room and on the radio. Every DJ who ever played a song is one vote for it.", facts: timing }, go, page);
     }
-    if (phase === "day") return Object.assign({ k: "Tonight", t: i.name, x: "Live in the room and on the radio, counted down to number one at midnight.", facts: timing }, go, page);
+    if (phase === "day") return Object.assign({ k: dayWord(i, now), t: i.name, x: "Live in the room and on the radio, counted down to number one at midnight.", facts: timing }, go, page);
     if (phase === "live") {
       var played = Math.min(i.revealed || 0, i.size);
       return Object.assign({ k: "Live now", t: i.name, x: "Counting down to number one at midnight, live in the room and on the radio.",
@@ -323,7 +365,7 @@ firetable.countdownStage = (function () {
     if (!show) { if (card) card.remove(); return; }
     card = promoCard();
     if (browse.firstElementChild !== card) browse.insertBefore(card, browse.firstChild);
-    var w = promoWords(S.info, phase);
+    var w = promoWords(S.info, phase, now);
     setText("cd-promoKicker", w.k);
     setText("cd-promoTitle", w.t);
     setText("cd-promoText", w.x);
@@ -501,7 +543,7 @@ firetable.countdownStage = (function () {
     renderFinale(now);
     renderParty(now);
     var cd = S.song && S.song.cd;
-    var showing = !!cd || !byId("cd-pillWrap").hidden;
+    var showing = !!cd || !S.note.hidden;
     S.el.hidden = !showing;
     // a tenth of a second for number two's count, every second on the day, else twice a minute
     var phase = promoPhase(S.info, now);
