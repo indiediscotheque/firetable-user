@@ -60,6 +60,7 @@ body.ft-discover #stage {
     opacity: 0;
     pointer-events: none;
 }
+body.ft-discover #stage .lightrope { display: none; } /* no blinking for nobody */
 body.ft-discover #discoverPage {
     display: grid;
     min-height: 0;
@@ -1394,7 +1395,10 @@ body.ft-discover #dSide #actualChat {
 .pb-mid .pb-track { position: absolute; z-index: 2; top: -7px; right: 0; left: 0; height: 15px; }
 .pb-mid .pb-track .d-bar { height: 3px; border-radius: 0; }
 .pb-track .d-bar { position: relative; flex: 1; height: 4px; overflow: visible; transition: height var(--dur-fast) var(--ease-out); }
-.pb-track .d-bar i { position: relative; border-radius: inherit; background: var(--pb-tone); transition: width 0.45s linear, background-color 0.4s ease-out; }
+/* As wide as the track and moved along it (js/discover.js paint), its start cut off at the track's:
+   a width that glides has the browser lay the page out on every frame, for as long as a song plays */
+.pb-track .d-bar { clip-path: inset(-0.75rem -0.75rem -0.75rem 0); }
+.pb-track .d-bar i { position: relative; width: 100%; border-radius: inherit; background: var(--pb-tone); transform: translateX(-100%); transition: transform 0.45s linear, background-color 0.4s ease-out; }
 .pb.is-paused .pb-track .d-bar i, .pb.is-onair .pb-track .d-bar i { background: var(--color-text-muted); }
 /* where a click would go (js/scrub.js sets --scrub-x under the pointer): a paler stretch of the track */
 .pb-track .d-bar::before {

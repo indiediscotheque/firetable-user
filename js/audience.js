@@ -232,7 +232,7 @@ firetable.audience = (function () {
 
   return {
     start: function () {
-      if (A.started || typeof fetch !== "function" || !window.URLSearchParams) return;
+      if (A.started) return;
       A.started = true;
       tick();
       A.timer = setInterval(tick, POLL_MS);

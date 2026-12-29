@@ -1,7 +1,7 @@
 /**
  * helpers.js — General-purpose utility functions for firetable.
  *
- * Contains formatting helpers, HTML escaping, debounce, notification sound,
+ * Contains formatting helpers, HTML escaping, notification sound,
  * desktop notifications, chat scroll management, avatar URL builder,
  * and the critical `resumeCurrentSong()` helper that replaces 8+ duplicated
  * "calculate elapsed → load YT or SC" blocks from the original code.
@@ -752,32 +752,6 @@ firetable.utilities = {
         queued = false;
         fn.apply(lastThis, lastArgs);
       });
-    };
-  },
-
-  // ─── Debounce ────────────────────────────────────────────────────────────
-
-  /**
-   * Create a debounced version of a function that delays invocation until
-   * `wait` ms have elapsed since the last call.
-   * @param {Function} func
-   * @param {number} wait - Delay in milliseconds
-   * @param {boolean} [immediate=false] - Trigger on leading edge instead of trailing
-   * @returns {Function}
-   */
-  debounce: function (func, wait, immediate) {
-    var timeout;
-    return function () {
-      var context = this;
-      var args = arguments;
-      var later = function () {
-        timeout = null;
-        if (!immediate) func.apply(context, args);
-      };
-      var callNow = immediate && !timeout;
-      clearTimeout(timeout);
-      timeout = setTimeout(later, wait);
-      if (callNow) func.apply(context, args);
     };
   },
 

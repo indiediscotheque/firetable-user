@@ -192,14 +192,3 @@ firetable.nav = (function () {
   };
   return n;
 })();
-
-// ── Backward-compat wrapper so any remaining showView calls still work ──
-firetable.ui.showView = function (name) {
-  firetable.nav.setView(name);
-};
-firetable.ui.syncNavState = function () {
-  firetable.nav.apply();
-};
-firetable.ui.getViewFromPath = function () {
-  return firetable.nav.view;
-};

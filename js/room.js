@@ -646,7 +646,6 @@ firetable.ui.sharpenStage = function () {
   }
 };
 (function () {
-  if (typeof ResizeObserver === "undefined") return;
   var queued = false;
   var watch = function () {
     var stage = document.getElementById("djStage");

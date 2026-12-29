@@ -221,7 +221,8 @@ firetable.actions = firetable.actions || {};
     onClick("mergeOK", closeMergeContain);
     // a click outside it, or Escape, closes it
     document.addEventListener("click", function (e) {
-      if (!shown(byId("mergeContain"))) return;
+      // (by its own style, which show() sets: measuring it laid the whole page out on every click anywhere)
+      if ((byId("mergeContain") || { style: {} }).style.display !== "block") return;
       if (e.target.closest && e.target.closest("#mergeContain, #mergeLists, #cr-listMenu")) return;
       closeMergeContain();
     });

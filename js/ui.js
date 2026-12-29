@@ -262,13 +262,13 @@ function drawSaveButton(btn, where) {
   btn.setAttribute("title", label);
 }
 
-/** Redraw every add button on songs outside your own playlist. */
+/** Redraw every add button on songs outside your own playlist (looked for where they are: asked for all at once, the browser goes through every row of the playlist too). */
 firetable.ui.markSaved = firetable.utilities.oncePerFrame(function () {
-  document.querySelectorAll("#thehistory .histeal, #searchResults .queuetrack, #dBrowse .histeal").forEach(function (btn) {
+  ["#thehistory .histeal", "#searchResults .queuetrack", "#dBrowse .histeal"].forEach(function (where) { document.querySelectorAll(where).forEach(function (btn) {
     var row = btn.closest(".pvbar");
     if (!row || !row.getAttribute("data-cid")) return;
     drawSaveButton(btn, firetable.saved.where(row.getAttribute("data-type") || 1, row.getAttribute("data-cid")));
-  });
+  }); });
   var grab = document.getElementById("grab");
   var s = firetable.song;
   if (grab && s && s.cid && s.cid != 0) drawSaveButton(grab, firetable.saved.where(s.type, s.cid));
@@ -849,7 +849,6 @@ firetable.ui.init = function () {
   // whichever is showing sets it on #mainGrid, which holds the stage and
   // every view: the stage keeps one width across tabs.
   (function () {
-    if (typeof ResizeObserver === 'undefined') return;
     // [scroller, element that carries the variable]
     [['queuelist', 'mainGrid'], ['thehistory', 'mainGrid'], ['cardsWrap', 'mainGrid']]
       .forEach(function (ids) {

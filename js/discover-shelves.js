@@ -56,7 +56,7 @@
 
   function start() {
     var page = document.getElementById("dBrowse");
-    if (!page || !window.ResizeObserver || !window.MutationObserver) return;
+    if (!page) return;
     var refit = firetable.utilities && firetable.utilities.oncePerFrame ? firetable.utilities.oncePerFrame(fitAll) : fitAll;
     // its width: the window, or a side column folding or opening
     var wide = 0;

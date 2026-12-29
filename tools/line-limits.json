@@ -4,7 +4,7 @@
     "longFunctions": 1
   },
   "js/discover.js": {
-    "lines": 3129,
+    "lines": 3125,
     "longFunctions": 4
   },
   "js/firetable.js": {
@@ -15,7 +15,7 @@
     "longFunctions": 1
   },
   "js/helpers.js": {
-    "lines": 632,
+    "lines": 617,
     "longFunctions": 1
   },
   "js/import.js": {
@@ -32,7 +32,7 @@
     "longFunctions": 1
   },
   "js/ui.js": {
-    "lines": 640,
+    "lines": 639,
     "longFunctions": 1
   }
 }

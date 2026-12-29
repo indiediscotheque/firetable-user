@@ -2302,7 +2302,8 @@ firetable.discover = (function () {
     // the full player counts down, as the room's timer does
     set("dLen", function (el) { el.textContent = len ? clock(len) : ""; });
     set("pv-flen", function (el) { el.textContent = len ? "-" + clock(Math.max(0, len - at)) : ""; });
-    ["dBar", "dMiniBar", "pv-fbar"].forEach(function (id) { set(id, function (el) { el.style.width = pct + "%"; }); });
+    set("dMiniBar", function (el) { el.style.width = pct + "%"; });
+    ["dBar", "pv-fbar"].forEach(function (id) { set(id, function (el) { el.style.transform = "translateX(" + (pct - 100) + "%)"; }); }); // (css/discover.css .pb-track)
     ["pv-seek", "pv-fseek"].forEach(function (id) {
       set(id, function (range) {
         range.max = Math.max(1, Math.round(len || 1));
@@ -2721,6 +2722,7 @@ firetable.discover = (function () {
     opts = opts || {};
     var changed = D.mode !== mode;
     D.mode = mode;
+    writeAddress(); // before anything on the page changes: a new address has the browser lay out what has
     document.body.classList.toggle("ft-discover", mode === "discover");
     document.querySelectorAll("#modeTabs [data-mode]").forEach(function (b) {
       var on = b.getAttribute("data-mode") === mode;
@@ -2749,7 +2751,6 @@ firetable.discover = (function () {
     placeStage();
     startTicking();
     renderFull(true);
-    writeAddress();
     renderTabs();
   }
 
@@ -3305,18 +3306,21 @@ firetable.discover = (function () {
   // Live's Recent and stage are drawn by room.js; this only adds to
   // what's there, watching for new rows: artist names link to their pages,
   // a DJ's robot to their DJ page, and a song's title opens its sheet.
+  // It watches and looks through those only: the whole page has a playlist's
+  // thousands of rows in it, and going through them on every change to
+  // anything was half the time a switch between Discover and Live took.
 
-  function linkLive(root) {
-    root.querySelectorAll(".hist-track-artist, #artist").forEach(function (el) {
-      if (el.closest("#dBrowse")) return;
+  function linkLive() {
+    var each = function (wheres, fn) { wheres.forEach(function (where) { document.querySelectorAll(where).forEach(fn); }); };
+    each(["#artist", "#thehistory .hist-track-artist"], function (el) {
       var text = el.textContent;
       if (!text || el.getAttribute("data-linked") === text) return;
       el.setAttribute("data-linked", text);
       el.innerHTML = artistLinks(text);
     });
-    root.querySelectorAll(".hist-track-title, #track").forEach(function (el) {
+    each(["#track", "#thehistory .hist-track-title"], function (el) {
       // (the stage card's title with no song on is words: there's nothing to open, js/stage-state.js)
-      if (el.closest("#dBrowse") || el.classList.contains("d-sheetlink") || (el.id === "track" && !liveTrack())) return;
+      if (el.classList.contains("d-sheetlink") || (el.id === "track" && !liveTrack())) return;
       el.classList.add("d-sheetlink");
       el.setAttribute("role", "button");
       el.setAttribute("tabindex", "0");
@@ -3324,15 +3328,10 @@ firetable.discover = (function () {
     });
   }
   function watchLive() {
-    var grid = document.getElementById("mainGrid");
-    if (!grid || !window.MutationObserver) return;
-    var queued = false;
-    new MutationObserver(function () {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(function () { queued = false; linkLive(document); });
-    }).observe(grid, { childList: true, subtree: true, characterData: true });
-    linkLive(document);
+    var soon = firetable.utilities.oncePerFrame(linkLive), watch = new MutationObserver(soon);
+    document.querySelectorAll("#thehistory, #track, #artist").forEach(function (el) { watch.observe(el, { childList: true, subtree: true, characterData: true }); });
+    ftapi.events.on("newSong", soon); // the stage's title opens a sheet once there's a song
+    linkLive();
   }
 
   /** A song from a title someone tapped: in Discover's lists, Live's rows or the stage. */
@@ -3622,7 +3621,7 @@ firetable.discover = (function () {
       var topbar = document.getElementById("topbar");
       var measure = function () { (D.mode === "discover" && document.getElementById("dRail") || document.documentElement).style.setProperty("--topbar-h", topbar.offsetHeight + "px"); };
       measure();
-      if (window.ResizeObserver) new ResizeObserver(measure).observe(topbar);
+      new ResizeObserver(measure).observe(topbar);
       document.addEventListener("click", onClick);
       watchLive();
       var typed = null;
@@ -3765,7 +3764,7 @@ firetable.discover = (function () {
       }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
       // the bar's height, for the phone's full player and the page's last row
       var barEl = document.getElementById("dMini"), tabsEl = document.getElementById("nav-tabs");
-      if (barEl && window.ResizeObserver) {
+      if (barEl) {
         var barRo = new ResizeObserver(function () {
           document.documentElement.style.setProperty("--pb-h", (barEl.offsetHeight + (tabsEl ? tabsEl.offsetHeight : 0)) + "px");
         });

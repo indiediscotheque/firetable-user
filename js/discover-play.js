@@ -150,6 +150,8 @@ firetable.discoverPlay = (function () {
     if (firetable.ytLoaded) player.pauseVideo();
     if (firetable.scLoaded) firetable.scwidget.pause();
     ask(t).then(function (target) {
+      // its row shows that copy's cover at once, not when the page's rows are next asked about (scan)
+      if (target) document.querySelectorAll('#dBrowse [data-cid="' + CSS.escape(t.cid) + '"]').forEach(function (row) { paint(row, t); });
       if (!still || still()) start(apply(t, target), startAt, still);
     });
   }
@@ -179,7 +181,7 @@ firetable.discoverPlay = (function () {
   /** Follow the library's pages as they're drawn (Discover makes its page in #mainGrid when it starts). */
   function watch() {
     var grid = document.getElementById("mainGrid");
-    if (!grid || typeof MutationObserver !== "function") return;
+    if (!grid) return;
     var root = null, timer = null;
     var pages = new MutationObserver(function () {
       clearTimeout(timer);

@@ -180,6 +180,12 @@ try {
     "a genre's page as sent: the site itself, with the genre's songs already in it");
   const plain = await watched(await visitor(), "A library page");
   await openPage(plain, SITE + "music/genres/nu-disco/");
+  // someone new, who hasn't touched anything: it could be a crawler, so the page as sent and no connection (js/ft-connection.js)
+  await plain.waitForFunction(() => window.firetable && firetable.discover && document.querySelector("#dBrowse .hist-entry"), null, { timeout: 20000 }).catch(() => {});
+  const waits = await plain.evaluate(() => ({ why: ftapi.connection.why, filled: !!document.querySelector("#dBrowse .hist-entry") }));
+  check(waits.why === "landed" && waits.filled, "a library page someone new lands on shows its songs without connecting (" + JSON.stringify(waits) + ")");
+  await plain.mouse.move(200, 200);
+  await plain.mouse.move(240, 260);
   await plain.waitForFunction(() => document.querySelector("#dBrowse .d-radio"), null, { timeout: 20000 }).catch(() => {});
   const live = await plain.evaluate(() => ({
     url: location.pathname + location.hash,
@@ -189,7 +195,7 @@ try {
     h: (document.querySelector("#dBrowse .d-pagetext h2") || {}).textContent
   }));
   check(live.url === "/music/genres/nu-disco/" && live.discover && live.live && live.h === "Nu-Disco",
-    "a visitor lands in the running site, on that genre's page, at the page's own address (" + JSON.stringify(live) + ")");
+    "the first move of the mouse connects: the running site, on that genre's page, at the page's own address (" + JSON.stringify(live) + ")");
   await plain.context().close();
 } catch (e) {
   check(false, "the plain pages threw: " + e.message);
