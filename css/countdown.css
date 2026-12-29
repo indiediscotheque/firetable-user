@@ -1,9 +1,9 @@
 /* The Indie Discotheque 100 on the stage (js/countdown-stage.js), loaded with
    it only when there's a countdown around. The song's cover and name keep the
    top left; the card sits on the right, under the stage's buttons, in the
-   stage's own see-through dark, and before it the promo's note in the same
-   corner: a little calendar page with the show's date, and its name. The
-   top ten and number one wear gold. Number two's last ten seconds and number
+   stage's own see-through dark. Before it the promo's note, in Live with the
+   room's theme: a section of the left column, or a little calendar page beside
+   the theme on a phone and in the folded column. The top ten and number one wear gold. Number two's last ten seconds and number
    one's Happy New Year cover the stage. Atop Discover's Home, the promo card. */
 
 .cd-stage {
@@ -80,7 +80,89 @@
 
 .cd-pill.is-live .cd-calTop { background: var(--color-danger, #d33); }
 .cd-pillWords { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
-.cd-pillSub { display: none; }
+.cd-pillSub, .cd-pillKicker { display: none; }
+
+/* With the room's theme (inside #themeSlot, js/theme-slot.js): on a phone or a
+   tablet, and in the folded column (css/rail.css), its calendar page alone, its
+   words its label. Discover has its own card for it, atop Home. */
+.cd-pill.is-theme {
+    position: relative;
+    top: auto;
+    right: auto;
+    flex: none;
+    max-width: 100%;
+    margin-left: var(--pad2);
+    padding: 0;
+    border: 0;
+    background: none;
+    backdrop-filter: none;
+    color: var(--color-text);
+}
+.cd-pill.is-theme .cd-cal { width: 2rem; }
+.cd-pill.is-theme :is(.cd-pillWords, .cd-pillHide) { display: none; }
+.cd-pill.is-theme a:focus-visible { outline-color: var(--color-accent); }
+body.ft-discover .cd-pill.is-theme { display: none; }
+
+@media only screen and (min-width: 1024px) {
+    :root.rail:not(.rail-peek) #themeSlot { flex-direction: column; align-items: center; gap: 0.375rem; }
+    :root.rail:not(.rail-peek) .cd-pill.is-theme { margin: 0 0 0.25rem; }
+
+    /* (in the header, a row each: the theme, then the note) */
+    :root:is(:not(.rail), .rail-peek) body:not(.tt-skin, .ol-skin) #topbar > #themeSlot:has(> .cd-pill:not([hidden])) {
+        flex-wrap: wrap;
+        & > #themePill { flex: 1 0 calc(100% + var(--pad2) * 2); }
+    }
+
+    /* the column open: a section after the theme's, drawn as it is (css/looks.css):
+       a small heading with its icon, then what it says; the whole of it is the link */
+    :is(#usersbox, :root:is(:not(.rail), .rail-peek) #topbar) {
+        & .cd-pill.is-theme {
+            display: flow-root;
+            flex: 1 0 100%;
+            margin: var(--pad4) 0 0;
+            white-space: normal;
+        }
+        & .cd-pill.is-theme a {
+            display: block;
+            margin: calc(var(--pad2) * -1);
+            padding: var(--pad2);
+            border-radius: var(--radius-md);
+        }
+        & .cd-pill.is-theme .cd-cal { display: none; }
+        & .cd-pill.is-theme .cd-pillWords { display: flex; gap: 0.15rem; }
+        & .cd-pillKicker {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            margin-bottom: 0.15rem;
+            color: var(--color-text-w66);
+            font-size: 0.7rem;
+            font-weight: 700;
+            line-height: 1.35;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            &::before {
+                content: "event";
+                font-family: 'Material Symbols Outlined';
+                font-size: 1rem;
+                font-weight: 400;
+                line-height: 1;
+                letter-spacing: 0;
+                text-transform: none;
+                font-feature-settings: 'liga';
+                color: var(--color-accent);
+            }
+        }
+        & .cd-pill.is-theme .cd-pillText { overflow: visible; font-size: 0.9375rem; line-height: 1.35; }
+        & .cd-pill.is-theme .cd-pillSub { display: block; color: var(--color-text-subtle); font-size: var(--fs-meta); font-weight: 400; line-height: 1.35; }
+        & .cd-pill.is-theme .cd-pillHide { display: grid; position: absolute; top: -0.25rem; right: -0.25rem; }
+        & .cd-pillHide:hover { color: var(--color-text); background: rgba(var(--ink-rgb), 0.1); }
+        & .cd-pillHide:focus-visible { outline-color: var(--color-accent); }
+    }
+    @media (hover: hover) {
+        :is(#usersbox, :root:is(:not(.rail), .rail-peek) #topbar) .cd-pill.is-theme a:hover { background: var(--color-bg-t1); }
+    }
+}
 
 /* The Turntable theme: the room is all stage art, so the note is the right
    column's header, over its panels (Room, Chat, Queue), in the theme's own

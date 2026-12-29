@@ -329,6 +329,11 @@ firetable.ui.setupRoomEvents = function () {
     if (doTheScrollThing) firetable.utilities.scrollToBottom();
   });
 
+  // ── The bar's facts about the room's song: its year, its plays (js/bar-facts.js, with the first song) ──
+  ["newSong", "tagUpdate"].forEach(function (ev) {
+    ftapi.events.on(ev, function () { ftLazy.own("bar-facts-js", "js/bar-facts.js").then(function () { firetable.barFacts.render(); }, function () { /* tried again with the next song */ }); });
+  });
+
   // ── Song tempo: the DJ bops (and dance mode dances) on the beat (#143) ──
   ftapi.events.on('songBpm', function (data) {
     firetable.songBpm = data;
