@@ -3134,18 +3134,15 @@ ul.lightrope li {
     border-radius: 50%;
     background: var(--color-accent);
     box-shadow: 0 2.333px 12px 1.5px var(--color-accent);
-    animation-name: flash-1;
+    animation-name: bulb;
     animation-duration: 2s;
 }
 
 .lightrope li:nth-child(2n+1) span {
-    box-shadow: 0 2.333px 12px 1.5px color-mix(in srgb, var(--color-accent) 50%, transparent);
-    animation-name: flash-2;
     animation-duration: 0.4s;
 }
 
 .lightrope li:nth-child(4n+2) span {
-    animation-name: flash-3;
     animation-duration: 1.1s;
 }
 
@@ -3187,37 +3184,11 @@ ul.lightrope li {
     margin-left: -20px;
 }
 
-@keyframes flash-1 {
-    0%, 100% {
-        background: var(--color-accent);
-        box-shadow: 0 2.333px 12px 1.5px var(--color-accent);
-    }
-    50% {
-        background: color-mix(in srgb, var(--color-accent) 40%, transparent);
-        box-shadow: 0 2.333px 12px 1.5px color-mix(in srgb, var(--color-accent) 20%, transparent);
-    }
-}
-
-@keyframes flash-2 {
-    0%, 100% {
-        background: var(--color-accent);
-        box-shadow: 0 2.333px 12px 1.5px var(--color-accent);
-    }
-    50% {
-        background: color-mix(in srgb, var(--color-accent) 40%, transparent);
-        box-shadow: 0 2.333px 12px 1.5px color-mix(in srgb, var(--color-accent) 20%, transparent);
-    }
-}
-
-@keyframes flash-3 {
-    0%, 100% {
-        background: var(--color-accent);
-        box-shadow: 0 2.333px 12px 1.5px var(--color-accent);
-    }
-    50% {
-        background: color-mix(in srgb, var(--color-accent) 40%, transparent);
-        box-shadow: 0 2.333px 12px 1.5px color-mix(in srgb, var(--color-accent) 20%, transparent);
-    }
+/* Dimmed by opacity alone, which the browser does without the page: colours
+   and shadows had every bulb styled and painted again sixty times a second,
+   all December, on every open page. */
+@keyframes bulb {
+    50% { opacity: 0.4; }
 }
 
 #stageTopRight {

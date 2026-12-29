@@ -94,7 +94,7 @@ firetable.discoverQueue = (function () {
     host.addEventListener("click", onPlayClick, true);
     // Live draws the rows again on every change (and long lists a block at a time): mark them each time
     var rows = document.getElementById("mainqueue"), found = document.getElementById("searchResults");
-    if (rows && window.MutationObserver) {
+    if (rows) {
       watcher = new MutationObserver(firetable.utilities.oncePerFrame(mark));
       watcher.observe(rows, { childList: true });
       if (found) watcher.observe(found, { childList: true }); // Find tracks' results play here too

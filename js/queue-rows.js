@@ -171,7 +171,6 @@ firetable.ui = firetable.ui || {};
   // before the frame that shows it (the list moving between Live and Discover).
   var pitchObserver = null;
   function watchRowPitch(queueEl) {
-    if (typeof ResizeObserver === 'undefined') return;
     if (!pitchObserver) {
       pitchObserver = new ResizeObserver(firetable.utilities.oncePerFrame(function (entries) {
         var row = entries[0].target;

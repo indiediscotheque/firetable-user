@@ -66,11 +66,6 @@ firetable.utilities.LIST_FORMATS = {
   sc: { name: "SoundCloud", help: "SoundCloud tracks only. No swaps for broken tracks." }
 };
 
-/** Does the list on screen take videos (its swaps are music videos, not audio tracks)? */
-firetable.utilities.viewingVideoList = function () {
-  return firetable.utilities.listFormat(firetable.viewListID || firetable.ui.shownList() || "0") === "video";
-};
-
 /** A list's format: "ytm", "video" or "sc", or "" when it takes any source. */
 firetable.utilities.listFormat = function (listID) {
   var f = (firetable.plPrefs.format || {})[String(listID == null ? "0" : listID)];

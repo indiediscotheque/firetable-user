@@ -738,7 +738,7 @@ body.tt-skin #screenover { display: none; }
     width: 0;
     background: repeating-linear-gradient(90deg, #ffc4cf 0 6px, transparent 6px 8px);
     filter: drop-shadow(0 0 3px #ff2a3a);
-    transition: width 1s linear;
+    /* (no transition: it moves half a pixel a second, and gliding there laid the page out on every frame) */
 }
 .tt-board:not(.tt-playing) .tt-times { visibility: hidden; }
 

@@ -318,10 +318,14 @@ firetable.utilities.emojiShortnamestoUnicode = function (str) {
 
 // ─── The picker's box (#emojiPicker), from ☺ beside the chat box ─────────────
 
-/** Whether the picker is open (it has a box on the page). */
+/**
+ * Whether the picker is open (it has a box on the page). Its own style is asked
+ * first (slide() opens it with one): every click anywhere asks this, and
+ * measuring has the browser lay out all the click changed, there and then.
+ */
 firetable.emojis.isOpen = function () {
   var p = document.getElementById("emojiPicker");
-  return !!(p && (p.offsetWidth || p.offsetHeight || p.getClientRects().length));
+  return !!(p && p.style.display === "block" && (p.offsetWidth || p.offsetHeight || p.getClientRects().length));
 };
 
 /**

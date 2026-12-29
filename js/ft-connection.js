@@ -3,7 +3,7 @@
  *
  * Firebase's free plan gives the room's database 100 connections at once and
  * 10 GB of downloads a month. Every open page of the site holds a connection
- * and is sent everything that happens in the room, whoever is looking. Three
+ * and is sent everything that happens in the room, whoever is looking. Four
  * kinds of page held one for nobody, so they wait (the Firebase SDK keeps what
  * the page asked to follow, and asks for it when the connection opens):
  *
@@ -13,6 +13,13 @@
  *   one a search engine opened read the room's whole state from the database.
  *   The first touch, key or mouse move connects, so a person whose browser
  *   was taken for a robot waits a moment at most.
+ * - A library page someone new lands on (/music/..., on a device that has
+ *   never signed in): the page is there already, filled in, and the room's
+ *   state is wanted once there's somebody to see it, so it waits for the same
+ *   first touch, key or mouse move, or a minute in view. Not every robot
+ *   says it's one: on December 29, 2026 a crawler going through the library
+ *   under ordinary browsers' names (about 85 pages an hour, 100 KB each)
+ *   downloaded more in a day than everyone in the room.
  * - One opened in a tab nobody has looked at yet (or prerendered), on a
  *   device that has never signed in: it connects when it's first shown.
  * - A guest's, hidden for half an hour, that the room can't sound on (the
@@ -36,11 +43,13 @@ ftapi.connection = (function () {
   // who names itself a robot ("Googlebot/2.1", "bingbot", "GPTBot", "Bytespider", "facebookexternalhit")
   var ROBOT = /bot\b|crawl|spider|slurp|lighthouse|pagespeed|preview|externalhit|GoogleOther|Google-InspectionTool|Mediapartners/i;
   var NOT_ROBOT = /cubot/i; // a phone maker
-  var PERSON = ["pointerdown", "pointermove", "keydown", "touchstart", "wheel"];
+  // (a screen reader or a switch can press something with none of the first five; not "focusin": a script moving the focus counts as trusted)
+  var PERSON = ["pointerdown", "pointermove", "keydown", "touchstart", "wheel", "click"];
   var C = {
     idleAfter: 30 * 60000, // a guest's hidden page lets go after this long
     lateAfter: 15000,      // no connection this long after it was wanted: the page says so
-    why: null              // why it's waiting: "robot", "unseen" or "idle"; null while it's open
+    readAfter: 60000,      // a library page someone new landed on connects by itself after this long in view
+    why: null              // why it's waiting: "robot", "landed", "unseen" or "idle"; null while it's open
   };
   var local = false;  // the database is on this computer (the test emulators): a scripted browser there is a test
   var waiting = [];   // whenOpen()'s promises
@@ -58,6 +67,17 @@ ftapi.connection = (function () {
   C.robot = function () {
     return C.named() || (!!navigator.webdriver && !local);
   };
+  /** @returns {boolean} the page is one of the library's, filled in by the deploy (tools/plain-pages.mjs): there's something to read without the database */
+  function landed() {
+    return location.pathname.indexOf("/music/") === 0 && !!document.querySelector("#dBrowse[data-prerendered]");
+  }
+  /** Someone reading without touching anything: connected after a while in view. */
+  function reading() {
+    setTimeout(function () {
+      if (C.why !== "landed") return;
+      if (document.hidden) reading(); else open();
+    }, C.readAfter);
+  }
   /**
    * The room sounds on this page, or would the moment a song comes on: Live
    * is what it plays and the browser lets it. (A quiet room counts: a tab left
@@ -107,7 +127,10 @@ ftapi.connection = (function () {
   function person(e) {
     if (!e.isTrusted) return;
     PERSON.forEach(function (type) { window.removeEventListener(type, person, true); });
-    if (C.why === "robot") open();
+    if (C.why === "robot" || C.why === "landed") open();
+  }
+  function untilPerson() {
+    PERSON.forEach(function (type) { window.addEventListener(type, person, { capture: true, passive: true }); });
   }
   function idle() {
     if (!document.hidden || ftapi.uid || C.why) return;
@@ -150,8 +173,14 @@ ftapi.connection = (function () {
       });
       if (C.robot()) {
         unnamed(function () { hold("robot"); });
-        PERSON.forEach(function (type) { window.addEventListener(type, person, { capture: true, passive: true }); });
-      } else if ((document.prerendering || document.hidden) && !hasAccount()) hold("unseen");
+        untilPerson();
+      } else if (hasAccount()) { /* a member's device: open */
+      } else if (document.prerendering || document.hidden) hold("unseen");
+      else if (landed()) {
+        hold("landed");
+        untilPerson();
+        reading();
+      }
       document.addEventListener("visibilitychange", seen);
       document.addEventListener("prerenderingchange", seen);
       window.addEventListener("pageshow", seen); // back from the browser's page cache

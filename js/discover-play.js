@@ -179,7 +179,7 @@ firetable.discoverPlay = (function () {
   /** Follow the library's pages as they're drawn (Discover makes its page in #mainGrid when it starts). */
   function watch() {
     var grid = document.getElementById("mainGrid");
-    if (!grid || typeof MutationObserver !== "function") return;
+    if (!grid) return;
     var root = null, timer = null;
     var pages = new MutationObserver(function () {
       clearTimeout(timer);
