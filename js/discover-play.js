@@ -150,6 +150,8 @@ firetable.discoverPlay = (function () {
     if (firetable.ytLoaded) player.pauseVideo();
     if (firetable.scLoaded) firetable.scwidget.pause();
     ask(t).then(function (target) {
+      // its row shows that copy's cover at once, not when the page's rows are next asked about (scan)
+      if (target) document.querySelectorAll('#dBrowse [data-cid="' + CSS.escape(t.cid) + '"]').forEach(function (row) { paint(row, t); });
       if (!still || still()) start(apply(t, target), startAt, still);
     });
   }
