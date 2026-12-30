@@ -1662,65 +1662,19 @@ body.ft-has-discover #djStage .spot { max-width: clamp(10rem, 26cqw, 16rem); }
 body.ft-has-discover #djStage .avtr { height: max(5rem, min(26cqw, var(--stage-max-height) * 0.5, 16rem)); }
 #djStage .ondeck-slot { width: clamp(2.5rem, 6cqw, 4rem); height: clamp(2.5rem, 6cqw, 4rem); }
 
-/* ── Phones, with the screen up: the DJ stands at the right, beside the song,
-   and the stage is only as tall as the song and the DJ need. #stage.dj-side
-   follows the same width test that moves the on-deck DJs to People (ui.js
-   applyDeckPlacement); desktops keep the DJ in the middle whatever the stage's
-   width. With the screen down the stage keeps 16:9 for the video. */
-@media only screen and (max-width: 639px) {
-    body.ft-has-discover:not(.pv-full-on):is(:not(.screen), .yt-stalled, .pb-elsewhere) #stage.dj-side {
-        --dj-side-w: 8.5rem;
-
-        & #djStage {
-            aspect-ratio: auto;
-            contain: size;          /* sized by the song beside it, never by the fire behind the DJ */
-            min-height: 8.5rem;     /* the tallest avatar (110px) on its plaque, with headroom */
-            max-height: none;
-        }
-        & #nowplaying {
-            margin-right: calc(var(--dj-side-w) + var(--pad3));
-            padding-bottom: var(--pad4);
-        }
-        & #deck {
-            justify-content: flex-end;
-            padding-inline: 0 var(--pad3);
-        }
-        & #djStage .spot {
-            flex: 0 0 var(--dj-side-w);
-            max-width: var(--dj-side-w);
-        }
-        /* "Listen live" gets a row of its own under the song, left of the DJ */
-        body.media-blocked & #nowplaying,
-        &:has(#st-notlive:not([hidden])) #nowplaying {
-            padding-bottom: calc(var(--tap-min) + var(--pad3) * 2);
-        }
-        /* and so does "The decks are open", under "Nothing playing" (js/stage-state.js),
-           left of the deck's Hop on: across the middle it was drawn over the song */
-        body:not(.media-blocked) &:has(#djStage.st-empty > #st-state:not([hidden])) #nowplaying { padding-bottom: calc(5rem + var(--pad3) * 2); }
-        /* with no DJ standing at the right, the card's words have the width ("Last played: …") */
-        &:has(#djStage.st-empty) #nowplaying { margin-right: var(--pad3); }
-        /* (not in the Turntable theme, whose room keeps the note where it was, over its floor's middle) */
-        body:not(.tt-skin, .ol-skin) & #djStage.st-empty > .st-state {
-            left: var(--pad4);
-            right: calc(var(--dj-side-w) + var(--pad3) * 2);
-            bottom: var(--pad3);
-            width: auto;
-            max-width: none;
-            transform: none;
-            text-align: left;
-        }
-        /* one line, from the cover's edge to the DJ's column */
-        & #tapToPlay {
-            left: calc(var(--pad4) + var(--pad1));
-            width: auto;
-            max-width: calc(100% - var(--dj-side-w) - var(--pad3) - var(--pad4) - var(--pad1));
-            height: var(--tap-min);
-            min-height: 0;
-            padding: 0 var(--pad3) 0 var(--pad2);
-            white-space: nowrap;
-            border-radius: var(--radius-pill);
-        }
-        & #tapToPlay .ttp-text { position: static; width: auto; height: auto; clip-path: none; }
+/* A narrow stage (a phone's, a small window's) is laid out as a wide one: the DJ
+   in the middle, the three seats at the right. The DJ's plaque is a little
+   narrower, and the seats share what's left beside it, each with a taller
+   place to tap than it looks */
+@container (width < 520px) {
+    body.ft-has-discover #djStage .spot { max-width: 8.5rem; }
+    #djStage .on-deck { gap: 0.25rem; padding-inline: 0.5rem; }
+    #djStage .ondeck-slot {
+        --seat: min(2.5rem, (50cqw - 5.75rem) / 3);
+        position: relative;
+        width: var(--seat);
+        height: var(--seat);
+        &::before { content: ""; position: absolute; inset: calc((var(--seat) - var(--tap-min)) / 2) -0.125rem -0.5rem; }
     }
 }
 

@@ -15,7 +15,7 @@
  *
  * Depends on: state.js (firetable), firetable.js (ftapi), helpers.js,
  *   people.js (bus, plays), bus-menu (firetable.busMenu), ui.js
- *   (ondeckEl, applyDeckPlacement, sharpenStage, tooltip, renderStageState,
+ *   (sharpenStage, tooltip, renderStageState,
  *   renderRoomPulse)
  */
 
@@ -146,14 +146,12 @@ firetable.deck = (function () {
     }
     if (!deckHtml) deckHtml = '<div class="spot empty"><div class="djplaque">' + (data && selfOnDeck ? "&nbsp;" : D.hopOn("addmeButt")) + "</div></div>";
     byId("deck").innerHTML = deckHtml;
-    // by reference: on a narrow stage a visitor's #ondeck is in the detached People panel
-    var ondeck = firetable.ui.ondeckEl ? firetable.ui.ondeckEl() : byId("ondeck");
+    var ondeck = byId("ondeck");
     if (ondeck) ondeck.innerHTML = D.ondeckHtml(next, selfOnDeck);
     firetable.ui.sharpenStage();
     var queue = byId("deckQueue");
     if (queue) queue.replaceChildren();
     if (firetable.ui.tooltip) firetable.ui.tooltip.refreshUserTip();
-    if (firetable.ui.applyDeckPlacement) firetable.ui.applyDeckPlacement();
     D.positionFyre();
   };
 
@@ -352,8 +350,7 @@ firetable.deck = (function () {
   D.init = function () {
     D.bindClicks();
     window.addEventListener("resize", D.positionFyre);
-    // the stage also changes size without the window: the screen coming down, or
-    // a narrow stage standing the DJ at its right (discover.css #stage.dj-side)
+    // the stage also changes size without the window: a column folding, a phone turned
     var stage = byId("djStage");
     if (window.ResizeObserver && stage && !firetable._fyreStageObserver) {
       firetable._fyreStageObserver = new ResizeObserver(function () { requestAnimationFrame(D.positionFyre); });

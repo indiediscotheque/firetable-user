@@ -867,49 +867,4 @@ firetable.ui.init = function () {
         })).observe(el);
       });
   }());
-
-  // ── Deck placement: move #ondeck to People tab when stage is narrow ──
-  (function () {
-    var stageEl  = document.getElementById('djStage');
-    var deckEl   = document.getElementById('deck');  // stays in stage always
-    var peopleEl = document.getElementById('usersbox');
-    if (!stageEl || !deckEl || !peopleEl) return;
-
-    var roomEl   = document.getElementById('stage');
-    // kept by reference: for visitors the People panel is detached (with #ondeck
-    // in it on a narrow stage), where getElementById can't find it to bring it back
-    var ondeckRef = document.getElementById('ondeck');
-    firetable.ui.ondeckEl = function () { return document.getElementById('ondeck') || ondeckRef; };
-
-    firetable.ui._deckIsNarrow = null; // not measured yet: the page starts as a phone's (index.html #stage.dj-side)
-
-    firetable.ui.applyDeckPlacement = function () {
-      // a phone's narrow stage stands the DJ at its right, beside the song (discover.css)
-      if (roomEl) roomEl.classList.toggle('dj-side', firetable.ui._deckIsNarrow);
-      var ondeckEl = firetable.ui.ondeckEl();
-      if (!ondeckEl) return;
-      ondeckRef = ondeckEl;
-      if (firetable.ui._deckIsNarrow) {
-        peopleEl.prepend(ondeckEl);
-        // Measure stageActions' right edge relative to the stage so the active
-        // DJ can be CSS-centered in the space to the right of those buttons.
-        var actionsEl = document.getElementById('stageActions');
-        if (actionsEl) {
-          var offset = actionsEl.getBoundingClientRect().right -
-                       stageEl.getBoundingClientRect().left;
-          stageEl.style.setProperty('--stageactions-right', offset + 'px');
-        }
-      } else {
-        deckEl.parentNode.insertBefore(ondeckEl, deckEl.nextSibling);
-        stageEl.style.removeProperty('--stageactions-right');
-      }
-    };
-
-    new ResizeObserver(function (entries) {
-      var narrow = entries[0].contentRect.width < 520;
-      if (narrow === firetable.ui._deckIsNarrow) return;
-      firetable.ui._deckIsNarrow = narrow;
-      firetable.ui.applyDeckPlacement();
-    }).observe(stageEl);
-  }());
 };

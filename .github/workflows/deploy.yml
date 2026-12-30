@@ -27,9 +27,9 @@
 # to a hash of the file it points at (.github/scripts/cache-bust.py), so
 # browsers fetch exactly the files that changed; nothing is bumped by hand.
 #
-# From December 30 to January 1 at 2:00 (the room's time zone) nothing is
+# On December 31, until 2:00 that night (the room's time zone) nothing is
 # published by itself, so nothing changes under the year-end countdown
-# (.github/scripts/countdown-hold.sh; the bot holds its updates the same days).
+# (.github/scripts/countdown-hold.sh; the bot holds its updates from the 30th).
 # What's merged meanwhile goes out with January 1's daily run. For something
 # that can't wait: run it by hand with "Publish during the countdown". (A file
 # deleted from the repo in those days stays on the server: only the push that
@@ -129,7 +129,7 @@ on:
         type: boolean
         default: false
       during_countdown:
-        description: "Publish during the countdown (December 30 to January 1)"
+        description: "Publish during the countdown (December 31, until 2:00 that night)"
         type: boolean
         default: false
 
@@ -161,7 +161,7 @@ jobs:
             echo "The countdown is on; this run was asked to go ahead."
             wait=false
           fi
-          [ "$wait" = true ] && echo "::notice title=Held for the countdown::Nothing is published from December 30 to January 1 at 2:00. This goes out with January 1's daily run; sooner: run this workflow by hand with \"Publish during the countdown\"."
+          [ "$wait" = true ] && echo "::notice title=Held for the countdown::Nothing is published on December 31, until 2:00 that night. This goes out with January 1's daily run; sooner: run this workflow by hand with \"Publish during the countdown\"."
           echo "wait=$wait" >> "$GITHUB_OUTPUT"
 
   lint:
