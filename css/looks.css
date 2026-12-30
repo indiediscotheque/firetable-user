@@ -3080,6 +3080,24 @@ body.lights-on .lightrope {
     opacity: 0.8;
 }
 
+/* Disco balls (js/stage-fx.js): over the picture and the DJs, under
+   the stage's buttons, and never past its edges. */
+#djStage > #stageFx {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    contain: strict;
+    pointer-events: none;
+}
+
+#stageFx > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
 ul.lightrope li {
     position: relative;
     list-style: none;

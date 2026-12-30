@@ -476,6 +476,9 @@ html body.tt-skin.cd-tt-note #mainGrid :is(#tt-pane, #queuebox, #actualChat, .tt
     background: rgba(0, 0, 0, 0.45);
 }
 
+/* (with midnight's disco balls behind it, js/stage-fx.js: they show through) */
+#djStage:has(> #stageFx > canvas) .cd-party { background: rgba(0, 0, 0, 0.15); }
+
 .cd-fireworks { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .cd-party-text {

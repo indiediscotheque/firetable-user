@@ -477,6 +477,14 @@ body.tt-skin #djStage > #stageSnow,
 body.tt-skin #djStage > #stageActions,
 body.tt-skin #djStage > #stageTopRight,
 body.tt-skin #djStage > #ft-eq { display: none; }
+/* disco balls: the stage's own part of the room, not the floor below it */
+body.tt-skin #djStage > #stageFx {
+    inset: auto;
+    left: max(0px, var(--tt-x, 0px));
+    top: 0;
+    width: min(100%, calc(1468px * var(--tt-s, 1)));
+    height: calc(var(--tt-y, 0px) + 600px * var(--tt-s, 1));
+}
 /* the browser holding the room's sound back: Live's "Listen live" as a plain Turntable button
    on the stage's base, between the front speakers (x 523 to 945, y 530 to 590), sized with the stage
    (never smaller than reads); no pill, no shadow, no who's-playing line: the stage shows that */

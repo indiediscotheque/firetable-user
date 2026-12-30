@@ -1,12 +1,12 @@
 {
   "//": "What each visit and each thing that happens in the room downloads from the database, in a busy test room: bytes, and what's listened to and read (cd tests && npm run downloads; -- --write after a change made on purpose). CLAUDE.md, \"Database downloads\"",
   "visitor: first visit": {
-    "bytes": 47271,
+    "bytes": 47315,
     "connections": 1,
     "parts": {
       "songHistory": 29808,
       "users": 8570,
-      "(protocol)": 2924,
+      "(protocol)": 2968,
       "discover/new": 1646,
       "countdown": 1065,
       "newMusic": 1004,
@@ -25,6 +25,7 @@
     },
     "listens": {
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/countdown/years/$year {\"l\":5,\"vf\":\"l\",\"i\":\".key\"}": 1,
       "/dance": 1,
@@ -138,12 +139,12 @@
     "reads": {}
   },
   "visitor: back again": {
-    "bytes": 47411,
+    "bytes": 47455,
     "connections": 1,
     "parts": {
       "songHistory": 29758,
       "users": 8570,
-      "(protocol)": 3012,
+      "(protocol)": 3056,
       "discover/new": 1646,
       "countdown": 1065,
       "newMusic": 1004,
@@ -163,6 +164,7 @@
     },
     "listens": {
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/countdown/years/$year {\"l\":5,\"vf\":\"l\",\"i\":\".key\"}": 1,
       "/dance": 1,
@@ -202,12 +204,12 @@
     }
   },
   "member: first visit": {
-    "bytes": 96259,
+    "bytes": 96296,
     "connections": 1,
     "parts": {
       "songHistory": 29808,
       "queues": 26858,
-      "(protocol)": 12431,
+      "(protocol)": 12468,
       "chatData": 10150,
       "users": 9187,
       "discover/new": 1646,
@@ -235,6 +237,7 @@
       "/chatData/$line/reactions": 50,
       "/chatFeed {\"l\":50,\"vf\":\"r\"}": 1,
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/countdown/years/$year {\"l\":5,\"vf\":\"l\",\"i\":\".key\"}": 1,
       "/dance": 1,
@@ -390,12 +393,12 @@
     "reads": {}
   },
   "member: back again": {
-    "bytes": 96931,
+    "bytes": 96968,
     "connections": 1,
     "parts": {
       "songHistory": 29758,
       "queues": 26858,
-      "(protocol)": 12328,
+      "(protocol)": 12365,
       "chatData": 10277,
       "users": 9783,
       "discover/new": 1646,
@@ -424,6 +427,7 @@
       "/chatData/$line/reactions": 50,
       "/chatFeed {\"l\":50,\"vf\":\"r\"}": 1,
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/countdown/years/$year {\"l\":5,\"vf\":\"l\",\"i\":\".key\"}": 1,
       "/dance": 1,
@@ -487,11 +491,11 @@
     }
   },
   "member: back again, another list open": {
-    "bytes": 73886,
+    "bytes": 73923,
     "connections": 1,
     "parts": {
       "songHistory": 29758,
-      "(protocol)": 12327,
+      "(protocol)": 12364,
       "chatData": 10277,
       "users": 9783,
       "queues": 3601,
@@ -521,6 +525,7 @@
       "/chatData/$line/reactions": 50,
       "/chatFeed {\"l\":50,\"vf\":\"r\"}": 1,
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/countdown/years/$year {\"l\":5,\"vf\":\"l\",\"i\":\".key\"}": 1,
       "/dance": 1,
@@ -584,12 +589,12 @@
     }
   },
   "visitor: lands on an artist's page": {
-    "bytes": 19698,
+    "bytes": 19742,
     "connections": 1,
     "parts": {
       "users": 8570,
       "songHistory": 5765,
-      "(protocol)": 1735,
+      "(protocol)": 1779,
       "discover/new": 1646,
       "discover/lib": 511,
       "discover/charts": 476,
@@ -606,6 +611,7 @@
     "listens": {
       "/artistInfo/alpha": 1,
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/dance": 1,
       "/discover/caps/spotify": 1,
@@ -644,12 +650,12 @@
     "reads": {}
   },
   "taken for a robot: the mouse moves": {
-    "bytes": 19698,
+    "bytes": 19742,
     "connections": 1,
     "parts": {
       "users": 8570,
       "songHistory": 5765,
-      "(protocol)": 1735,
+      "(protocol)": 1779,
       "discover/new": 1646,
       "discover/lib": 511,
       "discover/charts": 476,
@@ -666,6 +672,7 @@
     "listens": {
       "/artistInfo/alpha": 1,
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/dance": 1,
       "/discover/caps/spotify": 1,
@@ -704,12 +711,12 @@
     "reads": {}
   },
   "…looked at for the first time": {
-    "bytes": 47271,
+    "bytes": 47315,
     "connections": 1,
     "parts": {
       "songHistory": 29808,
       "users": 8570,
-      "(protocol)": 2924,
+      "(protocol)": 2968,
       "discover/new": 1646,
       "countdown": 1065,
       "newMusic": 1004,
@@ -728,6 +735,7 @@
     },
     "listens": {
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/countdown/years/$year {\"l\":5,\"vf\":\"l\",\"i\":\".key\"}": 1,
       "/dance": 1,
@@ -774,12 +782,12 @@
     "reads": {}
   },
   "…looked at again": {
-    "bytes": 16533,
+    "bytes": 16577,
     "connections": 1,
     "parts": {
       "users": 8769,
       "songHistory": 5711,
-      "(protocol)": 1216,
+      "(protocol)": 1260,
       "songToPlay": 333,
       "tagUpdate": 151,
       "table": 127,
@@ -789,6 +797,7 @@
     },
     "listens": {
       "/colors": 1,
+      "/countdown/fx": 1,
       "/countdown/info": 1,
       "/dance": 1,
       "/discover/caps/spotify": 1,
@@ -842,20 +851,20 @@
     "reads": {}
   },
   "member: an hour left open, the room quiet": {
-    "bytes": 764,
+    "bytes": 756,
     "connections": 0,
     "parts": {
-      "(protocol)": 631,
+      "(protocol)": 623,
       "users": 133
     },
     "listens": {},
     "reads": {}
   },
   "member: an hour in the room, 15 songs": {
-    "bytes": 22295,
+    "bytes": 22287,
     "connections": 0,
     "parts": {
-      "(protocol)": 7246,
+      "(protocol)": 7238,
       "songToPlay": 5000,
       "songHistory": 3705,
       "tagUpdate": 2270,
