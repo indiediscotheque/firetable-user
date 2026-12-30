@@ -2,8 +2,8 @@
 # Should a publish wait for the year-end countdown to be over? On December 31,
 # the day of the countdown, until 2:00 that night (number one starts at midnight
 # and plays to its end), in the room's time zone; December 30 publishes as any
-# other day (the owner, December 30, 2026). firetable-hostbot's
-# scripts/auto-update.sh holds the bot's updates from the 30th. So nothing changes under the one night a year that
+# other day (the owner, December 30, 2026). The same hours firetable-hostbot's
+# scripts/auto-update.sh holds the bot's updates, so nothing changes under the one night a year that
 # can't be run again. deploy.yml asks, before anything else.
 #
 #   countdown-hold.sh        prints "true" or "false"

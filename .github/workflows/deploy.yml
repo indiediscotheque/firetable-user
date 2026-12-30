@@ -29,7 +29,7 @@
 #
 # On December 31, until 2:00 that night (the room's time zone) nothing is
 # published by itself, so nothing changes under the year-end countdown
-# (.github/scripts/countdown-hold.sh; the bot holds its updates from the 30th).
+# (.github/scripts/countdown-hold.sh; the bot holds its updates the same hours).
 # What's merged meanwhile goes out with January 1's daily run. For something
 # that can't wait: run it by hand with "Publish during the countdown". (A file
 # deleted from the repo in those days stays on the server: only the push that
