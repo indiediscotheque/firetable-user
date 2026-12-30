@@ -20,7 +20,8 @@ firetable.ui = firetable.ui || {};
   var esc = function (s) { return firetable.utilities.htmlEscape(s); };
   var FLAGS = {
     2: ["unavailable"], 5: ["unavailable"], 3: ["blocked in the US"], 6: ["not embeddable"], 7: ["age restricted"],
-    8: ["broken (manual)"], 9: ["low audio quality", "disc_full"], 10: ["offtheme", "flag"]
+    8: ["broken (manual)"], 9: ["low audio quality", "disc_full"], 10: ["offtheme", "flag"],
+    11: ["made with AI", "smart_toy"]
   };
 
   /** The ⚠ on a flagged track: what it was flagged as, and when (pressing it unflags it). */
@@ -39,7 +40,7 @@ firetable.ui = firetable.ui || {};
     var html = pos === 1 ? '<span class="q-tag q-next">Next</span>' : '';
     if (track.flagged) {
       var code = track.flagged.code;
-      html += '<span class="q-tag q-broken">' + (code === 9 ? 'Low audio' : code === 10 ? 'Off theme' : 'Broken') + '</span>';
+      html += '<span class="q-tag q-broken">' + (code === 9 ? 'Low audio' : code === 10 ? 'Off theme' : code === 11 ? 'AI' : 'Broken') + '</span>';
     }
     if (firetable.utilities.isRemixName(trackName)) html += '<span class="q-tag q-remix">Remix</span>';
     return html;

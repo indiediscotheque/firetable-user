@@ -17,7 +17,8 @@
 // that are gone, blocked or only a 30-second preview. The hostbot checks each
 // track with the same rules (and codes) before it plays (lib/checks.js). Tracks
 // that were flagged automatically but play fine again get their flag cleared.
-// Manual flags (broken / low quality / off-theme) are never touched.
+// Manual flags (broken / low quality / off-theme) are never touched, nor is the
+// bot's "made with AI" (11): only the bot can ask YouTube for that label.
 //
 // Cost: one YouTube API call (1 quota unit) per 50 tracks, one SoundCloud
 // proxy call per 50 tracks. Each list is also re-checked quietly in the
