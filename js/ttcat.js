@@ -155,7 +155,7 @@ firetable.ttCat = (function () {
 
   function chin() { return C.data ? C.data.f.chin : 62; }
 
-  // ─── The maker (the picker's Cat tab, js/ttpicker.js) ─────────────────────
+  // ─── The maker (the picker's Make a cat tab, js/ttpicker.js) ─────────────────────
 
   var M = { draft: null };
 
@@ -165,18 +165,25 @@ firetable.ttCat = (function () {
     return parse(me && me.ttCat) || parse(store.get(STORE));
   }
 
+  /** A row for each part: the one before, which it is, the one after. */
   function makerHtml() {
     M.draft = mine() || { head: 1, body: 1, screen: 1 };
-    var arrow = function (part, k, by) {
+    var arrow = function (part, by) {
       var what = (by < 0 ? "Previous " : "Next ") + LABEL[part].toLowerCase();
-      return '<button type="button" class="tt-catArrow" style="grid-row:' + (k + 1) + ";grid-column:" + (by < 0 ? 1 : 3) + '" data-cat="' + part + '" data-step="' + by + '" aria-label="' + what + '" title="' + what + '">' +
+      return '<button type="button" class="tt-catArrow" data-cat="' + part + '" data-step="' + by + '" aria-label="' + what + '" title="' + what + '">' +
         '<i class="material-symbols-outlined" aria-hidden="true">' + (by < 0 ? "chevron_left" : "chevron_right") + "</i></button>";
     };
-    var arrows = ["head", "screen", "body"].map(function (p, k) { return arrow(p, k, -1) + arrow(p, k, 1); }).join("");
-    return '<div class="tt-catMaker"><div class="tt-catStage">' + arrows +
-      '<div class="tt-catPreview"><span class="tt-fig tt-cat" id="tt-catFig" style="--w:' + C.data.f.w + "px;--h:" + C.data.f.h + 'px"></span></div></div>' +
-      '<p class="tt-catParts" id="tt-catParts"></p><p class="sr-only" id="tt-catSay" aria-live="polite"></p>' +
-      '<button type="button" class="tt-yellow tt-catSave" id="tt-catSave">Save</button></div>';
+    return '<div class="tt-catMaker">' + ["head", "screen", "body"].map(function (p) {
+      return '<div class="tt-catRow">' + arrow(p, -1) + "<span><b>" + LABEL[p] + '</b><span data-cat-n="' + p + '"></span></span>' + arrow(p, 1) + "</div>";
+    }).join("") + '<p class="sr-only" id="tt-catSay" aria-live="polite"></p></div>';
+  }
+  /** The cat being made, for the picker to put where it shows what's tried on. */
+  function makerFigure() {
+    var el = document.createElement("span");
+    el.className = "tt-fig tt-cat";
+    el.id = "tt-catFig";
+    el.style.cssText = "--w:" + C.data.f.w + "px;--h:" + C.data.f.h + "px";
+    return el;
   }
 
   /** The maker drawn from the sheets: nothing to fetch when a part changes. */
@@ -184,7 +191,7 @@ firetable.ttCat = (function () {
     var fig = document.getElementById("tt-catFig");
     if (!fig || !M.draft) return;
     fig.innerHTML = partsHtml(M.draft, "f", true);
-    document.getElementById("tt-catParts").textContent = ["head", "screen", "body"].map(function (p) { return LABEL[p] + " " + M.draft[p]; }).join(" · ");
+    document.querySelectorAll("#tt-pickCat [data-cat-n]").forEach(function (el) { el.textContent = M.draft[el.dataset.catN] + " of " + COUNT; });
     if (said) document.getElementById("tt-catSay").textContent = LABEL[said] + " " + M.draft[said] + " of " + COUNT;
   }
 
@@ -216,6 +223,7 @@ firetable.ttCat = (function () {
     load: load, ready: ready, eligible: eligible, wornBy: wornBy, mine: mine,
     onChange: function (fn) { C.heard.push(fn); },
     figure: figure, faceStyle: faceStyle, chin: chin,
-    makerHtml: makerHtml, drawMaker: drawMaker, step: step, shuffle: shuffle, save: save
+    makerHtml: makerHtml, makerFigure: makerFigure, drawMaker: drawMaker,
+    draft: function () { return M.draft ? stringify(M.draft) : null; }, step: step, shuffle: shuffle, save: save
   };
 })();

@@ -55,7 +55,7 @@ firetable.tt = (function () {
     list: null, byId: {}, tiers: {},
     ready: null,       // the avatars' list, loading
     seats: {}, crowd: {}, // the figures on the stage, by uid
-    pick: { tier: "classic", page: 0, catDrawn: false },
+    pick: { tier: "classic", id: null, wall: null, catDrawn: false },
     timer: 0, ro: null, mo: null, chatMo: null, logoClicks: [],
     marker: null
   };
@@ -349,8 +349,8 @@ firetable.tt = (function () {
     bar.insertBefore(lay, exit);
 
     // the avatar picker (js/ttpicker.js)
-    picker = firetable.ttPicker.create({ S: S, $id: $id, esc: esc, ms: ms, listVersion: listVersion, myAvatar: myAvatar,
-      wearable: wearable, amSupermod: amSupermod, saveAvatar: saveAvatar, leave: leave });
+    picker = firetable.ttPicker.create({ S: S, $id: $id, esc: esc, ms: ms, figure: figure, listVersion: listVersion, myAvatar: myAvatar, wearable: wearable,
+      amSupermod: amSupermod, saveAvatar: saveAvatar, leave: leave, standing: function () { return avatarOf(ftapi.uid || CROWD.YOU); } });
     picker.build();
 
     // the laptop sticker builder (js/ttstickers.js)
