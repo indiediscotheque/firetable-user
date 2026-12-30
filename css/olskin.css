@@ -913,7 +913,7 @@ html body.ol-skin #mainGrid #djStage {
     background: none;
     border-radius: 0;
 }
-html body.ol-skin #mainGrid #djStage > :is(#stageBackdrop, .lightrope, #fyre, #deck, #ondeck, #ft-eq, #stageActions, #stageTopRight) { display: none; }
+html body.ol-skin #mainGrid #djStage > :is(#stageFx, #stageBackdrop, .lightrope, #fyre, #deck, #ondeck, #ft-eq, #stageActions, #stageTopRight) { display: none; }
 /* (the stage's fire sizes and shows itself, js/flame.js: out of the way, whatever it's given) */
 html body.ol-skin #mainGrid #djStage > #fyre { max-height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
 /* the room's video keeps playing, out of sight: nothing pauses or reloads it */
