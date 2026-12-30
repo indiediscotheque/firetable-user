@@ -2223,20 +2223,13 @@ body.screen:not(.yt-stalled) #nowplaying {
     gap: 0;
 }
 
-/* While the room's video plays, nothing is written over it (the owner, December
-   29, 2026): the player bar has the song's title, artist, year and plays
-   (js/bar-facts.js), and its title opens About this song, with the rest (first
-   and last played and by whom, the album, the label, the tempo). With the video
-   up or stalled, another song in your ears or the sound held back, the card is
-   the stage's picture again. The email theme's message is the card itself. */
-#nowplaying { transition: gap 300ms ease, opacity 300ms ease, visibility 0s; }
-body.screen[data-pb="live"]:not(.yt-stalled, .pb-elsewhere, .ol-skin) #nowplaying {
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 300ms ease, visibility 0s 300ms;
-}
-/* (it, and what's in it, takes no tap while it fades) */
-body.screen[data-pb="live"]:not(.yt-stalled, .pb-elsewhere, .ol-skin) #nowplaying > * { pointer-events: none; }
+/* The stage is the DJs' (the owner, December 30, 2026): the video, or with the
+   screen off the room's logo, the DJ playing and the three seats, at every
+   width. The song's cover and words are the player bar's (js/bar-facts.js), and
+   its title opens About this song, with the rest. This card stays in the page:
+   the email theme's message is made of it, and the Turntable theme's songboard
+   reads its words (js/ttskin.js). */
+body:not(.ol-skin) #nowplaying { display: none; }
 
 #npText {
     display: flex;
@@ -2663,27 +2656,10 @@ body.screen[data-pb="live"]:not(.yt-stalled, .pb-elsewhere, .ol-skin) #nowplayin
 
 /* The People list as it loads: what comes above it has its room from the
    first paint (a phone opened on People moved the whole list down twice).
-   A phone's DJs up next and open spots (js/ui.js applyDeckPlacement puts them
-   here once the scripts run, where the stage is under 520px: a phone upright,
-   or on its side, where it's 60% of the page)... */
-@media only screen and (max-width: 519px), only screen and (min-width: 640px) and (max-width: 866px) {
-    body:not(.tt-skin, .ol-skin) #usersbox:not(:has(> #ondeck))::before { content: ""; flex: none; height: 4.0625rem; }
-    body:not(.tt-skin, .ol-skin) #usersbox > #ondeck:empty { flex: none; height: 4.0625rem; }
-}
-/* ...who's listening elsewhere, under the list, once there is a list... */
+   Who's listening elsewhere, under the list, once there is a list... */
 #allUsersWrap:has(#pe-wait) #pe-audience { display: none; }
 /* ...and the waitlist: its heading, and the line that says nobody's waiting */
 body:not(.tt-skin, .ol-skin) #usersWaitlist:empty::before { content: ""; height: 3.625rem; }
-
-#usersbox > #ondeck {
-    padding: var(--pad2) var(--pad3);
-    max-width: 100%;
-    border-bottom: 1px solid rgba(var(--ink-rgb), 0.08);
-
-    & .on-deck {
-        justify-content: flex-start;
-    }
-}
 
 #deck.dance .avtr:not(.animate) {
     transform-origin: bottom;
@@ -2720,12 +2696,6 @@ body.dance-mode .avtr.dance-move-3 {
 
 body.dance-mode .dance-start-right {
     animation-direction: reverse;
-}
-
-@container (width < 520px) {
-    #deck {
-        padding-inline-start: var(--stageactions-right, 0px);
-    }
 }
 
 #djStage > #ondeck {
@@ -2986,7 +2956,7 @@ body.screen:not(.yt-stalled) #stageTopRight .graybutt {
 }
 
 /* Shown when the browser blocked autoplay and audio is not running: "Listen
-   live", one line, in the stage's lower left under the song, clear of
+   live", one line, in the stage's lower left, clear of
    the DJ (where "You're not listening live" goes too). It was a two-line pill
    in the middle of the stage, over the DJ, that repeated who was playing what
    and ran off a phone's edge (the owner, November 22, 2026). */
@@ -2995,7 +2965,7 @@ body.screen:not(.yt-stalled) #stageTopRight .graybutt {
     position: absolute;
     z-index: 4;
     bottom: var(--pad3);
-    left: calc(var(--pad4) + var(--pad1)); /* the cover's left edge */
+    left: calc(var(--pad4) + var(--pad1)); 
     /* never as far as the DJ in the middle */
     max-width: min(100% - 2 * var(--pad4), 34cqw);
     gap: var(--pad1);
@@ -3021,7 +2991,8 @@ body.media-blocked #tapToPlay {
 /* "You're not listening live" has that corner while it shows, with its own Listen live */
 #djStage:has(#st-notlive:not([hidden])) #tapToPlay { display: none; }
 /* a smaller stage (a tablet's, a narrow window's) keeps it smaller, as "You're not
-   listening live" does: two lines in the corner, then the button alone */
+   listening live" does: two lines in the corner (a phone's too), then, on the
+   narrowest, the button alone */
 @container (max-width: 520px) {
     #tapToPlay {
         left: var(--pad3);
@@ -3035,7 +3006,7 @@ body.media-blocked #tapToPlay {
         border-radius: var(--radius-md);
     }
 }
-@container (max-width: 420px) {
+@container (max-width: 345px) {
     #tapToPlay { justify-content: center; width: var(--tap-min); padding: 0; border-radius: 50%; }
     #tapToPlay .ttp-text { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; }
 }

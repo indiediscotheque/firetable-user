@@ -29,7 +29,7 @@ And so:
 
 The deploy also serves the stylesheets with CSS nesting flattened (`tools/flatten-css.mjs`), for older iPads, then minifies every script and stylesheet with a source map beside each script (`tools/minify.mjs --maps`), and joins the scripts `index.html` loads from `js/firetable.js` to `js/init.js` into five (`tools/bundle.mjs`; `js/app-*.js`, never in git); the source keeps its nesting, its one script per part, and stays readable. Between those two only the site's own scripts can go (another site's goes before them), none with a file-wide `"use strict"`. Don't hand-minify source files.
 
-No publish goes out by itself from December 30 to January 1 at 2:00 (the room's time zone), so nothing changes under the year-end countdown: a merge then waits for January 1's daily run. For something that can't wait, the owner runs the workflow by hand with "Publish during the countdown" (`.github/scripts/countdown-hold.sh`).
+No publish goes out by itself on December 31, the day of the countdown, until 2:00 that night (the room's time zone), so nothing changes under the year-end countdown: a merge then waits for January 1's daily run. For something that can't wait, the owner runs the workflow by hand with "Publish during the countdown" (`.github/scripts/countdown-hold.sh`).
 
 No page waits on another company's server before it starts: a library every page needs is this site's own copy (`tools/vendor.mjs`), a player's script is `async` or comes on first use.
 

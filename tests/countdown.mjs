@@ -110,14 +110,6 @@ try {
   await page.waitForSelector("#npRelease:not([hidden])", { timeout: 15000 }).catch(() => {});
   check(/2007/.test(await text("#npRelease")) && /Modular Recordings/.test(await text("#npRelease")), "the release line: " + await text("#npRelease"));
   check(await page.$eval("#npRelease", (e) => e.getAttribute("aria-label")) === "From Australia. In Ghost Colours · Modular Recordings MODCD050 · 2007", "the whole of it for screen readers");
-  check(await page.$eval("#npRelease", (e) => e.scrollWidth <= e.clientWidth + 1), "it fits its line");
-  const hist = await page.evaluate(() => {
-    document.getElementById("firstPlay").textContent = "First Mar 2, 2012";
-    document.getElementById("lastPlay").textContent = "last Nov 30";
-    const y = (id) => Math.round(document.getElementById(id).getBoundingClientRect().top);
-    return { count: y("playStats"), first: y("firstPlay"), last: y("lastPlay") };
-  });
-  check(hist.count < hist.first && hist.first === hist.last, "the play count on its own line, first and last played sharing the next: " + JSON.stringify(hist));
   const ol = await page.evaluate(async () => {
     const uid = ftapi.uid;
     ftapi.uid = uid || "olTester";

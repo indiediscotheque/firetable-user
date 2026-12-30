@@ -363,7 +363,6 @@
 
         /* The people: who's on the decks, as faces */
         & #usersStats,
-        & #usersbox > #ondeck,
         & #pe-audience { display: none; }
         & #usersWaitlist {
             align-items: center;

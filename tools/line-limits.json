@@ -32,7 +32,6 @@
     "longFunctions": 1
   },
   "js/ui.js": {
-    "lines": 639,
-    "longFunctions": 1
+    "lines": 605
   }
 }

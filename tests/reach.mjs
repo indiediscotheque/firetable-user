@@ -128,8 +128,8 @@ const FEATURES = [
 
   // ── the stage and its tools (ST, NP), in the player bar since 2.3c ──
   { row: "ST-02", name: "The DJs on the stage", who: ALL, target: "#deck .avtr" },
-  // phones: the DJs up next and the open spots are in the People tab
-  { row: "ST-03", name: "Hop on the decks (an open spot)", who: ["member", "mod"], via: peopleTab, target: "#ondeck .ondeck-slot.empty" },
+  // the DJs up next and the open spots are on the stage at every width (December 30, 2026); a phone's is on Live's Chat tab
+  { row: "ST-03", name: "Hop on the decks (an open spot)", who: ["member", "mod"], via: chatTab, target: "#ondeck .ondeck-slot.empty" },
   { row: "ST-05", name: "Screen: video, art, off", who: ALL, widths: WIDE, target: "#screenControl" },
   { row: "ST-05", name: "Screen: video, art, off (phone: in the full-screen player)", who: ALL, widths: PHONE, via: full, target: "#screenControl" },
   { row: "ST-06", name: "Volume", who: ALL, widths: WIDE, target: "#pv-vol" },
@@ -157,10 +157,10 @@ const FEATURES = [
   { row: "DJ-06", name: "Mod tools on the song: remove the playing DJ (1.7)", who: ["mod"], widths: WIDE, via: ["#npModBtn"], target: "#npRemoveDj" },
   { row: "DJ-06", name: "Mod tools on the song: add someone to the decks (1.7)", who: ["mod"], widths: WIDE, via: ["#npModBtn", "#npAddDj"], target: "#npAddDjFind" },
   { row: "DJ-06", name: "Mod tools on the song: add someone (phone: the full-screen player's More)", who: ["mod"], widths: PHONE, via: [...fullMore, "#npModBtn", "#npAddDj"], target: "#npAddDjFind" },
-  { row: "ST-24", name: "A DJ's user card (from the DJs up next)", who: IN, via: [...peopleTab, "#ondeck .ondeck-slot:not(.empty)"], target: "#ft-user-tip" },
-  // phones: a member's stage is on Live's Chat tab (the lists have the screen on the others)
-  { row: "NP-01", name: "The song's title and artist", who: ALL, via: chatTab, target: "#track" },
-  { row: "NP-02", name: "Plays here", who: ALL, widths: WIDE, target: "#playStats" },
+  { row: "ST-24", name: "A DJ's user card (from the DJs up next)", who: IN, via: [...chatTab, "#ondeck .ondeck-slot:not(.empty)"], target: "#ft-user-tip" },
+  // in the player bar: the stage's card left it (December 30, 2026)
+  { row: "NP-01", name: "The song's title and artist", who: ALL, target: "#pv-title" },
+  { row: "NP-02", name: "Plays here", who: ALL, widths: WIDE, target: "#pv-songfacts" },
   { row: "NP-02", name: "Plays here (phone: the full-screen player)", who: ALL, widths: PHONE, via: full, target: "#pv-fhist" },
   { row: "NP-08", name: "The song sheet from the player", who: ALL, widths: WIDE, via: ["#pv-title .d-sheetlink"], target: ".d-sheet" },
   { row: "NP-08", name: "The song sheet (phone: tap the bar, then the title)", who: ALL, widths: PHONE, via: [...full, "#pv-ftitle .d-sheetlink"], target: ".d-sheet" },
