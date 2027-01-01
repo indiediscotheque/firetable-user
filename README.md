@@ -436,7 +436,7 @@ iPads that stop at iPadOS 15 or 16 (iPad Air 2, iPad mini 4, iPad 5th and 6th ge
 `tests/smoke.mjs` loads the site with popover taken away and `:popover-open` refused as a selector, as on those iPads. Colours made with `color-mix()` and container units need Safari 16; on iPadOS 15 those few touches fall back to plainer colours and sizes.
 
 ## icons
-`fonts/material-symbols-outlined.woff2` holds only the icons the site uses, with its weight, grade and optical size fixed at the one setting the CSS draws them at (outlined / filled stays): about 42 KB instead of ~4 MB. After using an icon the site hasn't used before, rebuild it:
+`fonts/material-symbols-outlined.woff2` holds only the icons the site uses, with its weight, grade and optical size fixed at the one setting the CSS draws them at (outlined / filled stays): about 27 KB instead of ~4 MB. An icon counts as used when its name is a whole quoted string or the whole text of a tag, so write names out in full (never `"arrow_" + way`). After using an icon the site hasn't used before, rebuild it:
 `pip install "fonttools[woff]" && python3 tools/subset-icons.py`
 The full font lives in `tools/fonts/` (never deployed).
 
