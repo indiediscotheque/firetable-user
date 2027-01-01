@@ -3,8 +3,9 @@
 Rebuild fonts/material-symbols-outlined.woff2 with only the icons firetable uses.
 
 The full Material Symbols font is ~4 MB; firetable uses a few hundred of its
-4,000+ icons. This keeps every icon whose name (or codepoint, e.g. &#xE887;)
-appears in the site's HTML/JS/CSS, plus the alternate glyphs the font switches
+4,000+ icons. This keeps every icon whose name is the whole of a quoted string
+or of a tag's text ("trending_flat", > refresh <) in the site's HTML/JS/CSS, or
+whose codepoint (&#xE887;) is, plus the alternate glyphs the font switches
 to for filled icons. Of the four variation axes only FILL (outlined / filled)
 is kept: the CSS always draws icons at GRAD 0, opsz 24 and wght 400
 (css/looks.css, .material-symbols-*), so those three are fixed at those values
@@ -68,14 +69,16 @@ def main():
             for a, bs in st.alternates.items():
                 alternates.setdefault(a, set()).update(bs)
 
-    # names and codepoints the site refers to (over-inclusive on purpose)
+    # names and codepoints the site refers to: a name on its own between quotes or
+    # tags, never a word in passing ("database", "padding" and 200 others are
+    # icons' names too, and every visit would download them)
     used, codepoints = set(), set()
     for path in glob.glob(os.path.join(ROOT, "**", "*"), recursive=True):
         rel = os.path.relpath(path, ROOT)
         if not re.search(r"\.(html|js|css)$", path) or not os.path.isfile(path) or rel.startswith(("tools", "tests", "music")) or "node_modules" in rel.split(os.sep) or ".min.js" in path:
             continue
         text = open(path, encoding="utf-8", errors="ignore").read()
-        used.update(w for w in re.findall(r"[a-z0-9_]+", text) if w in names)
+        used.update(w for w in re.findall(r"(?<=[\"'`>])\s*([a-z0-9_]+)\s*(?=[\"'`<])", text) if w in names)
         codepoints.update(int(h, 16) for h in re.findall(r"&#x([0-9a-fA-F]{4,5});", text))
         codepoints.update(int(h, 16) for h in re.findall(r"\\u([eEfF][0-9a-fA-F]{3})", text))
     codepoints = {cp for cp in codepoints if cp in cmap}
